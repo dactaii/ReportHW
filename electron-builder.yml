@@ -1,0 +1,55 @@
+appId: com.hwgym.manager
+productName: HW Manager
+copyright: Copyright © 2026 HW Kickboxing Gym
+
+directories:
+  buildResources: build
+  output: dist
+
+files:
+  - '!**/.vscode/*'
+  - '!src/*'
+  - '!tests/*'
+  - '!scripts/*'
+  - '!SPEC.md'
+  - '!QA_CHECKLIST.md'
+  - '!electron.vite.config.*'
+  - '!vitest.config.*'
+  - '!{tsconfig.json,tsconfig.node.json,tsconfig.web.json}'
+
+extraResources:
+  - from: build/icon.png
+    to: icon.png
+
+asar: true
+afterSign: scripts/after-sign.cjs
+
+# Toggleable electron-updater publish template (inactive unless enableAutoUpdate + HW_UPDATE_URL/repo set)
+publish:
+  provider: generic
+  url: https://example.invalid/hw-manager-updates
+
+win:
+  icon: build/icon.ico
+  requestedExecutionLevel: asInvoker
+  target:
+    - target: nsis
+      arch:
+        - x64
+    - target: portable
+      arch:
+        - x64
+
+nsis:
+  artifactName: HW-Manager-Setup-${version}-x64.${ext}
+  oneClick: false
+  perMachine: false
+  allowElevation: false
+  allowToChangeInstallationDirectory: true
+  createDesktopShortcut: true
+  createStartMenuShortcut: true
+  shortcutName: HW Manager
+  deleteAppDataOnUninstall: false
+
+portable:
+  artifactName: HW-Manager-Portable-${version}-x64.${ext}

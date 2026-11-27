@@ -1,0 +1,28 @@
+# Dependencies
+node_modules/
+
+# Build outputs
+out/
+dist/
+release/
+
+# Local secrets & runtime credentials (NEVER COMMIT)
+.env
+.env.*
+*.pem
+*.p12
+*.pfx
+config.json
+credentials.json
+*service-account*.json
+
+# Logs & OS artifacts
+logs/
+*.log
+npm-debug.log*
+Thumbs.db
+.DS_Store
+
+# Test & coverage
+coverage/
+.vitest/
