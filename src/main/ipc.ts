@@ -1,13 +1,25 @@
 import { mkdir, writeFile } from 'node:fs/promises'
 import { dirname } from 'node:path'
 import { app, BrowserWindow, dialog, ipcMain, shell } from 'electron'
+import { isAdminRole } from '@shared/rbac'
 import type {
   AppConfig,
+  CheckinHistoryFilters,
+  CreateMemberCheckinPayload,
+  CreateTrialCheckinPayload,
   CredentialsImportResult,
   CsvExportResult,
   LeadRow,
+  LegacyCsvFilesPayload,
+  LegacyCsvPreviewResult,
+  MonthlyAttendanceMatrix,
+  QuickCreateMemberPayload,
   ScanRequest,
-  SettingsSnapshot
+  SettingsSnapshot,
+  UnifiedCheckinHistoryItem,
+  UpdateMemberCheckinPayload,
+  UpdateTrialCheckinPayload,
+  WeeklyScheduleFilters
 } from '@shared/types'
 import type { ConfigStore } from './core/config-store'
 import { toVnDateInputString } from './core/date-range'
@@ -15,16 +27,41 @@ import type { RollingLogger } from './core/logger'
 import { checkInternetConnectivity } from './core/network'
 import { runLeadScanPipeline } from './core/report-pipeline'
 import { buildLeadsCsvContent, pushRowsToGoogleSheets } from './core/sheets-exporter'
+import type { SupabaseAuthService } from './core/supabase/auth-service'
+import {
+  buildCheckinsCsvContent,
+  buildMonthlyMatrixCsvContent
+} from './core/supabase/checkin-helpers'
+import type { CheckinService } from './core/supabase/checkin-service'
+import type { SupabaseClientManager } from './core/supabase/client-manager'
+import {
+  commitLegacyCsvImport,
+  previewLegacyCsvImport
+} from './core/supabase/csv-importer'
+import type { SupabaseRealtimeService } from './core/supabase/realtime-service'
 
 export interface RegisterIpcOptions {
   configStore: ConfigStore
   logger: RollingLogger
+  supabaseClientManager: SupabaseClientManager
+  authService: SupabaseAuthService
+  realtimeService: SupabaseRealtimeService
+  checkinService: CheckinService
   getMainWindow: () => BrowserWindow | null
   onConfigUpdated: (config: AppConfig) => void
 }
 
 export function registerIpcHandlers(options: RegisterIpcOptions): () => void {
-  const { configStore, logger, getMainWindow, onConfigUpdated } = options
+  const {
+    configStore,
+    logger,
+    supabaseClientManager,
+    authService,
+    realtimeService,
+    checkinService,
+    getMainWindow,
+    onConfigUpdated
+  } = options
   let activeScanController: AbortController | null = null
 
   const buildSnapshot = async (): Promise<SettingsSnapshot> => {
@@ -32,7 +69,7 @@ export function registerIpcHandlers(options: RegisterIpcOptions): () => void {
       configStore.loadConfig(),
       configStore.getCredentialsInfo()
     ])
-    logger.registerSecrets([config.systemUserToken, config.geminiApiKey])
+    logger.registerSecrets([config.systemUserToken, config.geminiApiKey, config.supabaseAnonKey])
     return {
       config,
       credentials,
@@ -49,13 +86,44 @@ export function registerIpcHandlers(options: RegisterIpcOptions): () => void {
     }
   })
 
+  const unsubscribeSupabaseStatus = realtimeService.onStatusChange((status) => {
+    const win = getMainWindow()
+    if (win && !win.isDestroyed()) {
+      win.webContents.send('hw:supabase-status', status)
+    }
+  })
+
+  const unsubscribeRealtimeUpdate = realtimeService.onUpdate((event) => {
+    const win = getMainWindow()
+    if (win && !win.isDestroyed()) {
+      win.webContents.send('hw:checkin-realtime-update', event)
+    }
+  })
+
+  // --------------------------------------------------------------------------
+  // Existing v1.2.1 Settings, Ads Report & System IPC Handlers
+  // --------------------------------------------------------------------------
+
   ipcMain.handle('hw:get-settings', async () => {
     return buildSnapshot()
   })
 
   ipcMain.handle('hw:save-config', async (_event, partial: Partial<AppConfig>) => {
-    const updated = await configStore.saveConfig(partial)
-    logger.registerSecrets([updated.systemUserToken, updated.geminiApiKey])
+    const currentUser = authService.getCurrentUser()
+    // Defense-in-depth RBAC: Receptionist can only modify safe local UI preferences
+    let safePartial = partial
+    if (currentUser && !isAdminRole(currentUser.role)) {
+      safePartial = {}
+      if (partial.theme !== undefined) safePartial.theme = partial.theme
+      if (partial.minimizeToTray !== undefined) safePartial.minimizeToTray = partial.minimizeToTray
+    }
+
+    const updated = await configStore.saveConfig(safePartial)
+    logger.registerSecrets([
+      updated.systemUserToken,
+      updated.geminiApiKey,
+      updated.supabaseAnonKey
+    ])
     logger.info('Settings', 'Đã lưu cấu hình hệ thống.')
     onConfigUpdated(updated)
     return buildSnapshot()
@@ -220,41 +288,14 @@ export function registerIpcHandlers(options: RegisterIpcOptions): () => void {
       }
 
       const fallbackName = defaultFilename ?? `hw-leads-${toVnDateInputString()}.csv`
-      const win = getMainWindow()
-      const saveResult = win
-        ? await dialog.showSaveDialog(win, {
-            title: 'Xuất báo cáo Lead ra file CSV',
-            defaultPath: fallbackName,
-            filters: [{ name: 'CSV (UTF-8 Excel)', extensions: ['csv'] }]
-          })
-        : await dialog.showSaveDialog({
-            title: 'Xuất báo cáo Lead ra file CSV',
-            defaultPath: fallbackName,
-            filters: [{ name: 'CSV (UTF-8 Excel)', extensions: ['csv'] }]
-          })
-
-      if (saveResult.canceled || !saveResult.filePath) {
-        return { success: false, canceled: true }
-      }
-
-      try {
-        await mkdir(dirname(saveResult.filePath), { recursive: true })
-        const csvContent = buildLeadsCsvContent(rows)
-        await writeFile(saveResult.filePath, csvContent, 'utf8')
-        logger.info('ExportCSV', `Đã xuất ${rows.length} dòng ra "${saveResult.filePath}".`)
-        return {
-          success: true,
-          filePath: saveResult.filePath,
-          exportedCount: rows.length
-        }
-      } catch (err) {
-        const msg = err instanceof Error ? err.message : String(err)
-        logger.error('ExportCSV', 'Lỗi ghi file CSV', err)
-        return {
-          success: false,
-          errorMessage: `Không thể ghi file CSV (kiểm tra xem file có đang mở trong Excel không): ${msg}`
-        }
-      }
+      return saveCsvDialog({
+        title: 'Xuất báo cáo Lead ra file CSV',
+        defaultPath: fallbackName,
+        content: buildLeadsCsvContent(rows),
+        rowCount: rows.length,
+        getMainWindow,
+        logger
+      })
     }
   )
 
@@ -295,8 +336,268 @@ export function registerIpcHandlers(options: RegisterIpcOptions): () => void {
     }
   })
 
+  // --------------------------------------------------------------------------
+  // v1.3.0 Supabase Auth & Connection IPC Handlers
+  // --------------------------------------------------------------------------
+
+  ipcMain.handle('hw:auth-get-session', async () => {
+    return authService.getSessionState()
+  })
+
+  ipcMain.handle('hw:auth-sign-in', async (_event, email: string, password: string) => {
+    return authService.signIn(email, password)
+  })
+
+  ipcMain.handle('hw:auth-sign-out', async () => {
+    return authService.signOut()
+  })
+
+  ipcMain.handle('hw:auth-update-password', async (_event, newPassword: string) => {
+    return authService.updatePassword(newPassword)
+  })
+
+  ipcMain.handle('hw:supabase-test', async (_event, url: string, anonKey: string) => {
+    const res = await supabaseClientManager.testConnection(url, anonKey)
+    return {
+      success: res.ok,
+      errorMessage: res.errorMessage
+    }
+  })
+
+  ipcMain.handle('hw:supabase-status', async () => {
+    return realtimeService.getStatus()
+  })
+
+  // --------------------------------------------------------------------------
+  // v1.3.0 Check-in Module IPC Handlers
+  // --------------------------------------------------------------------------
+
+  ipcMain.handle('hw:checkin-list-coaches', async () => {
+    return checkinService.listCoaches()
+  })
+
+  ipcMain.handle('hw:checkin-search-members', async (_event, query: string) => {
+    return checkinService.searchMembersWithActivePackage(query)
+  })
+
+  ipcMain.handle(
+    'hw:checkin-quick-create-member',
+    async (_event, payload: QuickCreateMemberPayload) => {
+      return checkinService.quickCreateMember(payload)
+    }
+  )
+
+  ipcMain.handle(
+    'hw:checkin-create-member',
+    async (_event, payload: CreateMemberCheckinPayload) => {
+      return checkinService.createMemberCheckin(payload)
+    }
+  )
+
+  ipcMain.handle(
+    'hw:checkin-update-member',
+    async (_event, id: string, patch: UpdateMemberCheckinPayload) => {
+      return checkinService.updateMemberCheckin(id, patch)
+    }
+  )
+
+  ipcMain.handle('hw:checkin-delete-member', async (_event, id: string) => {
+    return checkinService.deleteMemberCheckin(id)
+  })
+
+  ipcMain.handle(
+    'hw:checkin-create-trial',
+    async (_event, payload: CreateTrialCheckinPayload) => {
+      return checkinService.createTrialCheckin(payload)
+    }
+  )
+
+  ipcMain.handle(
+    'hw:checkin-update-trial',
+    async (_event, id: string, patch: UpdateTrialCheckinPayload) => {
+      return checkinService.updateTrialCheckin(id, patch)
+    }
+  )
+
+  ipcMain.handle('hw:checkin-delete-trial', async (_event, id: string) => {
+    return checkinService.deleteTrialCheckin(id)
+  })
+
+  ipcMain.handle(
+    'hw:checkin-weekly-schedule',
+    async (_event, weekStartDate: string, filters?: WeeklyScheduleFilters) => {
+      return checkinService.getWeeklySchedule(weekStartDate, filters)
+    }
+  )
+
+  ipcMain.handle('hw:checkin-monthly-matrix', async (_event, year: number, month: number) => {
+    return checkinService.getMonthlyAttendanceMatrix(year, month)
+  })
+
+  ipcMain.handle('hw:checkin-history', async (_event, filters?: CheckinHistoryFilters) => {
+    return checkinService.listCheckinHistory(filters)
+  })
+
+  ipcMain.handle(
+    'hw:checkin-export-csv',
+    async (
+      _event,
+      rows: UnifiedCheckinHistoryItem[],
+      defaultFilename?: string
+    ): Promise<CsvExportResult> => {
+      if (!rows || rows.length === 0) {
+        return { success: false, errorMessage: 'Không có dữ liệu check-in để xuất CSV.' }
+      }
+      const fallbackName = defaultFilename ?? `hw-checkins-${toVnDateInputString()}.csv`
+      return saveCsvDialog({
+        title: 'Xuất lịch sử Check-in ra file CSV',
+        defaultPath: fallbackName,
+        content: buildCheckinsCsvContent(rows),
+        rowCount: rows.length,
+        getMainWindow,
+        logger
+      })
+    }
+  )
+
+  ipcMain.handle(
+    'hw:checkin-export-matrix-csv',
+    async (
+      _event,
+      matrix: MonthlyAttendanceMatrix,
+      defaultFilename?: string
+    ): Promise<CsvExportResult> => {
+      if (!matrix || matrix.rows.length === 0) {
+        return { success: false, errorMessage: 'Không có dữ liệu điểm danh tháng để xuất CSV.' }
+      }
+      const fallbackName =
+        defaultFilename ??
+        `hw-diem-danh-T${String(matrix.month).padStart(2, '0')}-${matrix.year}.csv`
+      return saveCsvDialog({
+        title: 'Xuất bảng điểm danh tháng ra file CSV',
+        defaultPath: fallbackName,
+        content: buildMonthlyMatrixCsvContent(matrix),
+        rowCount: matrix.rows.length,
+        getMainWindow,
+        logger
+      })
+    }
+  )
+
+  // --------------------------------------------------------------------------
+  // v1.3.0 Legacy CSV Importer IPC Handlers (Admin only)
+  // --------------------------------------------------------------------------
+
+  ipcMain.handle(
+    'hw:csv-preview-legacy',
+    async (_event, files: LegacyCsvFilesPayload) => {
+      try {
+        const preview = previewLegacyCsvImport(files)
+        return { success: true, data: preview }
+      } catch (err) {
+        return {
+          success: false,
+          errorMessage: err instanceof Error ? err.message : String(err)
+        }
+      }
+    }
+  )
+
+  ipcMain.handle(
+    'hw:csv-commit-legacy',
+    async (_event, preview: LegacyCsvPreviewResult) => {
+      const user = authService.getCurrentUser()
+      if (!user || !isAdminRole(user.role)) {
+        return {
+          success: false,
+          importedMembers: 0,
+          importedPackages: 0,
+          importedMemberCheckins: 0,
+          importedTrialCheckins: 0,
+          warnings: [],
+          errorMessage: 'Chỉ tài khoản Quản lý (Admin) mới có quyền nhập dữ liệu CSV cũ.'
+        }
+      }
+
+      try {
+        const client = supabaseClientManager.getClient()
+        const result = await commitLegacyCsvImport({
+          client,
+          preview,
+          isAdmin: true,
+          importedById: user.id,
+          importedByName: user.fullName
+        })
+        if (result.success) {
+          logger.info(
+            'CsvImporter',
+            `Đã nhập CSV cũ: ${result.importedMembers} HV, ${result.importedPackages} gói, ${result.importedMemberCheckins} check-in, ${result.importedTrialCheckins} trial.`
+          )
+        }
+        return result
+      } catch (err) {
+        return {
+          success: false,
+          importedMembers: 0,
+          importedPackages: 0,
+          importedMemberCheckins: 0,
+          importedTrialCheckins: 0,
+          warnings: [],
+          errorMessage: err instanceof Error ? err.message : String(err)
+        }
+      }
+    }
+  )
+
   return () => {
     unsubscribeLogger()
+    unsubscribeSupabaseStatus()
+    unsubscribeRealtimeUpdate()
     activeScanController?.abort()
+  }
+}
+
+async function saveCsvDialog(options: {
+  title: string
+  defaultPath: string
+  content: string
+  rowCount: number
+  getMainWindow: () => BrowserWindow | null
+  logger: RollingLogger
+}): Promise<CsvExportResult> {
+  const { title, defaultPath, content, rowCount, getMainWindow, logger } = options
+  const win = getMainWindow()
+  const saveResult = win
+    ? await dialog.showSaveDialog(win, {
+        title,
+        defaultPath,
+        filters: [{ name: 'CSV (UTF-8 Excel)', extensions: ['csv'] }]
+      })
+    : await dialog.showSaveDialog({
+        title,
+        defaultPath,
+        filters: [{ name: 'CSV (UTF-8 Excel)', extensions: ['csv'] }]
+      })
+
+  if (saveResult.canceled || !saveResult.filePath) {
+    return { success: false, canceled: true }
+  }
+
+  try {
+    await mkdir(dirname(saveResult.filePath), { recursive: true })
+    await writeFile(saveResult.filePath, content, 'utf8')
+    logger.info('ExportCSV', `Đã xuất ${rowCount} dòng ra "${saveResult.filePath}".`)
+    return {
+      success: true,
+      filePath: saveResult.filePath,
+      exportedCount: rowCount
+    }
+  } catch (err) {
+    const msg = err instanceof Error ? err.message : String(err)
+    logger.error('ExportCSV', 'Lỗi ghi file CSV', err)
+    return {
+      success: false,
+      errorMessage: `Không thể ghi file CSV (kiểm tra xem file có đang mở trong Excel không): ${msg}`
+    }
   }
 }

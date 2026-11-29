@@ -297,6 +297,14 @@ export class ConfigStore {
         typeof partial.customerSegmentHint === 'string'
           ? partial.customerSegmentHint
           : DEFAULT_APP_CONFIG.customerSegmentHint,
+      supabaseUrl:
+        typeof partial.supabaseUrl === 'string'
+          ? partial.supabaseUrl.trim().replace(/\/+$/, '')
+          : DEFAULT_APP_CONFIG.supabaseUrl,
+      supabaseAnonKey:
+        typeof partial.supabaseAnonKey === 'string'
+          ? partial.supabaseAnonKey.trim()
+          : DEFAULT_APP_CONFIG.supabaseAnonKey,
       theme: validTheme,
       minimizeToTray:
         typeof partial.minimizeToTray === 'boolean'

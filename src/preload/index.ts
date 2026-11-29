@@ -1,12 +1,25 @@
 import { contextBridge, ipcRenderer, webUtils } from 'electron'
 import type {
   AppConfig,
+  CheckinHistoryFilters,
+  CheckinRealtimeEvent,
+  CreateMemberCheckinPayload,
+  CreateTrialCheckinPayload,
   HwDesktopApi,
   LeadRow,
+  LegacyCsvFilesPayload,
+  LegacyCsvPreviewResult,
   LogEntry,
   ModuleId,
+  MonthlyAttendanceMatrix,
+  QuickCreateMemberPayload,
   ScanProgressEvent,
-  ScanRequest
+  ScanRequest,
+  SupabaseConnectionStatus,
+  UnifiedCheckinHistoryItem,
+  UpdateMemberCheckinPayload,
+  UpdateTrialCheckinPayload,
+  WeeklyScheduleFilters
 } from '@shared/types'
 
 const hwApi: HwDesktopApi & { getPathForFile: (file: File) => string } = {
@@ -65,7 +78,77 @@ const hwApi: HwDesktopApi & { getPathForFile: (file: File) => string } = {
     return () => {
       ipcRenderer.removeListener('hw:navigate', handler)
     }
-  }
+  },
+
+  // Supabase Auth & Connection (v1.3.0)
+  getAuthSession: () => ipcRenderer.invoke('hw:auth-get-session'),
+  signIn: (email: string, password: string) =>
+    ipcRenderer.invoke('hw:auth-sign-in', email, password),
+  signOut: () => ipcRenderer.invoke('hw:auth-sign-out'),
+  updatePassword: (newPassword: string) =>
+    ipcRenderer.invoke('hw:auth-update-password', newPassword),
+  testSupabaseConnection: (url: string, anonKey: string) =>
+    ipcRenderer.invoke('hw:supabase-test', url, anonKey),
+  getSupabaseConnectionStatus: () => ipcRenderer.invoke('hw:supabase-status'),
+
+  onSupabaseStatusChange: (callback: (status: SupabaseConnectionStatus) => void) => {
+    const handler = (
+      _event: Electron.IpcRendererEvent,
+      status: SupabaseConnectionStatus
+    ): void => {
+      callback(status)
+    }
+    ipcRenderer.on('hw:supabase-status', handler)
+    return () => {
+      ipcRenderer.removeListener('hw:supabase-status', handler)
+    }
+  },
+
+  onCheckinRealtimeUpdate: (callback: (event: CheckinRealtimeEvent) => void) => {
+    const handler = (
+      _event: Electron.IpcRendererEvent,
+      payload: CheckinRealtimeEvent
+    ): void => {
+      callback(payload)
+    }
+    ipcRenderer.on('hw:checkin-realtime-update', handler)
+    return () => {
+      ipcRenderer.removeListener('hw:checkin-realtime-update', handler)
+    }
+  },
+
+  // Check-in Module (v1.3.0)
+  listCoaches: () => ipcRenderer.invoke('hw:checkin-list-coaches'),
+  searchMembersWithActivePackage: (query: string) =>
+    ipcRenderer.invoke('hw:checkin-search-members', query),
+  quickCreateMember: (payload: QuickCreateMemberPayload) =>
+    ipcRenderer.invoke('hw:checkin-quick-create-member', payload),
+  createMemberCheckin: (payload: CreateMemberCheckinPayload) =>
+    ipcRenderer.invoke('hw:checkin-create-member', payload),
+  updateMemberCheckin: (id: string, patch: UpdateMemberCheckinPayload) =>
+    ipcRenderer.invoke('hw:checkin-update-member', id, patch),
+  deleteMemberCheckin: (id: string) => ipcRenderer.invoke('hw:checkin-delete-member', id),
+  createTrialCheckin: (payload: CreateTrialCheckinPayload) =>
+    ipcRenderer.invoke('hw:checkin-create-trial', payload),
+  updateTrialCheckin: (id: string, patch: UpdateTrialCheckinPayload) =>
+    ipcRenderer.invoke('hw:checkin-update-trial', id, patch),
+  deleteTrialCheckin: (id: string) => ipcRenderer.invoke('hw:checkin-delete-trial', id),
+  getWeeklySchedule: (weekStartDate: string, filters?: WeeklyScheduleFilters) =>
+    ipcRenderer.invoke('hw:checkin-weekly-schedule', weekStartDate, filters),
+  getMonthlyAttendanceMatrix: (year: number, month: number) =>
+    ipcRenderer.invoke('hw:checkin-monthly-matrix', year, month),
+  listCheckinHistory: (filters?: CheckinHistoryFilters) =>
+    ipcRenderer.invoke('hw:checkin-history', filters),
+  exportCheckinsCsv: (rows: UnifiedCheckinHistoryItem[], defaultFilename?: string) =>
+    ipcRenderer.invoke('hw:checkin-export-csv', rows, defaultFilename),
+  exportMonthlyMatrixCsv: (matrix: MonthlyAttendanceMatrix, defaultFilename?: string) =>
+    ipcRenderer.invoke('hw:checkin-export-matrix-csv', matrix, defaultFilename),
+
+  // Legacy CSV Importer (Admin only)
+  previewLegacyCsvImport: (files: LegacyCsvFilesPayload) =>
+    ipcRenderer.invoke('hw:csv-preview-legacy', files),
+  commitLegacyCsvImport: (preview: LegacyCsvPreviewResult) =>
+    ipcRenderer.invoke('hw:csv-commit-legacy', preview)
 }
 
 contextBridge.exposeInMainWorld('hwApi', hwApi)

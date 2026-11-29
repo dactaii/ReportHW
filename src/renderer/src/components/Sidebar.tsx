@@ -14,13 +14,15 @@ import {
   Users,
   Wallet
 } from 'lucide-react'
-import type { ModuleId, ThemePreference } from '@shared/types'
+import type { ModuleId, ThemePreference, UserRole } from '@shared/types'
+import { isAdminRole } from '@shared/rbac'
 
 export function Sidebar({
   activeModule,
   collapsed,
   theme,
   appVersion,
+  userRole,
   onSelectModule,
   onToggleCollapse,
   onCycleTheme
@@ -29,10 +31,12 @@ export function Sidebar({
   collapsed: boolean
   theme: ThemePreference
   appVersion: string
+  userRole: UserRole
   onSelectModule: (id: ModuleId) => void
   onToggleCollapse: () => void
   onCycleTheme: () => void
 }): JSX.Element {
+  const showAdminSection = isAdminRole(userRole)
   const ThemeIcon = theme === 'dark' ? Moon : theme === 'light' ? Sun : Monitor
   const themeLabel =
     theme === 'dark' ? 'Giao diện Tối' : theme === 'light' ? 'Giao diện Sáng' : 'Theo hệ thống'
@@ -82,7 +86,6 @@ export function Sidebar({
               icon={UserCheck}
               label="Check-in học viên"
               active={activeModule === 'checkin-schedule'}
-              soon
               collapsed={collapsed}
               onClick={() => onSelectModule('checkin-schedule')}
             />
@@ -113,36 +116,38 @@ export function Sidebar({
           </div>
         </div>
 
-        {/* Section 2: Separate Admin Section */}
-        <div className="border-t border-[#EEF2F7] pt-3.5 dark:border-slate-800">
-          {!collapsed && (
-            <div className="mb-2 flex items-center gap-1.5 px-1.5">
-              <ShieldCheck className="h-3.5 w-3.5 shrink-0 text-[#0D6EFD] dark:text-sky-400" />
-              <span className="hw-section-title text-[#1E293B] dark:text-slate-200">
-                QUẢN TRỊ (ADMIN)
-              </span>
-            </div>
-          )}
+        {/* Section 2: Separate Admin Section (Admin only) */}
+        {showAdminSection && (
+          <div className="border-t border-[#EEF2F7] pt-3.5 dark:border-slate-800">
+            {!collapsed && (
+              <div className="mb-2 flex items-center gap-1.5 px-1.5">
+                <ShieldCheck className="h-3.5 w-3.5 shrink-0 text-[#0D6EFD] dark:text-sky-400" />
+                <span className="hw-section-title text-[#1E293B] dark:text-slate-200">
+                  QUẢN TRỊ (ADMIN)
+                </span>
+              </div>
+            )}
 
-          <div className="space-y-1">
-            <SidebarItem
-              icon={ClipboardCheck}
-              label="Bảng chấm công"
-              active={activeModule === 'admin-attendance'}
-              soon
-              collapsed={collapsed}
-              onClick={() => onSelectModule('admin-attendance')}
-            />
-            <SidebarItem
-              icon={TrendingUp}
-              label="Doanh thu"
-              active={activeModule === 'admin-revenue'}
-              soon
-              collapsed={collapsed}
-              onClick={() => onSelectModule('admin-revenue')}
-            />
+            <div className="space-y-1">
+              <SidebarItem
+                icon={ClipboardCheck}
+                label="Bảng chấm công"
+                active={activeModule === 'admin-attendance'}
+                soon
+                collapsed={collapsed}
+                onClick={() => onSelectModule('admin-attendance')}
+              />
+              <SidebarItem
+                icon={TrendingUp}
+                label="Doanh thu"
+                active={activeModule === 'admin-revenue'}
+                soon
+                collapsed={collapsed}
+                onClick={() => onSelectModule('admin-revenue')}
+              />
+            </div>
           </div>
-        </div>
+        )}
 
         {/* Section 3: System */}
         <div className="border-t border-[#EEF2F7] pt-3.5 dark:border-slate-800">

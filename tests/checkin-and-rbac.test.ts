@@ -1,0 +1,254 @@
+import { describe, expect, it } from 'vitest'
+import {
+  FIXED_TIME_SLOTS,
+  getMondayOfWeek,
+  mapTimeToFixedSlot
+} from '@shared/checkin-constants'
+import {
+  canAccessModule,
+  canDeleteMembersOrPackages,
+  canImportLegacyCsv,
+  canViewSensitiveSettings,
+  resolveSafeModule
+} from '@shared/rbac'
+import {
+  buildMonthlyAttendanceMatrix,
+  buildWeeklyScheduleData,
+  computePackageSummary
+} from '../src/main/core/supabase/checkin-helpers'
+
+describe('RBAC Permission Helpers (Admin vs Receptionist)', () => {
+  it('grants admin full route, settings, CSV import, and delete permissions', () => {
+    expect(canAccessModule('admin', 'admin-attendance')).toBe(true)
+    expect(canAccessModule('admin', 'admin-revenue')).toBe(true)
+    expect(canAccessModule('admin', 'checkin-schedule')).toBe(true)
+    expect(canAccessModule('admin', 'ads-report')).toBe(true)
+    expect(canViewSensitiveSettings('admin')).toBe(true)
+    expect(canImportLegacyCsv('admin')).toBe(true)
+    expect(canDeleteMembersOrPackages('admin')).toBe(true)
+    expect(resolveSafeModule('admin', 'admin-revenue')).toBe('admin-revenue')
+  })
+
+  it('blocks receptionist from admin routes, sensitive settings, CSV import, and member deletion', () => {
+    expect(canAccessModule('receptionist', 'admin-attendance')).toBe(false)
+    expect(canAccessModule('receptionist', 'admin-revenue')).toBe(false)
+    expect(canAccessModule('receptionist', 'checkin-schedule')).toBe(true)
+    expect(canAccessModule('receptionist', 'ads-report')).toBe(true)
+    expect(canAccessModule('receptionist', 'settings')).toBe(true)
+    expect(canViewSensitiveSettings('receptionist')).toBe(false)
+    expect(canImportLegacyCsv('receptionist')).toBe(false)
+    expect(canDeleteMembersOrPackages('receptionist')).toBe(false)
+    expect(resolveSafeModule('receptionist', 'admin-revenue')).toBe('checkin-schedule')
+    expect(resolveSafeModule('receptionist', 'admin-attendance', 'ads-report')).toBe('ads-report')
+  })
+})
+
+describe('Time-to-Slot Mapping (8 Fixed Gym Time Slots)', () => {
+  it('maps exact and arbitrary arrival times accurately into the 8 fixed slots', () => {
+    expect(FIXED_TIME_SLOTS).toHaveLength(8)
+    expect(mapTimeToFixedSlot('06:30:00')).toBe('06:30 - 07:45')
+    expect(mapTimeToFixedSlot('08:45')).toBe('08:15 - 09:30')
+    expect(mapTimeToFixedSlot('10:30:00')).toBe('10:00 - 12:00')
+    expect(mapTimeToFixedSlot('14:15')).toBe('14:00 - 16:00')
+    expect(mapTimeToFixedSlot('16:00:00')).toBe('16:00 - 17:00')
+    expect(mapTimeToFixedSlot('17:15:00')).toBe('17:15 - 18:30')
+    expect(mapTimeToFixedSlot('18:30:00')).toBe('18:30 - 19:45')
+    expect(mapTimeToFixedSlot('20:00:00')).toBe('20:15 - 21:30')
+    expect(mapTimeToFixedSlot('20:30')).toBe('20:15 - 21:30')
+  })
+})
+
+describe('Weekly Schedule Grouping & UTC+7 Mon-Sun Range', () => {
+  it('computes Monday-Sunday dates and groups member & trial check-ins into fixed slots', () => {
+    // 2026-11-29 is Sunday -> Monday of that week is 2026-11-23
+    expect(getMondayOfWeek('2026-11-29')).toBe('2026-11-23')
+    expect(getMondayOfWeek('2026-11-25')).toBe('2026-11-23')
+
+    const schedule = buildWeeklyScheduleData(
+      '2026-11-25',
+      [
+        {
+          id: 'm1',
+          checkinCode: 'CI001',
+          memberId: 'mem-1',
+          memberCode: 'KH0001',
+          memberName: 'Nguyễn Minh Quân',
+          memberPhone: '0901234567',
+          packageId: 'pkg-1',
+          serviceType: 'MEMBER',
+          packageType: '3 tháng',
+          checkinDate: '2026-11-23',
+          timeSlot: '17:15 - 18:30',
+          arrivalTime: '17:20',
+          serviceContent: 'Tập luyện hội viên',
+          coachName: 'HLV Việt',
+          status: 'Đi đúng giờ',
+          notes: null,
+          createdBy: 'u1',
+          createdByName: 'Lễ tân',
+          createdAt: '2026-11-23T10:20:00Z'
+        }
+      ],
+      [
+        {
+          id: 't1',
+          trialCode: 'TR-CI001',
+          bookingCode: 'Ads',
+          customerName: 'Trần Thu Hà',
+          phone: '0912345678',
+          checkinDate: '2026-11-23',
+          timeSlot: '17:15 - 18:30',
+          arrivalTime: '17:15',
+          coachName: 'HLV Tài',
+          status: 'Đã tới',
+          evaluationNote: 'Rất thích kickboxing',
+          createdBy: 'u1',
+          createdByName: 'Lễ tân',
+          createdAt: '2026-11-23T10:15:00Z'
+        }
+      ],
+      {},
+      '2026-11-25'
+    )
+
+    expect(schedule.weekStartDate).toBe('2026-11-23')
+    expect(schedule.weekEndDate).toBe('2026-11-29')
+    expect(schedule.days).toHaveLength(7)
+    expect(schedule.days[2].isToday).toBe(true)
+    expect(schedule.summary).toEqual({ totalCount: 2, memberCount: 1, trialCount: 1 })
+    expect(schedule.slots['17:15 - 18:30']['2026-11-23']).toHaveLength(2)
+
+    // Coach filter works cleanly
+    const filtered = buildWeeklyScheduleData(
+      '2026-11-25',
+      [],
+      [
+        {
+          id: 't1',
+          trialCode: 'TR-CI001',
+          bookingCode: 'Ads',
+          customerName: 'Trần Thu Hà',
+          phone: null,
+          checkinDate: '2026-11-23',
+          timeSlot: '17:15 - 18:30',
+          arrivalTime: null,
+          coachName: 'HLV Tài',
+          status: 'Chưa tới',
+          evaluationNote: null,
+          createdBy: null,
+          createdByName: null,
+          createdAt: '2026-11-23T10:15:00Z'
+        }
+      ],
+      { coachName: 'HLV Việt' }
+    )
+    expect(filtered.summary.totalCount).toBe(0)
+  })
+})
+
+describe('Monthly Attendance Matrix & Package Warning Metrics', () => {
+  it('calculates per-member monthly attendance and KPIs (avg sessions & diligent >= 8)', () => {
+    const checkins: Array<{
+      id: string
+      memberId: string
+      checkinDate: string
+      arrivalTime: string | null
+      timeSlot: (typeof FIXED_TIME_SLOTS)[number]
+      coachName: string
+      status: 'Đi đúng giờ' | 'Dời lịch' | 'Vắng' | 'Chưa tới'
+    }> = Array.from({ length: 9 }, (_, i) => ({
+      id: `c-${i}`,
+      memberId: 'mem-1',
+      checkinDate: `2026-11-${String(i + 1).padStart(2, '0')}`,
+      arrivalTime: '17:15',
+      timeSlot: '17:15 - 18:30',
+      coachName: 'HLV Việt',
+      status: 'Đi đúng giờ'
+    }))
+
+    checkins.push(
+      {
+        id: 'c-absent',
+        memberId: 'mem-1',
+        checkinDate: '2026-11-15',
+        arrivalTime: null,
+        timeSlot: '17:15 - 18:30',
+        coachName: 'HLV Việt',
+        status: 'Vắng'
+      },
+      {
+        id: 'c-m2-1',
+        memberId: 'mem-2',
+        checkinDate: '2026-11-05',
+        arrivalTime: '18:30',
+        timeSlot: '18:30 - 19:45',
+        coachName: 'HLV Thắng',
+        status: 'Đi đúng giờ'
+      }
+    )
+
+    const matrix = buildMonthlyAttendanceMatrix(
+      2026,
+      11,
+      [
+        { id: 'mem-1', memberCode: 'KH0001', fullName: 'Nguyễn A', phone: null, serviceSummary: 'MEMBER · 3 tháng' },
+        { id: 'mem-2', memberCode: 'KH0002', fullName: 'Lê B', phone: null, serviceSummary: 'PT 1:1 · 12 buổi' }
+      ],
+      checkins
+    )
+
+    expect(matrix.daysInMonth).toBe(30)
+    expect(matrix.kpis.totalMembers).toBe(2)
+    expect(matrix.kpis.totalCheckins).toBe(10) // 9 + 1 (Vắng excluded from count)
+    expect(matrix.kpis.avgSessionsPerMember).toBe(5)
+    expect(matrix.kpis.diligentMembersCount).toBe(1)
+    expect(matrix.rows[0].memberCode).toBe('KH0001')
+    expect(matrix.rows[0].totalSessionsInMonth).toBe(9)
+    expect(matrix.rows[0].days[1][0].arrivalTime).toBe('17:15')
+  })
+
+  it('computes package remaining sessions and low/expired warning flags accurately', () => {
+    const lowPkg = computePackageSummary(
+      {
+        id: 'p1',
+        member_id: 'm1',
+        service_type: 'PT 1:1',
+        package_type: '12 buổi',
+        is_unlimited: false,
+        total_sessions: 12,
+        sessions_used: 10,
+        start_date: '2026-10-01',
+        end_date: '2026-12-31',
+        pause_days: 0,
+        status: 'Đang hoạt động',
+        coach_name: 'HLV Việt',
+        notes: null
+      },
+      '2026-11-29'
+    )
+    expect(lowPkg.remainingSessions).toBe(2)
+    expect(lowPkg.isLowSessions).toBe(true)
+    expect(lowPkg.isExpired).toBe(false)
+
+    const expiredPkg = computePackageSummary(
+      {
+        id: 'p2',
+        member_id: 'm1',
+        service_type: 'MEMBER',
+        package_type: '1 tháng',
+        is_unlimited: true,
+        total_sessions: null,
+        sessions_used: 15,
+        start_date: '2026-10-01',
+        end_date: '2026-11-01',
+        pause_days: 0,
+        status: 'Đang hoạt động',
+        coach_name: null,
+        notes: null
+      },
+      '2026-11-29'
+    )
+    expect(expiredPkg.remainingSessions).toBeNull()
+    expect(expiredPkg.isExpired).toBe(true)
+  })
+})

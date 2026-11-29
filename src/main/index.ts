@@ -14,8 +14,18 @@ import { DEFAULT_APP_CONFIG } from '@shared/defaults'
 import type { AppConfig } from '@shared/types'
 import { ConfigStore } from './core/config-store'
 import { RollingLogger } from './core/logger'
+import { SupabaseAuthService } from './core/supabase/auth-service'
+import { CheckinService } from './core/supabase/checkin-service'
+import { SupabaseClientManager } from './core/supabase/client-manager'
+import { SupabaseRealtimeService } from './core/supabase/realtime-service'
 import { registerIpcHandlers } from './ipc'
 import { configureAutoUpdater } from './updater'
+
+// Ensure WebSocket is available in Electron main process for Supabase Realtime
+import WebSocket from 'ws'
+if (typeof globalThis.WebSocket === 'undefined') {
+  ;(globalThis as unknown as { WebSocket: typeof WebSocket }).WebSocket = WebSocket
+}
 
 let mainWindow: BrowserWindow | null = null
 let tray: Tray | null = null
@@ -204,18 +214,65 @@ if (!gotLock) {
 
     const configStore = new ConfigStore(userDataDir)
     currentConfig = await configStore.loadConfig()
-    logger.registerSecrets([currentConfig.systemUserToken, currentConfig.geminiApiKey])
+    logger.registerSecrets([
+      currentConfig.systemUserToken,
+      currentConfig.geminiApiKey,
+      currentConfig.supabaseAnonKey
+    ])
     logger.info('App', `Khởi động HW Manager v${app.getVersion()} tại "${userDataDir}".`)
 
-    cleanupIpc = registerIpcHandlers({
+    const supabaseClientManager = new SupabaseClientManager(logger)
+    supabaseClientManager.configure(currentConfig.supabaseUrl, currentConfig.supabaseAnonKey)
+
+    const authService = new SupabaseAuthService({
+      clientManager: supabaseClientManager,
+      userDataDir,
+      logger
+    })
+    const realtimeService = new SupabaseRealtimeService(supabaseClientManager, logger)
+    const checkinService = new CheckinService({
+      clientManager: supabaseClientManager,
+      authService,
+      logger
+    })
+
+    const offAuthState = authService.onAuthStateChanged((state) => {
+      if (state.authenticated) {
+        void realtimeService.start()
+      } else {
+        void realtimeService.stop()
+      }
+    })
+
+    const cleanupIpcBase = registerIpcHandlers({
       configStore,
       logger,
+      supabaseClientManager,
+      authService,
+      realtimeService,
+      checkinService,
       getMainWindow: () => mainWindow,
       onConfigUpdated: (updated) => {
         currentConfig = updated
+        const changed = supabaseClientManager.configure(
+          updated.supabaseUrl,
+          updated.supabaseAnonKey
+        )
+        if (changed && authService.getCurrentUser()) {
+          void realtimeService.start()
+        }
         configureAutoUpdater({ enabled: updated.enableAutoUpdate, logger: logger! })
       }
     })
+
+    cleanupIpc = () => {
+      offAuthState()
+      void realtimeService.stop()
+      cleanupIpcBase()
+    }
+
+    // Attempt to restore encrypted session before showing UI
+    await authService.restoreSession()
 
     setupSystemTray()
     createMainWindow()

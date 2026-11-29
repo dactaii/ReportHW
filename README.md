@@ -1,18 +1,22 @@
-# HW Manager (v1.2.1)
+# HW Manager (v1.3.0)
 
-Ứng dụng Desktop cục bộ (**Windows 10/11 x64**) hỗ trợ quản lý vận hành phòng tập Kickboxing cá nhân với giao diện **Enterprise Bright Dashboard (`v1.2.1`)**:
-- **Bố cục 2 cột rộng thoáng & phân cấp điều hướng gọn (`v1.2.1`):**
-  - Thiết kế sáng hiện đại (`#F3F6FA` canvas + thẻ trắng nổi bo góc `rounded-2xl`), thanh điều hướng trên cùng (`TopHeader`) gọn gàng kèm menu thả xuống **`ADMIN ▾`**, thanh đường dẫn `Breadcrumb` đồng bộ mọi phân hệ và danh mục bên trái thu gọn được (`Sidebar`) gồm 3 nhóm rõ ràng: **Chức năng**, **Quản trị (Admin)** và **Hệ thống**.
-  - Không gian làm việc chính mở rộng **100% chiều ngang** còn lại để bảng danh sách khách hàng hiển thị đầy đủ các cột *Chi tiết lịch hẹn* và *Tóm tắt AI*.
-  - **Biểu đồ phân tích mở theo nhu cầu (`Biểu đồ`):** 2 biểu đồ SVG thuần (*Tỷ lệ trạng thái hẹn* dạng vòng cung và *Phân bổ khách theo Nguồn Ads* dạng cột chồng) được đặt gọn trong cửa sổ popup mở bằng nút **`Biểu đồ`** ngay trong thanh công cụ *Báo cáo Ads*.
-- **Báo cáo Ads (Active):**
-  - Quét hội thoại Fanpage theo khoảng ngày (`UTC+7`, tối đa 50 tin nhắn/hội thoại).
-  - **Nhận diện nguồn Ads chính xác qua Icon mở đầu:** Gán trực tiếp câu chào tự động bắt đầu bằng icon (`❤️`, `🧡`, `💙`...) vào đúng tên bài Ad mà không cần Webhook; tự động chuyển sang Gemini AI dự phòng khi hội thoại không có icon.
-  - Phân tích hội thoại bằng **Gemini AI** (`gemini-3.5-flash-lite`), lọc nhanh theo từng bài Ad, xuất **CSV (UTF-8 Excel)** và đồng bộ **Google Sheets** (giữ nguyên cấu trúc 8 cột chuẩn).
-- **Cài đặt & Kết nối (Active):** Quản lý quy tắc `Icon -> Tên bài Ad` (kèm ô *Thử kiểm tra nhanh*), Token, API Key, kéo-thả `credentials.json`, giao diện Sáng (mặc định) / Tối / Theo hệ thống, System Tray và nhật ký xoay vòng (`5MB x 3` file).
-- **Phân hệ sắp ra mắt (`Coming Soon`):**
-  - Vận hành hằng ngày: *Check-in học viên*, *Học viên & Gói tập*, *Chi và thu*, *Kiểm kê nước*.
-  - Quản trị (*Admin*): *Bảng chấm công*, *Doanh thu*.
+Ứng dụng Desktop (**Windows 10/11 x64**) hỗ trợ quản lý vận hành phòng tập Kickboxing với giao diện **Enterprise Bright Dashboard (`v1.3.0`)**, đồng bộ đám mây **thời gian thực (Supabase Realtime)** và **phân quyền vai trò (RBAC)** giữa máy tính **Quản lý (`admin`)** và máy tính **Lễ tân (`receptionist`)**.
+
+## Tính năng nổi bật (v1.3.0)
+- **Đồng bộ đám mây thời gian thực (Supabase PostgreSQL + Auth + Realtime):**
+  - 2 máy tính tại phòng tập (Quản lý & Lễ tân) dùng chung 1 bộ cài `.exe`, mọi lượt check-in / lịch Trial / cập nhật gói tập đồng bộ tức thì; Quản lý có thể theo dõi từ xa tại nhà.
+  - Phiên đăng nhập được mã hóa cục bộ an toàn bằng Electron `safeStorage` (`%AppData%\hw-manager\auth-session.enc`).
+  - Xem hướng dẫn thiết lập chi tiết tại [`SUPABASE_SETUP.md`](./SUPABASE_SETUP.md) và script SQL tại [`supabase/schema.sql`](./supabase/schema.sql).
+- **Phân quyền vai trò (RBAC — Quản lý & Lễ tân):**
+  - **Quản lý (`admin`):** Toàn quyền truy cập mọi phân hệ bao gồm `QUẢN TRỊ (ADMIN)`, toàn bộ khóa API (Meta, Gemini, Google Sheets, Supabase) và công cụ **Nhập dữ liệu CSV cũ**.
+  - **Lễ tân (`receptionist`):** Ẩn hoàn toàn khu vực `QUẢN TRỊ (ADMIN)` và các khóa API nhạy cảm trong Cài đặt; tập trung thao tác vận hành hằng ngày (Check-in, Thời khóa biểu tuần, Điểm danh tháng, Báo cáo Ads).
+- **Check-in học viên (Active — thay thế hoàn toàn quy trình 12 tab Google Sheets):**
+  - **Check-in nhanh:** 2 chế độ *Hội viên* (tìm nhanh theo Tên / Mã KH / SĐT, thẻ trạng thái gói & cảnh báo sắp hết buổi/hết hạn, nút `+ Thêm nhanh HV`) và *Khách tập thử (Trial)* + cột *Lịch & Check-in hôm nay* xác nhận đến 1 chạm.
+  - **Thời khóa biểu tuần:** Lưới 8 khung giờ cố định × Thứ Hai → Chủ Nhật (`UTC+7`), lọc theo HLV & loại khách, thêm lịch trực tiếp tại ô, nhấn thẻ học viên để đổi trạng thái / HLV / ghi chú.
+  - **Điểm danh tháng:** 4 KPI tổng quan (`Tổng học viên`, `Tổng lượt check-in`, `TB buổi / HV`, `Chuyên cần ≥ 8 buổi`), bảng ma trận cố định cột trái × ngày 1..31, xuất CSV.
+  - **Lịch sử & Trial:** Bộ lọc đa tiêu chí, cập nhật trạng thái trực tiếp, lịch sử người nhập, xuất CSV và công cụ **Nhập dữ liệu CSV cũ** (`TTKH.csv`, `CHECK_IN.csv`, `TRIAL.csv` — tự động gộp trùng Mã KH).
+- **Báo cáo Ads (Giữ nguyên 100% tính năng v1.2.1):**
+  - Quét hội thoại Fanpage (`UTC+7`), nhận diện nguồn Ads chính xác qua `Icon Ads`, phân tích bằng Gemini AI, cửa sổ `Biểu đồ` mở theo nhu cầu, xuất CSV & đồng bộ Google Sheets 8 cột chuẩn.
 
 ---
 
@@ -35,9 +39,10 @@ npm.cmd test
 ## 2. Lưu trữ dữ liệu cục bộ & Tương thích ngược
 Mọi cấu hình và nhật ký được lưu chuẩn theo Windows User Profile (không yêu cầu quyền Admin):
 - Thư mục dữ liệu: `%AppData%\hw-manager\`
-  - `config.json`: Cấu hình ứng dụng, danh sách `adMarkerRules` & gợi ý AI (tương thích ngược hoàn toàn từ `v1.0.0` / `v1.1.0` / `v1.2.0` mà không mất Token/Key cũ)
+  - `config.json`: Cấu hình ứng dụng (`Meta`, `Gemini`, `Google Sheets`, `Supabase`, `adMarkerRules`, giao diện) — tương thích ngược hoàn toàn từ `v1.0.0` → `v1.3.0`
+  - `auth-session.enc`: Phiên đăng nhập Supabase được mã hóa bằng Windows DPAPI (`safeStorage`)
   - `credentials.json`: Khóa Google Service Account được xác thực
-  - `logs\hw-manager.log`: Nhật ký hoạt động (tự động che giấu Token / API Key nhạy cảm)
+  - `logs\hw-manager.log`: Nhật ký hoạt động (tự động che giấu Token / API Key / Supabase Anon Key)
 
 ---
 
@@ -48,10 +53,5 @@ npm.cmd run build:win
 ```
 
 Kết quả xuất ra tại thư mục `dist/`:
-1. `HW-Manager-Setup-1.2.1-x64.exe` — Bộ cài đặt **NSIS** chuẩn người dùng thường (`perMachine: false`, không cần quyền Admin).
-2. `HW-Manager-Portable-1.2.1-x64.exe` — Bản **Portable** chạy ngay không cần cài đặt.
-
-### Ký số Windows (Code Signing — Tùy chọn)
-Mặc định lệnh build tạo bản unsigned chạy cục bộ. Khi có chứng chỉ số `.pfx`, thiết lập biến môi trường trước khi chạy `npm run build:win`:
-- `WIN_CSC_LINK`: Đường dẫn hoặc chuỗi Base64 của file `.pfx`
-- `WIN_CSC_KEY_PASSWORD`: Mật khẩu giải mã chứng chỉ
+1. `HW-Manager-Setup-1.3.0-x64.exe` — Bộ cài đặt **NSIS** chuẩn người dùng thường (`perMachine: false`, không cần quyền Admin).
+2. `HW-Manager-Portable-1.3.0-x64.exe` — Bản **Portable** chạy ngay không cần cài đặt.

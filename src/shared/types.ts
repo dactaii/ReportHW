@@ -1,4 +1,356 @@
+import type {
+  MemberCheckinStatus,
+  PackageStatus,
+  ServiceType,
+  TimeSlot,
+  TrialCheckinStatus
+} from './checkin-constants'
+
 export type ThemePreference = 'system' | 'light' | 'dark'
+
+export type UserRole = 'admin' | 'receptionist'
+
+export type SupabaseConnectionStatus = 'connected' | 'reconnecting' | 'disconnected'
+
+export interface AuthUserProfile {
+  id: string
+  email: string
+  fullName: string
+  role: UserRole
+  isActive: boolean
+}
+
+export interface AuthSessionState {
+  authenticated: boolean
+  user: AuthUserProfile | null
+  configured: boolean
+}
+
+export interface AuthActionResult {
+  success: boolean
+  session?: AuthSessionState
+  offline?: boolean
+  errorMessage?: string
+}
+
+export interface CoachRecord {
+  id: string
+  name: string
+  isActive: boolean
+  displayOrder: number
+}
+
+export interface MemberPackageSummary {
+  id: string
+  memberId: string
+  serviceType: ServiceType
+  packageType: string
+  isUnlimited: boolean
+  totalSessions: number | null
+  sessionsUsed: number
+  remainingSessions: number | null
+  startDate: string
+  endDate: string | null
+  pauseDays: number
+  status: PackageStatus
+  coachName: string | null
+  notes: string | null
+  isExpired: boolean
+  isExpiringSoon: boolean
+  isLowSessions: boolean
+}
+
+export interface MemberWithActivePackage {
+  id: string
+  memberCode: string
+  fullName: string
+  phone: string | null
+  dob: string | null
+  notes: string | null
+  activePackage: MemberPackageSummary | null
+}
+
+export interface QuickCreateMemberPayload {
+  fullName: string
+  phone?: string
+  dob?: string
+  notes?: string
+  serviceType: ServiceType
+  packageType: string
+  isUnlimited: boolean
+  totalSessions?: number | null
+  startDate: string
+  endDate?: string | null
+  coachName?: string
+  packageNotes?: string
+}
+
+export interface MemberCheckinRecord {
+  id: string
+  checkinCode: string
+  memberId: string
+  memberCode: string
+  memberName: string
+  memberPhone: string | null
+  packageId: string | null
+  serviceType: ServiceType | null
+  packageType: string | null
+  checkinDate: string
+  timeSlot: TimeSlot
+  arrivalTime: string | null
+  serviceContent: string
+  coachName: string
+  status: MemberCheckinStatus
+  notes: string | null
+  createdBy: string | null
+  createdByName: string | null
+  createdAt: string
+}
+
+export interface TrialCheckinRecord {
+  id: string
+  trialCode: string
+  bookingCode: string
+  customerName: string
+  phone: string | null
+  checkinDate: string
+  timeSlot: TimeSlot
+  arrivalTime: string | null
+  coachName: string
+  status: TrialCheckinStatus
+  evaluationNote: string | null
+  createdBy: string | null
+  createdByName: string | null
+  createdAt: string
+}
+
+export interface CreateMemberCheckinPayload {
+  memberId: string
+  packageId?: string | null
+  checkinDate: string
+  timeSlot: TimeSlot
+  arrivalTime?: string | null
+  serviceContent?: string
+  coachName: string
+  status: MemberCheckinStatus
+  notes?: string
+}
+
+export interface UpdateMemberCheckinPayload {
+  checkinDate?: string
+  timeSlot?: TimeSlot
+  arrivalTime?: string | null
+  serviceContent?: string
+  coachName?: string
+  status?: MemberCheckinStatus
+  notes?: string | null
+}
+
+export interface CreateTrialCheckinPayload {
+  bookingCode?: string
+  customerName: string
+  phone?: string
+  checkinDate: string
+  timeSlot: TimeSlot
+  arrivalTime?: string | null
+  coachName: string
+  status: TrialCheckinStatus
+  evaluationNote?: string
+}
+
+export interface UpdateTrialCheckinPayload {
+  customerName?: string
+  phone?: string | null
+  checkinDate?: string
+  timeSlot?: TimeSlot
+  arrivalTime?: string | null
+  coachName?: string
+  status?: TrialCheckinStatus
+  evaluationNote?: string | null
+}
+
+export interface WeeklyScheduleFilters {
+  coachName?: string
+  type?: 'all' | 'member' | 'trial'
+}
+
+export interface WeeklyScheduleItem {
+  kind: 'member' | 'trial'
+  id: string
+  code: string
+  displayName: string
+  memberCode?: string
+  phone?: string | null
+  checkinDate: string
+  timeSlot: TimeSlot
+  arrivalTime: string | null
+  coachName: string
+  status: MemberCheckinStatus | TrialCheckinStatus
+  notes: string | null
+  serviceType?: ServiceType | null
+  packageType?: string | null
+  createdByName: string | null
+}
+
+export interface WeeklyScheduleData {
+  weekStartDate: string // Monday YYYY-MM-DD
+  weekEndDate: string // Sunday YYYY-MM-DD
+  days: Array<{
+    date: string // YYYY-MM-DD
+    weekdayLabel: string // Thứ Hai .. Chủ Nhật
+    isToday: boolean
+  }>
+  slots: Record<TimeSlot, Record<string, WeeklyScheduleItem[]>>
+  summary: {
+    totalCount: number
+    memberCount: number
+    trialCount: number
+  }
+}
+
+export interface MonthlyMatrixCell {
+  checkinId: string
+  arrivalTime: string | null
+  timeSlot: TimeSlot
+  coachName: string
+  status: MemberCheckinStatus
+}
+
+export interface MonthlyMatrixRow {
+  memberId: string
+  memberCode: string
+  fullName: string
+  phone: string | null
+  serviceSummary: string
+  totalSessionsInMonth: number
+  days: Record<number, MonthlyMatrixCell[]>
+}
+
+export interface MonthlyAttendanceMatrix {
+  year: number
+  month: number
+  daysInMonth: number
+  rows: MonthlyMatrixRow[]
+  kpis: {
+    totalMembers: number
+    totalCheckins: number
+    avgSessionsPerMember: number
+    diligentMembersCount: number // >= 8 sessions
+  }
+}
+
+export interface CheckinHistoryFilters {
+  type?: 'all' | 'member' | 'trial'
+  startDate?: string
+  endDate?: string
+  coachName?: string
+  status?: string
+  query?: string
+}
+
+export interface UnifiedCheckinHistoryItem {
+  kind: 'member' | 'trial'
+  id: string
+  code: string
+  customerName: string
+  memberCode?: string
+  phone: string | null
+  packageLabel?: string | null
+  checkinDate: string
+  timeSlot: TimeSlot
+  arrivalTime: string | null
+  coachName: string
+  status: MemberCheckinStatus | TrialCheckinStatus
+  notes: string | null
+  createdByName: string | null
+  createdAt: string
+}
+
+export interface CheckinRealtimeEvent {
+  table: 'members' | 'member_packages' | 'member_checkins' | 'trial_checkins'
+  eventType: string
+  timestamp: string
+}
+
+export interface LegacyCsvFilesPayload {
+  ttkhCsv?: string
+  checkinCsv?: string
+  trialCsv?: string
+}
+
+export interface ParsedLegacyMember {
+  memberCode: string
+  fullName: string
+  phone: string | null
+  dob: string | null
+  notes: string | null
+}
+
+export interface ParsedLegacyPackage {
+  memberCode: string
+  serviceType: ServiceType
+  packageType: string
+  isUnlimited: boolean
+  totalSessions: number | null
+  sessionsUsed: number
+  startDate: string
+  endDate: string | null
+  pauseDays: number
+  status: PackageStatus
+  coachName: string | null
+  notes: string | null
+}
+
+export interface ParsedLegacyMemberCheckin {
+  checkinCode: string
+  memberCode: string
+  checkinDate: string
+  timeSlot: TimeSlot
+  arrivalTime: string | null
+  serviceContent: string
+  coachName: string
+  status: MemberCheckinStatus
+  notes: string | null
+}
+
+export interface ParsedLegacyTrialCheckin {
+  trialCode: string
+  bookingCode: string
+  customerName: string
+  phone: string | null
+  checkinDate: string
+  timeSlot: TimeSlot
+  arrivalTime: string | null
+  coachName: string
+  status: TrialCheckinStatus
+  evaluationNote: string | null
+}
+
+export interface LegacyCsvPreviewResult {
+  members: ParsedLegacyMember[]
+  packages: ParsedLegacyPackage[]
+  memberCheckins: ParsedLegacyMemberCheckin[]
+  trialCheckins: ParsedLegacyTrialCheckin[]
+  deduplicatedMemberRows: number
+  warnings: string[]
+}
+
+export interface LegacyCsvCommitResult {
+  success: boolean
+  importedMembers: number
+  importedPackages: number
+  importedMemberCheckins: number
+  importedTrialCheckins: number
+  warnings: string[]
+  errorMessage?: string
+}
+
+export interface ServiceActionResult<T = void> {
+  success: boolean
+  data?: T
+  offline?: boolean
+  errorMessage?: string
+}
 
 export type ModuleId =
   | 'ads-report'
@@ -39,6 +391,8 @@ export interface AppConfig {
   adMarkerRules: AdMarkerRule[]
   adsMappingHint: string
   customerSegmentHint: string
+  supabaseUrl: string
+  supabaseAnonKey: string
   theme: ThemePreference
   minimizeToTray: boolean
   enableAutoUpdate: boolean
@@ -180,4 +534,34 @@ export interface HwDesktopApi {
   onScanProgress(callback: (event: ScanProgressEvent) => void): () => void
   onLogEntry(callback: (entry: LogEntry) => void): () => void
   onNavigate(callback: (moduleId: ModuleId) => void): () => void
+
+  // Supabase Auth & Connection (v1.3.0)
+  getAuthSession(): Promise<AuthSessionState>
+  signIn(email: string, password: string): Promise<AuthActionResult>
+  signOut(): Promise<AuthActionResult>
+  updatePassword(newPassword: string): Promise<AuthActionResult>
+  testSupabaseConnection(url: string, anonKey: string): Promise<ServiceActionResult>
+  getSupabaseConnectionStatus(): Promise<SupabaseConnectionStatus>
+  onSupabaseStatusChange(callback: (status: SupabaseConnectionStatus) => void): () => void
+  onCheckinRealtimeUpdate(callback: (event: CheckinRealtimeEvent) => void): () => void
+
+  // Check-in Module (v1.3.0)
+  listCoaches(): Promise<ServiceActionResult<CoachRecord[]>>
+  searchMembersWithActivePackage(query: string): Promise<ServiceActionResult<MemberWithActivePackage[]>>
+  quickCreateMember(payload: QuickCreateMemberPayload): Promise<ServiceActionResult<MemberWithActivePackage>>
+  createMemberCheckin(payload: CreateMemberCheckinPayload): Promise<ServiceActionResult<MemberCheckinRecord>>
+  updateMemberCheckin(id: string, patch: UpdateMemberCheckinPayload): Promise<ServiceActionResult<MemberCheckinRecord>>
+  deleteMemberCheckin(id: string): Promise<ServiceActionResult>
+  createTrialCheckin(payload: CreateTrialCheckinPayload): Promise<ServiceActionResult<TrialCheckinRecord>>
+  updateTrialCheckin(id: string, patch: UpdateTrialCheckinPayload): Promise<ServiceActionResult<TrialCheckinRecord>>
+  deleteTrialCheckin(id: string): Promise<ServiceActionResult>
+  getWeeklySchedule(weekStartDate: string, filters?: WeeklyScheduleFilters): Promise<ServiceActionResult<WeeklyScheduleData>>
+  getMonthlyAttendanceMatrix(year: number, month: number): Promise<ServiceActionResult<MonthlyAttendanceMatrix>>
+  listCheckinHistory(filters?: CheckinHistoryFilters): Promise<ServiceActionResult<UnifiedCheckinHistoryItem[]>>
+  exportCheckinsCsv(rows: UnifiedCheckinHistoryItem[], defaultFilename?: string): Promise<CsvExportResult>
+  exportMonthlyMatrixCsv(matrix: MonthlyAttendanceMatrix, defaultFilename?: string): Promise<CsvExportResult>
+
+  // Legacy CSV Importer (Admin only, v1.3.0)
+  previewLegacyCsvImport(files: LegacyCsvFilesPayload): Promise<ServiceActionResult<LegacyCsvPreviewResult>>
+  commitLegacyCsvImport(preview: LegacyCsvPreviewResult): Promise<LegacyCsvCommitResult>
 }

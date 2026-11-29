@@ -1,0 +1,551 @@
+-- ============================================================================
+-- HW Manager v1.3.0 — Supabase PostgreSQL Schema, Triggers, RPCs, RLS & Realtime
+-- Idempotent script: safe to paste and run directly in Supabase SQL Editor.
+-- ============================================================================
+
+CREATE EXTENSION IF NOT EXISTS pgcrypto;
+
+-- ----------------------------------------------------------------------------
+-- 1. TABLES
+-- ----------------------------------------------------------------------------
+
+-- 1.1 User Profiles (linked 1-to-1 with auth.users)
+CREATE TABLE IF NOT EXISTS public.profiles (
+  id UUID PRIMARY KEY REFERENCES auth.users(id) ON DELETE CASCADE,
+  email TEXT,
+  full_name TEXT,
+  role TEXT NOT NULL DEFAULT 'receptionist' CHECK (role IN ('admin', 'receptionist')),
+  is_active BOOLEAN NOT NULL DEFAULT true,
+  created_at TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+
+-- 1.2 Coaches (HLV)
+CREATE TABLE IF NOT EXISTS public.coaches (
+  id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+  name TEXT UNIQUE NOT NULL,
+  is_active BOOLEAN NOT NULL DEFAULT true,
+  display_order INT NOT NULL DEFAULT 0
+);
+
+-- Seed default coaches idempotently
+INSERT INTO public.coaches (name, is_active, display_order)
+VALUES
+  ('HLV Việt', true, 1),
+  ('HLV Thắng', true, 2),
+  ('HLV Tài', true, 3),
+  ('HLV My', true, 4),
+  ('HLV Khanh', true, 5)
+ON CONFLICT (name) DO NOTHING;
+
+-- 1.3 Members (Strict 1 row per unique member_code)
+CREATE TABLE IF NOT EXISTS public.members (
+  id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+  member_code TEXT UNIQUE NOT NULL,
+  full_name TEXT NOT NULL,
+  phone TEXT,
+  dob DATE,
+  notes TEXT,
+  created_at TIMESTAMPTZ NOT NULL DEFAULT now(),
+  updated_at TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+
+CREATE INDEX IF NOT EXISTS idx_members_member_code ON public.members(member_code);
+CREATE INDEX IF NOT EXISTS idx_members_full_name ON public.members(full_name);
+CREATE INDEX IF NOT EXISTS idx_members_phone ON public.members(phone);
+
+-- 1.4 Member Packages (1-to-many chronological packages per member)
+CREATE TABLE IF NOT EXISTS public.member_packages (
+  id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+  member_id UUID NOT NULL REFERENCES public.members(id) ON DELETE CASCADE,
+  service_type TEXT NOT NULL DEFAULT 'MEMBER' CHECK (service_type IN ('MEMBER', 'PT 1:1')),
+  package_type TEXT NOT NULL,
+  is_unlimited BOOLEAN NOT NULL DEFAULT false,
+  total_sessions INT,
+  sessions_used INT NOT NULL DEFAULT 0,
+  start_date DATE NOT NULL,
+  end_date DATE,
+  pause_days INT NOT NULL DEFAULT 0,
+  status TEXT NOT NULL DEFAULT 'Đang hoạt động'
+    CHECK (status IN ('Đang hoạt động', 'Hết buổi', 'Hết hạn', 'Bảo lưu')),
+  coach_name TEXT,
+  notes TEXT,
+  created_at TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+
+CREATE INDEX IF NOT EXISTS idx_member_packages_member_id ON public.member_packages(member_id);
+CREATE INDEX IF NOT EXISTS idx_member_packages_status ON public.member_packages(status);
+
+-- 1.5 Member Check-ins
+CREATE TABLE IF NOT EXISTS public.member_checkins (
+  id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+  checkin_code TEXT UNIQUE NOT NULL,
+  member_id UUID NOT NULL REFERENCES public.members(id) ON DELETE RESTRICT,
+  package_id UUID REFERENCES public.member_packages(id) ON DELETE SET NULL,
+  checkin_date DATE NOT NULL,
+  time_slot TEXT NOT NULL CHECK (
+    time_slot IN (
+      '06:30 - 07:45',
+      '08:15 - 09:30',
+      '10:00 - 12:00',
+      '14:00 - 16:00',
+      '16:00 - 17:00',
+      '17:15 - 18:30',
+      '18:30 - 19:45',
+      '20:15 - 21:30'
+    )
+  ),
+  arrival_time TIME,
+  service_content TEXT NOT NULL DEFAULT 'Tập luyện hội viên',
+  coach_name TEXT NOT NULL,
+  status TEXT NOT NULL DEFAULT 'Đi đúng giờ'
+    CHECK (status IN ('Đi đúng giờ', 'Dời lịch', 'Vắng', 'Chưa tới')),
+  notes TEXT,
+  created_by UUID REFERENCES public.profiles(id) ON DELETE SET NULL,
+  created_by_name TEXT,
+  created_at TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+
+CREATE INDEX IF NOT EXISTS idx_member_checkins_date ON public.member_checkins(checkin_date);
+CREATE INDEX IF NOT EXISTS idx_member_checkins_member_id ON public.member_checkins(member_id);
+CREATE INDEX IF NOT EXISTS idx_member_checkins_package_id ON public.member_checkins(package_id);
+CREATE INDEX IF NOT EXISTS idx_member_checkins_coach ON public.member_checkins(coach_name);
+
+-- 1.6 Trial Check-ins
+CREATE TABLE IF NOT EXISTS public.trial_checkins (
+  id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+  trial_code TEXT UNIQUE NOT NULL,
+  booking_code TEXT NOT NULL DEFAULT 'Vãng lai',
+  customer_name TEXT NOT NULL,
+  phone TEXT,
+  checkin_date DATE NOT NULL,
+  time_slot TEXT NOT NULL CHECK (
+    time_slot IN (
+      '06:30 - 07:45',
+      '08:15 - 09:30',
+      '10:00 - 12:00',
+      '14:00 - 16:00',
+      '16:00 - 17:00',
+      '17:15 - 18:30',
+      '18:30 - 19:45',
+      '20:15 - 21:30'
+    )
+  ),
+  arrival_time TIME,
+  coach_name TEXT NOT NULL,
+  status TEXT NOT NULL DEFAULT 'Chưa tới'
+    CHECK (status IN ('Đã tới', 'Không tới', 'Chưa tới')),
+  evaluation_note TEXT,
+  created_by UUID REFERENCES public.profiles(id) ON DELETE SET NULL,
+  created_by_name TEXT,
+  created_at TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+
+CREATE INDEX IF NOT EXISTS idx_trial_checkins_date ON public.trial_checkins(checkin_date);
+CREATE INDEX IF NOT EXISTS idx_trial_checkins_coach ON public.trial_checkins(coach_name);
+
+-- ----------------------------------------------------------------------------
+-- 2. HELPER TRIGGERS & FUNCTIONS
+-- ----------------------------------------------------------------------------
+
+-- 2.1 Auto-create profile when a new auth.users account is created
+CREATE OR REPLACE FUNCTION public.handle_new_user()
+RETURNS TRIGGER
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path = public
+AS $$
+BEGIN
+  INSERT INTO public.profiles (id, email, full_name, role, is_active)
+  VALUES (
+    NEW.id,
+    NEW.email,
+    COALESCE(NEW.raw_user_meta_data->>'full_name', split_part(COALESCE(NEW.email, ''), '@', 1)),
+    CASE
+      WHEN NEW.raw_user_meta_data->>'role' IN ('admin', 'receptionist')
+        THEN NEW.raw_user_meta_data->>'role'
+      ELSE 'receptionist'
+    END,
+    true
+  )
+  ON CONFLICT (id) DO UPDATE
+  SET email = EXCLUDED.email;
+
+  RETURN NEW;
+END;
+$$;
+
+DROP TRIGGER IF EXISTS on_auth_user_created ON auth.users;
+CREATE TRIGGER on_auth_user_created
+  AFTER INSERT ON auth.users
+  FOR EACH ROW
+  EXECUTE FUNCTION public.handle_new_user();
+
+-- 2.2 Auto-update updated_at on members
+CREATE OR REPLACE FUNCTION public.set_updated_at()
+RETURNS TRIGGER
+LANGUAGE plpgsql
+AS $$
+BEGIN
+  NEW.updated_at = now();
+  RETURN NEW;
+END;
+$$;
+
+DROP TRIGGER IF EXISTS trg_members_updated_at ON public.members;
+CREATE TRIGGER trg_members_updated_at
+  BEFORE UPDATE ON public.members
+  FOR EACH ROW
+  EXECUTE FUNCTION public.set_updated_at();
+
+-- 2.3 Atomic Session Recalculation Trigger on member_checkins
+CREATE OR REPLACE FUNCTION public.recalculate_package_sessions(target_package_id UUID)
+RETURNS VOID
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path = public
+AS $$
+DECLARE
+  v_used INT;
+  v_is_unlimited BOOLEAN;
+  v_total_sessions INT;
+  v_current_status TEXT;
+  v_next_status TEXT;
+BEGIN
+  IF target_package_id IS NULL THEN
+    RETURN;
+  END IF;
+
+  SELECT is_unlimited, total_sessions, status
+  INTO v_is_unlimited, v_total_sessions, v_current_status
+  FROM public.member_packages
+  WHERE id = target_package_id
+  FOR UPDATE;
+
+  IF NOT FOUND THEN
+    RETURN;
+  END IF;
+
+  SELECT COUNT(*)::INT
+  INTO v_used
+  FROM public.member_checkins
+  WHERE package_id = target_package_id
+    AND status = 'Đi đúng giờ';
+
+  v_next_status := v_current_status;
+
+  IF NOT v_is_unlimited AND v_total_sessions IS NOT NULL THEN
+    IF v_used >= v_total_sessions THEN
+      IF v_current_status IN ('Đang hoạt động', 'Hết buổi') THEN
+        v_next_status := 'Hết buổi';
+      END IF;
+    ELSE
+      IF v_current_status = 'Hết buổi' THEN
+        v_next_status := 'Đang hoạt động';
+      END IF;
+    END IF;
+  END IF;
+
+  UPDATE public.member_packages
+  SET
+    sessions_used = v_used,
+    status = v_next_status
+  WHERE id = target_package_id;
+END;
+$$;
+
+CREATE OR REPLACE FUNCTION public.trg_member_checkins_recalc_sessions()
+RETURNS TRIGGER
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path = public
+AS $$
+BEGIN
+  IF TG_OP = 'INSERT' THEN
+    PERFORM public.recalculate_package_sessions(NEW.package_id);
+    RETURN NEW;
+  ELSIF TG_OP = 'DELETE' THEN
+    PERFORM public.recalculate_package_sessions(OLD.package_id);
+    RETURN OLD;
+  ELSIF TG_OP = 'UPDATE' THEN
+    IF OLD.package_id IS DISTINCT FROM NEW.package_id THEN
+      PERFORM public.recalculate_package_sessions(OLD.package_id);
+      PERFORM public.recalculate_package_sessions(NEW.package_id);
+    ELSIF OLD.status IS DISTINCT FROM NEW.status THEN
+      PERFORM public.recalculate_package_sessions(NEW.package_id);
+    END IF;
+    RETURN NEW;
+  END IF;
+  RETURN NULL;
+END;
+$$;
+
+DROP TRIGGER IF EXISTS trg_member_checkins_sessions ON public.member_checkins;
+CREATE TRIGGER trg_member_checkins_sessions
+  AFTER INSERT OR UPDATE OR DELETE ON public.member_checkins
+  FOR EACH ROW
+  EXECUTE FUNCTION public.trg_member_checkins_recalc_sessions();
+
+-- ----------------------------------------------------------------------------
+-- 3. COLLISION-SAFE SEQUENTIAL CODE GENERATION RPCs
+-- ----------------------------------------------------------------------------
+
+-- Generates next sequential KH0001 code using an advisory lock
+CREATE OR REPLACE FUNCTION public.next_member_code()
+RETURNS TEXT
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path = public
+AS $$
+DECLARE
+  v_max INT;
+BEGIN
+  PERFORM pg_advisory_xact_lock(910001);
+  SELECT COALESCE(MAX(NULLIF(regexp_replace(member_code, '^KH', '', 'i'), '')::INT), 0)
+  INTO v_max
+  FROM public.members
+  WHERE member_code ~* '^KH[0-9]+$';
+
+  RETURN 'KH' || LPAD((v_max + 1)::TEXT, 4, '0');
+END;
+$$;
+
+-- Generates next sequential CI001 code using an advisory lock
+CREATE OR REPLACE FUNCTION public.next_checkin_code()
+RETURNS TEXT
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path = public
+AS $$
+DECLARE
+  v_max INT;
+BEGIN
+  PERFORM pg_advisory_xact_lock(910002);
+  SELECT COALESCE(MAX(NULLIF(regexp_replace(checkin_code, '^CI', '', 'i'), '')::INT), 0)
+  INTO v_max
+  FROM public.member_checkins
+  WHERE checkin_code ~* '^CI[0-9]+$';
+
+  RETURN 'CI' || LPAD((v_max + 1)::TEXT, GREATEST(3, LENGTH((v_max + 1)::TEXT)), '0');
+END;
+$$;
+
+-- Generates next sequential TR-CI001 code using an advisory lock
+CREATE OR REPLACE FUNCTION public.next_trial_code()
+RETURNS TEXT
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path = public
+AS $$
+DECLARE
+  v_max INT;
+BEGIN
+  PERFORM pg_advisory_xact_lock(910003);
+  SELECT COALESCE(MAX(NULLIF(regexp_replace(trial_code, '^TR-CI', '', 'i'), '')::INT), 0)
+  INTO v_max
+  FROM public.trial_checkins
+  WHERE trial_code ~* '^TR-CI[0-9]+$';
+
+  RETURN 'TR-CI' || LPAD((v_max + 1)::TEXT, GREATEST(3, LENGTH((v_max + 1)::TEXT)), '0');
+END;
+$$;
+
+GRANT EXECUTE ON FUNCTION public.next_member_code() TO authenticated;
+GRANT EXECUTE ON FUNCTION public.next_checkin_code() TO authenticated;
+GRANT EXECUTE ON FUNCTION public.next_trial_code() TO authenticated;
+
+-- ----------------------------------------------------------------------------
+-- 4. ROW LEVEL SECURITY (RLS) & RBAC HELPERS
+-- ----------------------------------------------------------------------------
+
+CREATE OR REPLACE FUNCTION public.is_active_user()
+RETURNS BOOLEAN
+LANGUAGE sql
+STABLE
+SECURITY DEFINER
+SET search_path = public
+AS $$
+  SELECT EXISTS (
+    SELECT 1
+    FROM public.profiles
+    WHERE id = auth.uid()
+      AND is_active = true
+  );
+$$;
+
+CREATE OR REPLACE FUNCTION public.is_admin()
+RETURNS BOOLEAN
+LANGUAGE sql
+STABLE
+SECURITY DEFINER
+SET search_path = public
+AS $$
+  SELECT EXISTS (
+    SELECT 1
+    FROM public.profiles
+    WHERE id = auth.uid()
+      AND role = 'admin'
+      AND is_active = true
+  );
+$$;
+
+ALTER TABLE public.profiles ENABLE ROW LEVEL SECURITY;
+ALTER TABLE public.coaches ENABLE ROW LEVEL SECURITY;
+ALTER TABLE public.members ENABLE ROW LEVEL SECURITY;
+ALTER TABLE public.member_packages ENABLE ROW LEVEL SECURITY;
+ALTER TABLE public.member_checkins ENABLE ROW LEVEL SECURITY;
+ALTER TABLE public.trial_checkins ENABLE ROW LEVEL SECURITY;
+
+-- 4.1 profiles policies
+DROP POLICY IF EXISTS "profiles_select_self_or_admin" ON public.profiles;
+CREATE POLICY "profiles_select_self_or_admin"
+  ON public.profiles FOR SELECT
+  TO authenticated
+  USING (id = auth.uid() OR public.is_admin());
+
+DROP POLICY IF EXISTS "profiles_update_admin_only" ON public.profiles;
+CREATE POLICY "profiles_update_admin_only"
+  ON public.profiles FOR UPDATE
+  TO authenticated
+  USING (public.is_admin())
+  WITH CHECK (public.is_admin());
+
+-- 4.2 coaches policies
+DROP POLICY IF EXISTS "coaches_select_active_users" ON public.coaches;
+CREATE POLICY "coaches_select_active_users"
+  ON public.coaches FOR SELECT
+  TO authenticated
+  USING (public.is_active_user());
+
+DROP POLICY IF EXISTS "coaches_manage_admin_only" ON public.coaches;
+CREATE POLICY "coaches_manage_admin_only"
+  ON public.coaches FOR ALL
+  TO authenticated
+  USING (public.is_admin())
+  WITH CHECK (public.is_admin());
+
+-- 4.3 members policies
+DROP POLICY IF EXISTS "members_select_active_users" ON public.members;
+CREATE POLICY "members_select_active_users"
+  ON public.members FOR SELECT
+  TO authenticated
+  USING (public.is_active_user());
+
+DROP POLICY IF EXISTS "members_insert_active_users" ON public.members;
+CREATE POLICY "members_insert_active_users"
+  ON public.members FOR INSERT
+  TO authenticated
+  WITH CHECK (public.is_active_user());
+
+DROP POLICY IF EXISTS "members_update_active_users" ON public.members;
+CREATE POLICY "members_update_active_users"
+  ON public.members FOR UPDATE
+  TO authenticated
+  USING (public.is_active_user())
+  WITH CHECK (public.is_active_user());
+
+DROP POLICY IF EXISTS "members_delete_admin_only" ON public.members;
+CREATE POLICY "members_delete_admin_only"
+  ON public.members FOR DELETE
+  TO authenticated
+  USING (public.is_admin());
+
+-- 4.4 member_packages policies
+DROP POLICY IF EXISTS "member_packages_select_active_users" ON public.member_packages;
+CREATE POLICY "member_packages_select_active_users"
+  ON public.member_packages FOR SELECT
+  TO authenticated
+  USING (public.is_active_user());
+
+DROP POLICY IF EXISTS "member_packages_insert_active_users" ON public.member_packages;
+CREATE POLICY "member_packages_insert_active_users"
+  ON public.member_packages FOR INSERT
+  TO authenticated
+  WITH CHECK (public.is_active_user());
+
+DROP POLICY IF EXISTS "member_packages_update_active_users" ON public.member_packages;
+CREATE POLICY "member_packages_update_active_users"
+  ON public.member_packages FOR UPDATE
+  TO authenticated
+  USING (public.is_active_user())
+  WITH CHECK (public.is_active_user());
+
+DROP POLICY IF EXISTS "member_packages_delete_admin_only" ON public.member_packages;
+CREATE POLICY "member_packages_delete_admin_only"
+  ON public.member_packages FOR DELETE
+  TO authenticated
+  USING (public.is_admin());
+
+-- 4.5 member_checkins policies
+DROP POLICY IF EXISTS "member_checkins_select_active_users" ON public.member_checkins;
+CREATE POLICY "member_checkins_select_active_users"
+  ON public.member_checkins FOR SELECT
+  TO authenticated
+  USING (public.is_active_user());
+
+DROP POLICY IF EXISTS "member_checkins_insert_active_users" ON public.member_checkins;
+CREATE POLICY "member_checkins_insert_active_users"
+  ON public.member_checkins FOR INSERT
+  TO authenticated
+  WITH CHECK (public.is_active_user());
+
+DROP POLICY IF EXISTS "member_checkins_update_active_users" ON public.member_checkins;
+CREATE POLICY "member_checkins_update_active_users"
+  ON public.member_checkins FOR UPDATE
+  TO authenticated
+  USING (public.is_active_user())
+  WITH CHECK (public.is_active_user());
+
+DROP POLICY IF EXISTS "member_checkins_delete_active_users" ON public.member_checkins;
+CREATE POLICY "member_checkins_delete_active_users"
+  ON public.member_checkins FOR DELETE
+  TO authenticated
+  USING (public.is_active_user());
+
+-- 4.6 trial_checkins policies
+DROP POLICY IF EXISTS "trial_checkins_select_active_users" ON public.trial_checkins;
+CREATE POLICY "trial_checkins_select_active_users"
+  ON public.trial_checkins FOR SELECT
+  TO authenticated
+  USING (public.is_active_user());
+
+DROP POLICY IF EXISTS "trial_checkins_insert_active_users" ON public.trial_checkins;
+CREATE POLICY "trial_checkins_insert_active_users"
+  ON public.trial_checkins FOR INSERT
+  TO authenticated
+  WITH CHECK (public.is_active_user());
+
+DROP POLICY IF EXISTS "trial_checkins_update_active_users" ON public.trial_checkins;
+CREATE POLICY "trial_checkins_update_active_users"
+  ON public.trial_checkins FOR UPDATE
+  TO authenticated
+  USING (public.is_active_user())
+  WITH CHECK (public.is_active_user());
+
+DROP POLICY IF EXISTS "trial_checkins_delete_active_users" ON public.trial_checkins;
+CREATE POLICY "trial_checkins_delete_active_users"
+  ON public.trial_checkins FOR DELETE
+  TO authenticated
+  USING (public.is_active_user());
+
+-- ----------------------------------------------------------------------------
+-- 5. SUPABASE REALTIME PUBLICATION
+-- ----------------------------------------------------------------------------
+
+DO $$
+DECLARE
+  t TEXT;
+BEGIN
+  FOREACH t IN ARRAY ARRAY['members', 'member_packages', 'member_checkins', 'trial_checkins']
+  LOOP
+    IF NOT EXISTS (
+      SELECT 1
+      FROM pg_publication_tables
+      WHERE pubname = 'supabase_realtime'
+        AND schemaname = 'public'
+        AND tablename = t
+    ) THEN
+      EXECUTE format('ALTER PUBLICATION supabase_realtime ADD TABLE public.%I', t);
+    END IF;
+  END LOOP;
+END
+$$;

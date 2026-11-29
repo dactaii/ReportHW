@@ -1,14 +1,17 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
-import { ChevronsRight, RefreshCw, WifiOff } from 'lucide-react'
+import { ChevronsRight, Loader2, RefreshCw, WifiOff } from 'lucide-react'
+import { canImportLegacyCsv, resolveSafeModule } from '@shared/rbac'
 import type {
   AdMarkerRule,
   AppConfig,
+  AuthSessionState,
   LeadRow,
   LogEntry,
   ModuleId,
   ScanProgressEvent,
   ServiceAccountInfo,
   SettingsSnapshot,
+  SupabaseConnectionStatus,
   ThemePreference
 } from '@shared/types'
 import { LogDrawer } from './components/LogDrawer'
@@ -17,6 +20,10 @@ import { ToastHost, type ToastItem } from './components/ToastHost'
 import { TopHeader } from './components/TopHeader'
 import { AdsReportView } from './modules/ads-report/AdsReportView'
 import { getVnDatePreset } from './modules/ads-report/kpi'
+import { ChangePasswordModal } from './modules/auth/ChangePasswordModal'
+import { LoginView } from './modules/auth/LoginView'
+import { CheckinView } from './modules/checkin/CheckinView'
+import { CsvImportModal } from './modules/checkin/CsvImportModal'
 import { ComingSoonView } from './modules/coming-soon/ComingSoonView'
 import { SettingsView } from './modules/settings/SettingsView'
 
@@ -33,6 +40,17 @@ const BREADCRUMB_SEGMENTS: Record<ModuleId, string[]> = {
 
 export function App(): JSX.Element {
   const initialRange = getVnDatePreset('last7days')
+
+  const [authLoading, setAuthLoading] = useState(true)
+  const [authSession, setAuthSession] = useState<AuthSessionState>({
+    authenticated: false,
+    user: null,
+    configured: false
+  })
+  const [supabaseStatus, setSupabaseStatus] = useState<SupabaseConnectionStatus>('disconnected')
+  const [realtimePulse, setRealtimePulse] = useState(0)
+  const [changePasswordOpen, setChangePasswordOpen] = useState(false)
+  const [csvImportOpen, setCsvImportOpen] = useState(false)
 
   const [activeModule, setActiveModule] = useState<ModuleId>('ads-report')
   const [sidebarCollapsed, setSidebarCollapsed] = useState(false)
@@ -65,6 +83,33 @@ export function App(): JSX.Element {
     setToasts((prev) => prev.filter((item) => item.id !== id))
   }, [])
 
+  const currentUser = authSession.user
+
+  // Safe RBAC navigation helper
+  const navigateModule = useCallback(
+    (requested: ModuleId) => {
+      const safe = resolveSafeModule(currentUser?.role, requested, 'checkin-schedule')
+      if (safe !== requested) {
+        pushToast(
+          'info',
+          'Khu vực dành riêng cho Quản lý',
+          'Tài khoản Lễ tân không có quyền truy cập mục Quản trị (Admin).'
+        )
+      }
+      setActiveModule(safe)
+    },
+    [currentUser?.role, pushToast]
+  )
+
+  // Ensure activeModule stays valid if role changes
+  useEffect(() => {
+    if (!currentUser) return
+    const safe = resolveSafeModule(currentUser.role, activeModule, 'checkin-schedule')
+    if (safe !== activeModule) {
+      setActiveModule(safe)
+    }
+  }, [activeModule, currentUser])
+
   // Apply Light-First / Dark / System theme cleanly to document root
   useEffect(() => {
     const theme: ThemePreference = settings?.config.theme ?? 'light'
@@ -81,10 +126,21 @@ export function App(): JSX.Element {
     return () => mediaQuery.removeEventListener('change', applyTheme)
   }, [settings?.config.theme])
 
-  // Initial settings, logs, and IPC event subscriptions
+  // Initial settings, auth session, logs, and IPC event subscriptions
   useEffect(() => {
-    void window.hwApi.getSettings().then((snap) => setSettings(snap))
-    void window.hwApi.getRecentLogs().then((recent) => setLogs(recent))
+    void Promise.all([
+      window.hwApi.getSettings(),
+      window.hwApi.getAuthSession(),
+      window.hwApi.getRecentLogs(),
+      window.hwApi.getSupabaseConnectionStatus()
+    ])
+      .then(([snap, session, recentLogs, status]) => {
+        setSettings(snap)
+        setAuthSession(session)
+        setLogs(recentLogs)
+        setSupabaseStatus(status)
+      })
+      .finally(() => setAuthLoading(false))
 
     const offProgress = window.hwApi.onScanProgress((event) => {
       setScanProgress(event)
@@ -108,23 +164,33 @@ export function App(): JSX.Element {
       setActiveModule(moduleId)
     })
 
+    const offSupaStatus = window.hwApi.onSupabaseStatusChange((status) => {
+      setSupabaseStatus(status)
+    })
+
+    const offRealtime = window.hwApi.onCheckinRealtimeUpdate(() => {
+      setRealtimePulse((p) => p + 1)
+    })
+
     return () => {
       offProgress()
       offLog()
       offNav()
+      offSupaStatus()
+      offRealtime()
     }
   }, [])
 
   const handleRunScan = useCallback(async () => {
-    if (isScanning || isPushingSheets) return
+    if (!currentUser || isScanning || isPushingSheets) return
     const cfg = settings?.config
     if (!cfg?.systemUserToken || !cfg?.pageId || !cfg?.geminiApiKey) {
       pushToast(
         'info',
         'Cần cấu hình API trước khi quét',
-        'Vui lòng nhập Meta Token, Page ID và Gemini API Key trong mục Cài đặt.'
+        'Vui lòng nhập Meta Token, Page ID và Gemini API Key trong mục Cài đặt (Quản lý).'
       )
-      setActiveModule('settings')
+      navigateModule('settings')
       return
     }
 
@@ -181,7 +247,7 @@ export function App(): JSX.Element {
     } finally {
       setIsScanning(false)
     }
-  }, [endDate, isPushingSheets, isScanning, pushToast, settings, startDate])
+  }, [currentUser, endDate, isPushingSheets, isScanning, navigateModule, pushToast, settings, startDate])
 
   const handleCancelScan = useCallback(async () => {
     if (!isScanning) return
@@ -190,6 +256,7 @@ export function App(): JSX.Element {
 
   // Global Desktop Hotkeys: Ctrl+R (Run Scan), Ctrl+, (Settings), Esc (Cancel Job)
   useEffect(() => {
+    if (!currentUser) return
     const onKeyDown = (e: KeyboardEvent): void => {
       const mod = e.ctrlKey || e.metaKey
       if (mod && e.key.toLowerCase() === 'r') {
@@ -197,7 +264,7 @@ export function App(): JSX.Element {
         void handleRunScan()
       } else if (mod && e.key === ',') {
         e.preventDefault()
-        setActiveModule('settings')
+        navigateModule('settings')
       } else if (e.key === 'Escape' && isScanning) {
         e.preventDefault()
         void handleCancelScan()
@@ -206,7 +273,7 @@ export function App(): JSX.Element {
 
     window.addEventListener('keydown', onKeyDown)
     return () => window.removeEventListener('keydown', onKeyDown)
-  }, [handleCancelScan, handleRunScan, isScanning])
+  }, [currentUser, handleCancelScan, handleRunScan, isScanning, navigateModule])
 
   const handlePushSheets = async (): Promise<void> => {
     const approvedRows = rows.filter((r) => r.approved)
@@ -221,7 +288,7 @@ export function App(): JSX.Element {
         'Chưa cấu hình Google Sheets',
         'Vui lòng nhập GOOGLE_SHEET_URL và nạp file credentials.json trong mục Cài đặt.'
       )
-      setActiveModule('settings')
+      navigateModule('settings')
       return
     }
 
@@ -317,10 +384,79 @@ export function App(): JSX.Element {
     pushToast('info', 'Đã gỡ bỏ credentials.json')
   }
 
+  const handleSignOut = async (): Promise<void> => {
+    const res = await window.hwApi.signOut()
+    setAuthSession(
+      res.session ?? {
+        authenticated: false,
+        user: null,
+        configured: Boolean(settings?.config.supabaseUrl && settings?.config.supabaseAnonKey)
+      }
+    )
+    setSupabaseStatus('disconnected')
+    pushToast('info', 'Đã đăng xuất khỏi hệ thống')
+  }
+
+  const handleTestSupabase = async (url: string, anonKey: string): Promise<void> => {
+    const res = await window.hwApi.testSupabaseConnection(url, anonKey)
+    if (res.success) {
+      pushToast('success', 'Kết nối Supabase thành công', url)
+    } else {
+      pushToast('error', 'Kết nối Supabase thất bại', res.errorMessage)
+    }
+  }
+
   const alertLogCount = useMemo(
     () => logs.filter((l) => l.level === 'error' || l.level === 'warn').length,
     [logs]
   )
+
+  // Initial Auth Session Loading Screen
+  if (authLoading) {
+    return (
+      <div className="flex h-screen w-screen flex-col items-center justify-center bg-[#F3F6FA] text-[#1E293B] dark:bg-slate-950 dark:text-slate-100">
+        <Loader2 className="h-7 w-7 animate-spin text-[#1677FF]" />
+        <p className="mt-3 text-xs font-medium text-[#64748B] dark:text-slate-400">
+          Đang khởi động HW Manager &amp; kiểm tra phiên đăng nhập...
+        </p>
+      </div>
+    )
+  }
+
+  // Unauthenticated -> Show LoginView
+  if (!authSession.authenticated || !currentUser) {
+    return (
+      <>
+        <LoginView
+          initialSupabaseUrl={settings?.config.supabaseUrl ?? ''}
+          initialSupabaseAnonKey={settings?.config.supabaseAnonKey ?? ''}
+          isConfigured={
+            authSession.configured ||
+            Boolean(settings?.config.supabaseUrl && settings?.config.supabaseAnonKey)
+          }
+          appVersion={settings?.appVersion ?? '1.3.0'}
+          onLoginSuccess={(session) => {
+            setAuthSession(session)
+            setActiveModule('checkin-schedule')
+            pushToast(
+              'success',
+              `Xin chào, ${session.user?.fullName ?? 'bạn'}!`,
+              `Vai trò: ${session.user?.role === 'admin' ? 'Quản lý (Admin)' : 'Lễ tân'}`
+            )
+          }}
+          onSupabaseConfigured={async (url, anonKey) => {
+            const updated = await window.hwApi.saveConfig({
+              supabaseUrl: url,
+              supabaseAnonKey: anonKey
+            })
+            setSettings(updated)
+            setAuthSession((prev) => ({ ...prev, configured: true }))
+          }}
+        />
+        <ToastHost toasts={toasts} onDismiss={dismissToast} />
+      </>
+    )
+  }
 
   const breadcrumbTrail = BREADCRUMB_SEGMENTS[activeModule]
 
@@ -333,11 +469,15 @@ export function App(): JSX.Element {
         logsExpanded={logsExpanded}
         isOffline={isOffline}
         isScanning={isScanning}
-        onSelectModule={setActiveModule}
+        currentUser={currentUser}
+        supabaseStatus={supabaseStatus}
+        onSelectModule={navigateModule}
         onToggleLogs={() => setLogsExpanded((e) => !e)}
         onToggleSidebar={() => setSidebarCollapsed((c) => !c)}
         onRunScan={() => void handleRunScan()}
         onCheckConnection={() => void handleCheckConnection()}
+        onOpenChangePassword={() => setChangePasswordOpen(true)}
+        onSignOut={() => void handleSignOut()}
       />
 
       {/* Offline Connectivity Banner */}
@@ -347,8 +487,8 @@ export function App(): JSX.Element {
             <WifiOff className="h-4 w-4 shrink-0 text-amber-600 dark:text-amber-400" />
             <span>
               <strong>Không có kết nối Internet (No Internet Connection):</strong> Bạn vẫn có thể
-              xem cài đặt, nhật ký và xuất bảng hiện tại ra CSV. Hãy kiểm tra mạng trước khi quét
-              Meta hoặc đẩy Google Sheets.
+              xem cài đặt, nhật ký và xuất bảng hiện tại ra CSV. Hãy kiểm tra mạng trước khi
+              Check-in, quét Meta hoặc đẩy Google Sheets.
             </span>
           </div>
           <button
@@ -370,7 +510,7 @@ export function App(): JSX.Element {
         >
           <button
             type="button"
-            onClick={() => setActiveModule('ads-report')}
+            onClick={() => navigateModule('ads-report')}
             className="font-medium transition-colors duration-150 hover:text-[#0D6EFD] dark:hover:text-sky-400"
           >
             Trang chủ
@@ -405,8 +545,9 @@ export function App(): JSX.Element {
           activeModule={activeModule}
           collapsed={sidebarCollapsed}
           theme={settings?.config.theme ?? 'light'}
-          appVersion={settings?.appVersion ?? '1.2.1'}
-          onSelectModule={setActiveModule}
+          appVersion={settings?.appVersion ?? '1.3.0'}
+          userRole={currentUser.role}
+          onSelectModule={navigateModule}
           onToggleCollapse={() => setSidebarCollapsed((c) => !c)}
           onCycleTheme={() => void handleCycleTheme()}
         />
@@ -443,13 +584,28 @@ export function App(): JSX.Element {
               }}
               onCopyText={handleCopyText}
               onOpenMessengerLink={(url) => void window.hwApi.openExternalUrl(url)}
-              onOpenSettings={() => setActiveModule('settings')}
+              onOpenSettings={() => navigateModule('settings')}
+            />
+          )}
+
+          {activeModule === 'checkin-schedule' && (
+            <CheckinView
+              userRole={currentUser.role}
+              supabaseStatus={supabaseStatus}
+              realtimePulse={realtimePulse}
+              onOpenCsvImport={() => {
+                if (canImportLegacyCsv(currentUser.role)) {
+                  setCsvImportOpen(true)
+                }
+              }}
+              onNotify={pushToast}
             />
           )}
 
           {activeModule === 'settings' && (
             <SettingsView
               settings={settings}
+              currentUser={currentUser}
               onSaveConfig={handleSaveConfig}
               onSaveAdMarkerRules={handleSaveAdMarkerRules}
               onCredentialsChanged={handleCredentialsChanged}
@@ -457,15 +613,24 @@ export function App(): JSX.Element {
               onCheckConnection={handleCheckConnection}
               onOpenLogsFolder={() => void window.hwApi.openLogsFolder()}
               onOpenUserDataFolder={() => void window.hwApi.openUserDataFolder()}
+              onOpenChangePassword={() => setChangePasswordOpen(true)}
+              onOpenCsvImport={() => {
+                if (canImportLegacyCsv(currentUser.role)) {
+                  setCsvImportOpen(true)
+                }
+              }}
+              onTestSupabase={handleTestSupabase}
             />
           )}
 
-          {activeModule !== 'ads-report' && activeModule !== 'settings' && (
-            <ComingSoonView
-              moduleId={activeModule}
-              onBackToAdsReport={setActiveModule}
-            />
-          )}
+          {activeModule !== 'ads-report' &&
+            activeModule !== 'checkin-schedule' &&
+            activeModule !== 'settings' && (
+              <ComingSoonView
+                moduleId={activeModule}
+                onBackToAdsReport={navigateModule}
+              />
+            )}
         </main>
       </div>
 
@@ -477,6 +642,27 @@ export function App(): JSX.Element {
         onClearView={() => setLogs([])}
         onOpenLogsFolder={() => void window.hwApi.openLogsFolder()}
       />
+
+      <ChangePasswordModal
+        open={changePasswordOpen}
+        onClose={() => setChangePasswordOpen(false)}
+        onSuccess={() => pushToast('success', 'Đã đổi mật khẩu thành công')}
+      />
+
+      {canImportLegacyCsv(currentUser.role) && (
+        <CsvImportModal
+          open={csvImportOpen}
+          onClose={() => setCsvImportOpen(false)}
+          onImported={(res) => {
+            setRealtimePulse((p) => p + 1)
+            pushToast(
+              'success',
+              'Đã nhập dữ liệu CSV lên Supabase',
+              `${res.importedMembers} HV · ${res.importedPackages} gói · ${res.importedMemberCheckins} check-in · ${res.importedTrialCheckins} trial`
+            )
+          }}
+        />
+      )}
 
       <ToastHost toasts={toasts} onDismiss={dismissToast} />
     </div>
