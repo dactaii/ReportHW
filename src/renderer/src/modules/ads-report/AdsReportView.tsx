@@ -1,24 +1,35 @@
-import { useMemo, useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 import {
   Calendar,
   CheckCircle2,
   Circle,
   Download,
   FileSpreadsheet,
+  Filter,
   Loader2,
   Play,
   Search,
   Settings,
   Sparkles,
-  Square
+  Square,
+  Tag,
+  X
 } from 'lucide-react'
 import type {
+  AdMarkerRule,
   LeadRow,
   ScanProgressEvent,
   SettingsSnapshot
 } from '@shared/types'
+import { AdMarkerManager } from '@renderer/components/AdMarkerManager'
 import { LeadPreviewTable } from './LeadPreviewTable'
-import { computeLeadKpis, filterLeadRows, getVnDatePreset, type QuickFilterChip } from './kpi'
+import {
+  computeLeadKpis,
+  filterLeadRows,
+  getAdsSourceFilterOptions,
+  getVnDatePreset,
+  type QuickFilterChip
+} from './kpi'
 
 export function AdsReportView({
   settings,
@@ -33,6 +44,7 @@ export function AdsReportView({
   onCancelScan,
   onPushSheets,
   onExportCsv,
+  onSaveAdMarkerRules,
   onToggleRowApproved,
   onToggleBulkApproved,
   onCopyText,
@@ -51,6 +63,7 @@ export function AdsReportView({
   onCancelScan: () => void
   onPushSheets: () => void
   onExportCsv: () => void
+  onSaveAdMarkerRules: (rules: AdMarkerRule[]) => Promise<void>
   onToggleRowApproved: (id: string) => void
   onToggleBulkApproved: (ids: string[], checked: boolean) => void
   onCopyText: (label: string, text: string) => void
@@ -59,9 +72,16 @@ export function AdsReportView({
 }): JSX.Element {
   const [searchQuery, setSearchQuery] = useState('')
   const [quickFilter, setQuickFilter] = useState<QuickFilterChip>('all')
+  const [adsSourceFilter, setAdsSourceFilter] = useState<string>('all')
+  const [markerDrawerOpen, setMarkerDrawerOpen] = useState(false)
 
   const config = settings?.config
   const credentials = settings?.credentials
+  const adMarkerRules = config?.adMarkerRules ?? []
+  const activeMarkerCount = useMemo(
+    () => adMarkerRules.filter((r) => r.enabled).length,
+    [adMarkerRules]
+  )
 
   const hasMetaConfig = Boolean(config?.systemUserToken && config?.pageId)
   const hasGeminiConfig = Boolean(config?.geminiApiKey)
@@ -69,9 +89,33 @@ export function AdsReportView({
   const isScanConfigured = hasMetaConfig && hasGeminiConfig
 
   const kpis = useMemo(() => computeLeadKpis(rows), [rows])
+  const adsSourceOptions = useMemo(() => getAdsSourceFilterOptions(rows), [rows])
+
+  // Reset Ads source filter if scanned rows no longer contain the previously selected Ad
+  useEffect(() => {
+    if (
+      adsSourceFilter !== 'all' &&
+      !adsSourceOptions.some((opt) => opt.adName === adsSourceFilter)
+    ) {
+      setAdsSourceFilter('all')
+    }
+  }, [adsSourceFilter, adsSourceOptions])
+
+  // Allow Esc to close the slide-over drawer when not scanning
+  useEffect(() => {
+    if (!markerDrawerOpen) return
+    const onKeyDown = (e: KeyboardEvent): void => {
+      if (e.key === 'Escape' && !isScanning) {
+        setMarkerDrawerOpen(false)
+      }
+    }
+    window.addEventListener('keydown', onKeyDown)
+    return () => window.removeEventListener('keydown', onKeyDown)
+  }, [isScanning, markerDrawerOpen])
+
   const filteredRows = useMemo(
-    () => filterLeadRows(rows, searchQuery, quickFilter),
-    [rows, searchQuery, quickFilter]
+    () => filterLeadRows(rows, searchQuery, quickFilter, adsSourceFilter),
+    [rows, searchQuery, quickFilter, adsSourceFilter]
   )
 
   const approvedRowsCount = useMemo(
@@ -92,7 +136,7 @@ export function AdsReportView({
         : 0
 
   return (
-    <div className="flex h-full flex-col overflow-hidden">
+    <div className="relative flex h-full flex-col overflow-hidden">
       {/* Single-Row Action-Oriented Top Bar */}
       <header className="flex shrink-0 flex-wrap items-center justify-between gap-3 border-b border-zinc-200 bg-white px-5 py-3 dark:border-zinc-800 dark:bg-zinc-900">
         <div className="flex flex-wrap items-center gap-2">
@@ -150,6 +194,17 @@ export function AdsReportView({
 
         {/* Primary Operational Actions */}
         <div className="flex items-center gap-2">
+          <button
+            type="button"
+            disabled={isScanning}
+            onClick={() => setMarkerDrawerOpen(true)}
+            title="Cấu hình nhanh ánh xạ Icon đầu tin nhắn → Tên bài Ad"
+            className="hw-btn-secondary"
+          >
+            <Tag className="h-3.5 w-3.5 text-emerald-600 dark:text-emerald-400" />
+            <span>Icon Ads ({activeMarkerCount})</span>
+          </button>
+
           {isScanning ? (
             <button
               type="button"
@@ -248,7 +303,7 @@ export function AdsReportView({
                   </h2>
                   <p className="mt-1 text-xs leading-relaxed text-zinc-600 dark:text-zinc-400">
                     Hoàn tất các bước cấu hình một lần duy nhất bên dưới để bắt đầu quét hội thoại
-                    Messenger, phân loại khách hàng bằng Gemini AI và đồng bộ Google Sheets.
+                    Messenger, nhận diện nguồn Ads qua Icon và đồng bộ Google Sheets.
                   </p>
                 </div>
               </div>
@@ -262,7 +317,7 @@ export function AdsReportView({
                 <SetupChecklistRow
                   done={hasGeminiConfig}
                   title="2. Cấu hình Gemini API Key (Mặc định: gemini-3.5-flash-lite)"
-                  detail="Trích xuất tự động SĐT, nguồn Ads, tệp khách và lịch hẹn đến phòng tập."
+                  detail="Trích xuất tự động SĐT, tệp khách, lịch hẹn và nguồn Ads dự phòng."
                 />
                 <SetupChecklistRow
                   done={hasSheetsConfig}
@@ -324,9 +379,9 @@ export function AdsReportView({
               />
             </div>
 
-            {/* Search & Quick Filter Toolbar */}
+            {/* Search, Quick Filter Chips & Ads Source Filter */}
             <div className="flex shrink-0 flex-wrap items-center justify-between gap-3">
-              <div className="flex items-center gap-1.5">
+              <div className="flex flex-wrap items-center gap-1.5">
                 <FilterChip
                   active={quickFilter === 'all'}
                   onClick={() => setQuickFilter('all')}
@@ -342,6 +397,33 @@ export function AdsReportView({
                   onClick={() => setQuickFilter('has_phone')}
                   label={`Có SĐT (${kpis.withPhoneCount})`}
                 />
+
+                {/* Quick Filter by Specific Ad Source */}
+                {adsSourceOptions.length > 0 && (
+                  <div className="ml-1 flex items-center gap-1.5 rounded-full border border-zinc-200 bg-white px-2.5 py-0.5 text-xs dark:border-zinc-800 dark:bg-zinc-900">
+                    <Filter className="h-3 w-3 shrink-0 text-zinc-400" />
+                    <select
+                      value={adsSourceFilter}
+                      onChange={(e) => setAdsSourceFilter(e.target.value)}
+                      aria-label="Lọc theo Nguồn Ads"
+                      className="max-w-52 bg-transparent py-0.5 text-xs font-medium text-zinc-700 focus:outline-none dark:text-zinc-200"
+                    >
+                      <option value="all" className="bg-white dark:bg-zinc-900">
+                        Lọc Nguồn Ads: Tất cả ({adsSourceOptions.length})
+                      </option>
+                      {adsSourceOptions.map((opt) => (
+                        <option
+                          key={opt.adName}
+                          value={opt.adName}
+                          className="bg-white dark:bg-zinc-900"
+                        >
+                          {opt.matchedMarker ? `${opt.matchedMarker} ` : ''}
+                          {opt.adName} ({opt.count})
+                        </option>
+                      ))}
+                    </select>
+                  </div>
+                )}
               </div>
 
               <div className="relative w-72">
@@ -363,11 +445,19 @@ export function AdsReportView({
                   Sẵn sàng quét dữ liệu hội thoại Fanpage
                 </p>
                 <p className="mt-1 max-w-md text-xs text-zinc-500 dark:text-zinc-400">
-                  Chọn khoảng thời gian (UTC+7) ở thanh công cụ phía trên và nhấn{' '}
+                  Bấm{' '}
+                  <button
+                    type="button"
+                    onClick={() => setMarkerDrawerOpen(true)}
+                    className="font-semibold text-emerald-600 underline underline-offset-2 dark:text-emerald-400"
+                  >
+                    Icon Ads ({activeMarkerCount})
+                  </button>{' '}
+                  để gán icon câu chào (❤️, 🧡...) cho từng bài Ad, sau đó nhấn{' '}
                   <strong className="font-semibold text-zinc-700 dark:text-zinc-200">
                     Quét báo cáo (Ctrl+R)
-                  </strong>{' '}
-                  để tải tin nhắn và phân tích khách hàng tự động.
+                  </strong>
+                  .
                 </p>
               </div>
             ) : filteredRows.length === 0 ? (
@@ -380,6 +470,7 @@ export function AdsReportView({
                   onClick={() => {
                     setSearchQuery('')
                     setQuickFilter('all')
+                    setAdsSourceFilter('all')
                   }}
                   className="mt-3 hw-btn-secondary text-xs"
                 >
@@ -403,6 +494,56 @@ export function AdsReportView({
           </>
         )}
       </div>
+
+      {/* Slide-Over Quick Ad Marker Manager Drawer */}
+      {markerDrawerOpen && (
+        <div
+          onClick={() => setMarkerDrawerOpen(false)}
+          className="fixed inset-0 z-40 flex justify-end bg-black/35"
+        >
+          <div
+            onClick={(e) => e.stopPropagation()}
+            className="flex h-full w-full max-w-xl flex-col border-l border-zinc-200 bg-white shadow-xl dark:border-zinc-800 dark:bg-zinc-900"
+          >
+            <div className="flex items-center justify-between border-b border-zinc-200 px-5 py-3.5 dark:border-zinc-800">
+              <div>
+                <h2 className="text-sm font-semibold text-zinc-900 dark:text-zinc-100">
+                  Nhận diện nguồn Ads bằng Icon đầu tin nhắn
+                </h2>
+                <p className="text-xs text-zinc-500 dark:text-zinc-400">
+                  Cập nhật nhanh trước khi bấm Quét báo cáo · Tự động lưu vào cấu hình máy.
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={() => setMarkerDrawerOpen(false)}
+                className="rounded p-1 text-zinc-400 hover:bg-zinc-100 hover:text-zinc-700 dark:hover:bg-zinc-800 dark:hover:text-zinc-200"
+                aria-label="Đóng bảng Icon Ads"
+              >
+                <X className="h-4 w-4" />
+              </button>
+            </div>
+
+            <div className="flex-1 overflow-y-auto p-5">
+              <AdMarkerManager
+                rules={adMarkerRules}
+                onChangeRules={onSaveAdMarkerRules}
+              />
+            </div>
+
+            <div className="flex items-center justify-between border-t border-zinc-200 px-5 py-3 text-xs text-zinc-500 dark:border-zinc-800 dark:text-zinc-400">
+              <span>Nhấn Esc để đóng</span>
+              <button
+                type="button"
+                onClick={() => setMarkerDrawerOpen(false)}
+                className="hw-btn-primary text-xs"
+              >
+                Hoàn tất
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   )
 }

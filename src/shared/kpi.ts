@@ -10,6 +10,12 @@ export interface LeadKpiSummary {
   topAdsCount: number
 }
 
+export interface AdsSourceFilterOption {
+  adName: string
+  count: number
+  matchedMarker?: string
+}
+
 export function computeLeadKpis(rows: LeadRow[]): LeadKpiSummary {
   const totalConversations = rows.length
   let withPhoneCount = 0
@@ -47,10 +53,34 @@ export function computeLeadKpis(rows: LeadRow[]): LeadKpiSummary {
   }
 }
 
+export function getAdsSourceFilterOptions(rows: LeadRow[]): AdsSourceFilterOption[] {
+  const map = new Map<string, AdsSourceFilterOption>()
+  for (const row of rows) {
+    const adName = row.nguonAds.trim()
+    if (!adName) continue
+    const existing = map.get(adName)
+    if (existing) {
+      existing.count += 1
+      if (!existing.matchedMarker && row.matchedMarker) {
+        existing.matchedMarker = row.matchedMarker
+      }
+    } else {
+      map.set(adName, {
+        adName,
+        count: 1,
+        matchedMarker: row.matchedMarker
+      })
+    }
+  }
+
+  return Array.from(map.values()).sort((a, b) => b.count - a.count)
+}
+
 export function filterLeadRows(
   rows: LeadRow[],
   searchQuery: string,
-  quickFilter: QuickFilterChip
+  quickFilter: QuickFilterChip,
+  adsSourceFilter = 'all'
 ): LeadRow[] {
   const normalizedQuery = searchQuery.trim().toLowerCase()
 
@@ -59,6 +89,9 @@ export function filterLeadRows(
       return false
     }
     if (quickFilter === 'has_phone' && row.soDienThoai.trim().length === 0) {
+      return false
+    }
+    if (adsSourceFilter !== 'all' && row.nguonAds.trim() !== adsSourceFilter) {
       return false
     }
 

@@ -12,12 +12,19 @@ import {
   DEFAULT_CUSTOMER_SEGMENT_HINT,
   DEFAULT_GEMINI_MODEL
 } from '@shared/defaults'
-import type { AppConfig, ServiceAccountInfo, SettingsSnapshot } from '@shared/types'
+import type {
+  AdMarkerRule,
+  AppConfig,
+  ServiceAccountInfo,
+  SettingsSnapshot
+} from '@shared/types'
+import { AdMarkerManager } from '@renderer/components/AdMarkerManager'
 import { CredentialsDropzone } from './CredentialsDropzone'
 
 export function SettingsView({
   settings,
   onSaveConfig,
+  onSaveAdMarkerRules,
   onCredentialsChanged,
   onClearCredentials,
   onCheckConnection,
@@ -26,6 +33,7 @@ export function SettingsView({
 }: {
   settings: SettingsSnapshot | null
   onSaveConfig: (config: Partial<AppConfig>) => Promise<void>
+  onSaveAdMarkerRules: (rules: AdMarkerRule[]) => Promise<void>
   onCredentialsChanged: (info: ServiceAccountInfo) => void
   onClearCredentials: () => Promise<void>
   onCheckConnection: () => Promise<void>
@@ -135,15 +143,39 @@ export function SettingsView({
             </div>
           </section>
 
-          {/* 2. Gemini AI & Prompt Rules */}
+          {/* 2. Deterministic Ad Icon Mapping + Gemini AI */}
+          <section className="rounded-lg border border-zinc-200 bg-white p-5 dark:border-zinc-800 dark:bg-zinc-900">
+            <div>
+              <h2 className="text-sm font-semibold text-zinc-900 dark:text-zinc-100">
+                2. Nhận diện nguồn Ads bằng Icon
+              </h2>
+              <p className="mt-0.5 text-xs text-zinc-500 dark:text-zinc-400">
+                Ánh xạ trực tiếp Icon mở đầu câu chào tự động (VD: ❤️, 🧡) sang tên bài Ad chính xác
+                trước khi gửi hội thoại sang Gemini AI. Mọi thay đổi quy tắc Icon được lưu tự động.
+              </p>
+            </div>
+
+            <div className="mt-4">
+              <AdMarkerManager
+                rules={form.adMarkerRules}
+                onChangeRules={async (nextRules) => {
+                  updateField('adMarkerRules', nextRules)
+                  await onSaveAdMarkerRules(nextRules)
+                }}
+              />
+            </div>
+          </section>
+
+          {/* 2B. Gemini AI & Fallback Prompt Rules */}
           <section className="rounded-lg border border-zinc-200 bg-white p-5 dark:border-zinc-800 dark:bg-zinc-900">
             <div className="flex items-start justify-between gap-2">
               <div>
                 <h2 className="text-sm font-semibold text-zinc-900 dark:text-zinc-100">
-                  2. Phân tích AI (Google Gemini)
+                  3. Phân tích AI (Google Gemini & Quy tắc dự phòng)
                 </h2>
                 <p className="mt-0.5 text-xs text-zinc-500 dark:text-zinc-400">
-                  Trích xuất JSON chuẩn hóa với nhiệt độ 0.1 và cơ chế tự thử lại khi quá tải.
+                  Trích xuất SĐT, tệp khách, lịch hẹn với nhiệt độ 0.1 và phân loại Nguồn Ads dự
+                  phòng cho các hội thoại không gắn Icon.
                 </p>
               </div>
               <button
@@ -201,7 +233,7 @@ export function SettingsView({
             <div className="mt-4 space-y-4">
               <div>
                 <label className="mb-1 block text-xs font-medium text-zinc-700 dark:text-zinc-300">
-                  Quy tắc phân loại Nguồn Ads (ADS_MAPPING_HINT)
+                  Quy tắc Nguồn Ads dự phòng bằng AI (ADS_MAPPING_HINT — dùng khi tin nhắn không khớp Icon)
                 </label>
                 <textarea
                   rows={4}
@@ -225,10 +257,10 @@ export function SettingsView({
             </div>
           </section>
 
-          {/* 3. Google Sheets Export */}
+          {/* 4. Google Sheets Export */}
           <section className="rounded-lg border border-zinc-200 bg-white p-5 dark:border-zinc-800 dark:bg-zinc-900">
             <h2 className="text-sm font-semibold text-zinc-900 dark:text-zinc-100">
-              3. Đồng bộ Google Sheets
+              4. Đồng bộ Google Sheets
             </h2>
             <p className="mt-0.5 text-xs text-zinc-500 dark:text-zinc-400">
               Tự động tạo dòng tiêu đề nếu trang tính trống và nối thêm các dòng được duyệt.
@@ -275,10 +307,10 @@ export function SettingsView({
             </div>
           </section>
 
-          {/* 4. Desktop Preferences & Diagnostics */}
+          {/* 5. Desktop Preferences & Diagnostics */}
           <section className="rounded-lg border border-zinc-200 bg-white p-5 dark:border-zinc-800 dark:bg-zinc-900">
             <h2 className="text-sm font-semibold text-zinc-900 dark:text-zinc-100">
-              4. Tùy chọn Desktop & Chẩn đoán hệ thống
+              5. Tùy chọn Desktop & Chẩn đoán hệ thống
             </h2>
 
             <div className="mt-4 space-y-3 text-xs">

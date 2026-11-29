@@ -1,6 +1,11 @@
 import { describe, expect, it } from 'vitest'
 import type { LeadRow } from '../src/shared/types'
-import { computeLeadKpis, filterLeadRows, getVnDatePreset } from '../src/shared/kpi'
+import {
+  computeLeadKpis,
+  filterLeadRows,
+  getAdsSourceFilterOptions,
+  getVnDatePreset
+} from '../src/shared/kpi'
 
 const mockRows: LeadRow[] = [
   {
@@ -47,10 +52,15 @@ describe('KPI Summary & Client-Side Filtering', () => {
     expect(kpi.topAdsCount).toBe(2)
   })
 
-  it('filters by quick chips and Vietnamese search query', () => {
+  it('filters by quick chips, specific Nguồn Ads, and Vietnamese search query', () => {
     expect(filterLeadRows(mockRows, '', 'booked')).toHaveLength(1)
     expect(filterLeadRows(mockRows, '', 'has_phone')).toHaveLength(1)
     expect(filterLeadRows(mockRows, '3 tháng', 'all')[0].tenKhachHang).toBe('Trần Thị Bình')
+
+    const options = getAdsSourceFilterOptions(mockRows)
+    expect(options).toEqual([{ adName: 'Ads Giảm Mỡ', count: 2, matchedMarker: undefined }])
+    expect(filterLeadRows(mockRows, '', 'all', 'Ads Không Tồn Tại')).toHaveLength(0)
+    expect(filterLeadRows(mockRows, '', 'all', 'Ads Giảm Mỡ')).toHaveLength(2)
   })
 
   it('computes UTC+7 presets accurately across midnight UTC boundaries', () => {

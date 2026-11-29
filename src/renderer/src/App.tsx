@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState } from 'react'
 import { RefreshCw, WifiOff } from 'lucide-react'
 import type {
+  AdMarkerRule,
   AppConfig,
   LeadRow,
   LogEntry,
@@ -254,6 +255,12 @@ export function App(): JSX.Element {
     pushToast('success', 'Đã lưu cài đặt hệ thống')
   }
 
+  const handleSaveAdMarkerRules = async (nextRules: AdMarkerRule[]): Promise<void> => {
+    const updated = await window.hwApi.saveConfig({ adMarkerRules: nextRules })
+    setSettings(updated)
+    pushToast('success', `Đã cập nhật quy tắc Icon Ads (${nextRules.filter((r) => r.enabled).length} đang bật)`)
+  }
+
   const handleCycleTheme = async (): Promise<void> => {
     const current = settings?.config.theme ?? 'system'
     const next: ThemePreference =
@@ -299,7 +306,7 @@ export function App(): JSX.Element {
         activeModule={activeModule}
         collapsed={sidebarCollapsed}
         theme={settings?.config.theme ?? 'system'}
-        appVersion={settings?.appVersion ?? '1.0.0'}
+        appVersion={settings?.appVersion ?? '1.1.0'}
         onSelectModule={setActiveModule}
         onToggleCollapse={() => setSidebarCollapsed((c) => !c)}
         onCycleTheme={() => void handleCycleTheme()}
@@ -347,6 +354,7 @@ export function App(): JSX.Element {
               onCancelScan={() => void handleCancelScan()}
               onPushSheets={() => void handlePushSheets()}
               onExportCsv={() => void handleExportCsv()}
+              onSaveAdMarkerRules={handleSaveAdMarkerRules}
               onToggleRowApproved={(id) =>
                 setRows((prev) =>
                   prev.map((r) => (r.id === id ? { ...r, approved: !r.approved } : r))
@@ -368,6 +376,7 @@ export function App(): JSX.Element {
             <SettingsView
               settings={settings}
               onSaveConfig={handleSaveConfig}
+              onSaveAdMarkerRules={handleSaveAdMarkerRules}
               onCredentialsChanged={handleCredentialsChanged}
               onClearCredentials={handleClearCredentials}
               onCheckConnection={handleCheckConnection}

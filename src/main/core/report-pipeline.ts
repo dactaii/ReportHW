@@ -5,6 +5,7 @@ import type {
   ScanRequest,
   ScanResult
 } from '@shared/types'
+import { matchAdMarker } from './ad-marker-matcher'
 import {
   abortableSleep,
   analyzeConversationWithGemini,
@@ -202,6 +203,17 @@ export async function runLeadScanPipeline(
     }
 
     const conv = conversations[i]
+    const markerMatch = matchAdMarker(
+      conv.chronologicalMessages ?? [],
+      config.adMarkerRules ?? []
+    )
+    if (markerMatch.matched && markerMatch.adName) {
+      logger?.info(
+        'AdMatcher',
+        `Khớp icon "${markerMatch.matchedMarker ?? ''}" → "${markerMatch.adName}" cho khách "${conv.customerName}".`
+      )
+    }
+
     onProgress?.({
       phase: 'analyzing',
       current: i,
@@ -216,6 +228,7 @@ export async function runLeadScanPipeline(
         adsMappingHint: config.adsMappingHint,
         customerSegmentHint: config.customerSegmentHint,
         conversation: conv,
+        preMatchedAdName: markerMatch.matched ? markerMatch.adName : undefined,
         signal,
         logger,
         retryDelaysMs: options.retryDelaysMs,
@@ -254,13 +267,18 @@ export async function runLeadScanPipeline(
         }
       }
 
+      const deterministicAdName =
+        markerMatch.matched && markerMatch.adName ? markerMatch.adName : undefined
+
       const row: LeadRow = {
         id: conv.id,
         updatedTimeIso: conv.updatedTimeIso,
         thoiGianTuongTac: conv.formattedUpdatedTime,
         tenKhachHang: conv.customerName,
         soDienThoai: extraction.so_dien_thoai,
-        nguonAds: extraction.nguon_ads,
+        nguonAds: deterministicAdName ?? extraction.nguon_ads,
+        adMatchMethod: deterministicAdName ? 'marker' : 'ai',
+        matchedMarker: deterministicAdName ? markerMatch.matchedMarker : undefined,
         loaiTepKhach: extraction.loai_tep_khach,
         daHenDen: extraction.da_hen_den,
         chiTietLichHen: extraction.chi_tiet_lich_hen,

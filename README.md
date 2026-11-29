@@ -1,32 +1,35 @@
-# HW Manager (v1.0.0)
+# HW Manager (v1.1.0)
 
 Ứng dụng Desktop cục bộ (**Windows 10/11 x64**) hỗ trợ quản lý vận hành phòng tập Kickboxing cá nhân:
-- **Báo cáo Ads Messenger (Active):** Quét hội thoại Fanpage theo khoảng ngày (`UTC+7`), phân tích từng hội thoại bằng **Gemini AI** (`gemini-3.5-flash-lite`), xem trước bảng KPI trực quan, xuất **CSV (UTF-8 Excel)** và đồng bộ **Google Sheets**.
-- **Cài đặt hệ thống (Active):** Quản lý Token, API Key, quy tắc phân loại AI, kéo-thả `credentials.json`, giao diện Sáng/Tối, thu nhỏ xuống System Tray và nhật ký xoay vòng (`5MB x 3` file).
+- **Báo cáo Ads Messenger (Active):**
+  - Quét hội thoại Fanpage theo khoảng ngày (`UTC+7`, tối đa 50 tin nhắn/hội thoại).
+  - **Nhận diện nguồn Ads chính xác qua Icon mở đầu (`v1.1.0`):** Gán trực tiếp câu chào tự động bắt đầu bằng icon (`❤️`, `🧡`, `💙`...) vào đúng tên bài Ad mà không cần Webhook; tự động chuyển sang Gemini AI dự phòng khi hội thoại không có icon.
+  - Phân tích hội thoại bằng **Gemini AI** (`gemini-3.5-flash-lite`), lọc nhanh theo từng bài Ad, xuất **CSV (UTF-8 Excel)** và đồng bộ **Google Sheets** (giữ nguyên cấu trúc 8 cột chuẩn).
+- **Cài đặt hệ thống (Active):** Quản lý quy tắc `Icon -> Tên bài Ad` (kèm ô *Thử kiểm tra nhanh*), Token, API Key, kéo-thả `credentials.json`, giao diện Sáng/Tối, System Tray và nhật ký xoay vòng (`5MB x 3` file).
 - **Phân hệ tương lai (`Coming Soon`):** *Check-in & Lịch HLV*, *Hội viên & Gói tập (CRUD)*.
 
 ---
 
 ## 1. Khởi chạy môi trường phát triển (Local Dev)
 
-```bash
-npm install
-npm run dev
+```powershell
+npm.cmd install
+npm.cmd run dev
 ```
 
 Kiểm tra TypeScript & chạy bộ kiểm thử tự động (`Vitest`):
 
-```bash
-npm run lint
-npm test
+```powershell
+npm.cmd run lint
+npm.cmd test
 ```
 
 ---
 
-## 2. Lưu trữ dữ liệu cục bộ & Bảo mật
+## 2. Lưu trữ dữ liệu cục bộ & Tương thích ngược
 Mọi cấu hình và nhật ký được lưu chuẩn theo Windows User Profile (không yêu cầu quyền Admin):
 - Thư mục dữ liệu: `%AppData%\hw-manager\`
-  - `config.json`: Cấu hình ứng dụng & gợi ý AI
+  - `config.json`: Cấu hình ứng dụng, danh sách `adMarkerRules` & gợi ý AI (tự động đọc tương thích ngược từ `v1.0.0` mà không mất Token/Key cũ)
   - `credentials.json`: Khóa Google Service Account được xác thực
   - `logs\hw-manager.log`: Nhật ký hoạt động (tự động che giấu Token / API Key nhạy cảm)
 
@@ -34,15 +37,15 @@ Mọi cấu hình và nhật ký được lưu chuẩn theo Windows User Profile
 
 ## 3. Đóng gói file cài đặt Windows (`.exe`)
 
-```bash
-npm run build:win
+```powershell
+npm.cmd run build:win
 ```
 
 Kết quả xuất ra tại thư mục `dist/`:
-1. `HW-Manager-Setup-1.0.0-x64.exe` — Bộ cài đặt **NSIS** chuẩn người dùng thường (`perMachine: false`, không cần quyền Admin).
-2. `HW-Manager-Portable-1.0.0-x64.exe` — Bản **Portable** chạy ngay không cần cài đặt.
+1. `HW-Manager-Setup-1.1.0-x64.exe` — Bộ cài đặt **NSIS** chuẩn người dùng thường (`perMachine: false`, không cần quyền Admin).
+2. `HW-Manager-Portable-1.1.0-x64.exe` — Bản **Portable** chạy ngay không cần cài đặt.
 
 ### Ký số Windows (Code Signing — Tùy chọn)
-Mặc định lệnh build tạo bản unsigned chạy cục bộ. Khi có chứng chỉ số `.pfx`, thiết lập biến môi trường trước khi chạy `npm run build:win` (hoặc cấu hình trong GitHub Secrets cho `.github/workflows/release.yml`):
+Mặc định lệnh build tạo bản unsigned chạy cục bộ. Khi có chứng chỉ số `.pfx`, thiết lập biến môi trường trước khi chạy `npm run build:win`:
 - `WIN_CSC_LINK`: Đường dẫn hoặc chuỗi Base64 của file `.pfx`
 - `WIN_CSC_KEY_PASSWORD`: Mật khẩu giải mã chứng chỉ

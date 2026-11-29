@@ -2,7 +2,25 @@ import type { AppConfig } from './types'
 
 export const DEFAULT_GEMINI_MODEL = 'gemini-3.5-flash-lite'
 
-export const DEFAULT_ADS_MAPPING_HINT = `Quy tắc phân loại Nguồn Ads (nguon_ads):
+export const QUICK_AD_MARKER_EMOJIS = [
+  '❤️',
+  '🧡',
+  '💛',
+  '💚',
+  '💙',
+  '💜',
+  '🖤',
+  '🤍',
+  '🤎',
+  '🩷',
+  '🩵',
+  '🩶',
+  '🔥',
+  '⭐',
+  '🎯'
+] as const
+
+export const DEFAULT_ADS_MAPPING_HINT = `Quy tắc phân loại Nguồn Ads dự phòng (chỉ áp dụng khi hội thoại KHÔNG khớp Icon đầu tin nhắn):
 - Nếu nhãn (label) hội thoại hoặc tin nhắn đầu có từ khóa chiến dịch (VD: "Ads_GiamMo", "Ads_PT11", "Ads_Kickboxing_CoBan", "Ads_HocThu"), ghi đúng tên chiến dịch đó.
 - Nếu khách nhắn từ bài quảng cáo ưu đãi tập thử / giảm cân / tự vệ nữ, ghi ngắn gọn tên chiến dịch suy luận (VD: "Ads Tập Thử Kickboxing", "Ads Giảm Mỡ", "Ads PT 1-1").
 - Nếu hoàn toàn là khách tự nhiên hoặc không có dấu hiệu quảng cáo, ghi "Organic / Fanpage".`
@@ -21,6 +39,7 @@ export const DEFAULT_APP_CONFIG: AppConfig = {
   geminiModel: DEFAULT_GEMINI_MODEL,
   googleSheetUrl: '',
   worksheetName: 'Leads',
+  adMarkerRules: [],
   adsMappingHint: DEFAULT_ADS_MAPPING_HINT,
   customerSegmentHint: DEFAULT_CUSTOMER_SEGMENT_HINT,
   theme: 'system',

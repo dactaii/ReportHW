@@ -172,9 +172,22 @@ export function LeadPreviewTable({
                 </td>
 
                 <td className="px-3 py-2.5 align-top">
-                  <span className="inline-block max-w-full truncate rounded-md border border-zinc-200 bg-zinc-100/80 px-2 py-0.5 text-[11px] font-medium text-zinc-700 dark:border-zinc-700 dark:bg-zinc-800 dark:text-zinc-300">
-                    {row.nguonAds}
-                  </span>
+                  {row.adMatchMethod === 'marker' ? (
+                    <span
+                      title="Nhận diện chính xác qua icon đầu tin nhắn"
+                      className="inline-flex max-w-full items-center gap-1 truncate rounded-md border border-emerald-200 bg-emerald-50/80 px-2 py-0.5 text-[11px] font-medium text-emerald-800 dark:border-emerald-800/70 dark:bg-emerald-950/50 dark:text-emerald-200"
+                    >
+                      {row.matchedMarker && <span className="shrink-0">{row.matchedMarker}</span>}
+                      <span className="truncate">{row.nguonAds}</span>
+                    </span>
+                  ) : (
+                    <span
+                      title="Phân loại bằng AI"
+                      className="inline-block max-w-full truncate rounded-md border border-zinc-200 bg-zinc-100/80 px-2 py-0.5 text-[11px] font-medium text-zinc-700 dark:border-zinc-700 dark:bg-zinc-800 dark:text-zinc-300"
+                    >
+                      {row.nguonAds}
+                    </span>
+                  )}
                 </td>
 
                 <td className="px-3 py-2.5 align-top">

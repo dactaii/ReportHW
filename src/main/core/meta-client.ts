@@ -51,6 +51,12 @@ interface MetaGraphPageResponse {
   }
 }
 
+export interface ChronologicalChatMessage {
+  message: string
+  createdTime: string
+  isFromPage: boolean
+}
+
 export interface NormalizedConversation {
   id: string
   updatedTimeIso: string
@@ -59,6 +65,7 @@ export interface NormalizedConversation {
   conversationLink: string
   labels: string[]
   transcript: string
+  chronologicalMessages?: ChronologicalChatMessage[]
 }
 
 export interface FetchConversationsOptions {
@@ -138,6 +145,12 @@ export function buildConversationTranscript(
     lines.push(`[Nhãn hội thoại]: ${labels.join(', ')}`)
   }
 
+  const chronologicalMessages: ChronologicalChatMessage[] = rawMessages.map((msg) => ({
+    message: msg.message ?? '',
+    createdTime: msg.created_time,
+    isFromPage: msg.from?.id === pageId
+  }))
+
   for (const msg of rawMessages) {
     const isPage = msg.from?.id === pageId
     const speaker = isPage ? 'Fanpage' : `Khách (${inferredCustomerName})`
@@ -159,7 +172,8 @@ export function buildConversationTranscript(
     customerName: inferredCustomerName,
     conversationLink: normalizedLink,
     labels,
-    transcript: lines.join('\n')
+    transcript: lines.join('\n'),
+    chronologicalMessages
   }
 }
 
@@ -178,7 +192,7 @@ export async function fetchConversationsInDateRange(
   })
 
   const fields =
-    'participants,updated_time,link,labels{name},messages.limit(30){message,from,created_time}'
+    'participants,updated_time,link,labels{name},messages.limit(50){message,from,created_time}'
   let nextUrl: string | undefined =
     `${GRAPH_BASE_URL}/${encodeURIComponent(options.pageId.trim())}/conversations` +
     `?fields=${encodeURIComponent(fields)}&limit=25&access_token=${encodeURIComponent(pageAccessToken)}`

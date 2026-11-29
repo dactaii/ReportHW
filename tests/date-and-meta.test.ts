@@ -129,10 +129,13 @@ describe('UTC+7 Date Range & Meta Pagination Stop Conditions', () => {
 
     // 1 token call + 2 page calls = 3 total calls (Page 3 never fetched!)
     expect(fetchMock).toHaveBeenCalledTimes(3)
+    expect(String(fetchMock.mock.calls[1][0])).toContain('messages.limit(50)')
     expect(results).toHaveLength(2)
     expect(results[0].id).toBe('t_in_range_1')
     expect(results[0].customerName).toBe('Nguyễn Minh Anh')
     expect(results[0].conversationLink).toBe('https://www.facebook.com/messages/t/10001')
+    expect(results[0].chronologicalMessages).toHaveLength(2)
+    expect(results[0].chronologicalMessages?.[0].message).toContain('Chào bạn')
 
     // Verify chronological ordering (14:25 Fanpage message comes BEFORE 14:30 Customer message)
     const lines = results[0].transcript.split('\n')

@@ -17,6 +17,7 @@ export interface AnalyzeConversationOptions {
   adsMappingHint: string
   customerSegmentHint: string
   conversation: NormalizedConversation
+  preMatchedAdName?: string
   signal?: AbortSignal
   logger?: RollingLogger
   retryDelaysMs?: number[]
@@ -95,8 +96,16 @@ export function buildLeadExtractionPrompt(params: {
   conversation: NormalizedConversation
   adsMappingHint: string
   customerSegmentHint: string
+  preMatchedAdName?: string
 }): string {
-  const { conversation, adsMappingHint, customerSegmentHint } = params
+  const { conversation, adsMappingHint, customerSegmentHint, preMatchedAdName } = params
+  const adsRuleSection = preMatchedAdName?.trim()
+    ? `=== NGUỒN ADS ĐÃ XÁC ĐỊNH CHÍNH XÁC QUA ICON ===
+Nguồn Ads của hội thoại này đã được hệ thống nhận diện cố định là: "${preMatchedAdName.trim()}".
+Hãy điền chính xác "${preMatchedAdName.trim()}" vào trường "nguon_ads" và tập trung phân tích chuẩn xác 5 trường còn lại (loai_tep_khach, so_dien_thoai, da_hen_den, chi_tiet_lich_hen, tom_tat).`
+    : `=== QUY TẮC NGUỒN ADS ===
+${adsMappingHint.trim()}`
+
   return `Bạn là trợ lý phân tích dữ liệu Lead cho phòng tập Kickboxing HW.
 Hãy đọc toàn bộ hội thoại Messenger dưới đây và trích xuất chính xác JSON gồm đúng 6 trường:
 {
@@ -108,8 +117,7 @@ Hãy đọc toàn bộ hội thoại Messenger dưới đây và trích xuất c
   "tom_tat": "string (tóm tắt nhu cầu & tình trạng khách tối đa 20 từ tiếng Việt)"
 }
 
-=== QUY TẮC NGUỒN ADS ===
-${adsMappingHint.trim()}
+${adsRuleSection}
 
 === QUY TẮC LOẠI TỆP KHÁCH ===
 ${customerSegmentHint.trim()}
@@ -195,10 +203,13 @@ export async function analyzeConversationWithGemini(
   const maxAttempts = retryDelaysMs.length + 1
   const generateFn = options.generateFn ?? defaultGenerateJsonContent
 
+  const lockedAdName = options.preMatchedAdName?.trim() || undefined
+
   const prompt = buildLeadExtractionPrompt({
     conversation: options.conversation,
     adsMappingHint: options.adsMappingHint,
-    customerSegmentHint: options.customerSegmentHint
+    customerSegmentHint: options.customerSegmentHint,
+    preMatchedAdName: lockedAdName
   })
 
   let lastError: unknown
@@ -217,6 +228,9 @@ export async function analyzeConversationWithGemini(
 
       try {
         const extraction = parseGeminiLeadJson(rawText)
+        if (lockedAdName) {
+          extraction.nguon_ads = lockedAdName
+        }
         return { extraction }
       } catch (parseErr) {
         const errMsg = parseErr instanceof Error ? parseErr.message : String(parseErr)
@@ -224,8 +238,12 @@ export async function analyzeConversationWithGemini(
           'GeminiAI',
           `Phản hồi JSON không hợp lệ cho khách "${options.conversation.customerName}": ${errMsg}`
         )
+        const fallback = createFallbackExtraction(options.conversation)
+        if (lockedAdName) {
+          fallback.nguon_ads = lockedAdName
+        }
         return {
-          extraction: createFallbackExtraction(options.conversation),
+          extraction: fallback,
           warning: `Dữ liệu JSON từ AI bị lỗi định dạng (${errMsg})`
         }
       }
@@ -256,8 +274,13 @@ export async function analyzeConversationWithGemini(
     lastError
   )
 
+  const fallback = createFallbackExtraction(options.conversation)
+  if (lockedAdName) {
+    fallback.nguon_ads = lockedAdName
+  }
+
   return {
-    extraction: createFallbackExtraction(options.conversation),
+    extraction: fallback,
     warning: `Lỗi AI: ${finalReason}`
   }
 }

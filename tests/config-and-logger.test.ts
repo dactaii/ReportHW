@@ -54,6 +54,35 @@ describe('ConfigStore & RollingLogger — Vietnamese Paths, Locked Files & Secre
     expect(imported.clientEmail).toBe('sheets-writer@hw-kickboxing-vn.iam.gserviceaccount.com')
   })
 
+  it('migrates legacy v1.0.0 config.json without adMarkerRules cleanly while preserving tokens', async () => {
+    const vnDir = createVietnameseTempDir()
+    const store = new ConfigStore(vnDir)
+
+    const legacyV100Json = JSON.stringify({
+      systemUserToken: 'EAA_LEGACY_V100_TOKEN',
+      pageId: '1122334455',
+      geminiApiKey: 'AIzaSyLegacyV100GeminiKey999999',
+      geminiModel: 'gemini-3.5-flash-lite',
+      googleSheetUrl: 'https://docs.google.com/spreadsheets/d/1LegacySheetId1234567890/edit',
+      worksheetName: 'Leads_2026',
+      adsMappingHint: 'Custom v1.0.0 Hint',
+      customerSegmentHint: 'Custom Segment Hint',
+      theme: 'dark',
+      minimizeToTray: false,
+      enableAutoUpdate: false
+    })
+
+    writeFileSync(join(vnDir, 'config.json'), legacyV100Json, 'utf8')
+
+    const loaded = await store.loadConfig()
+    expect(loaded.systemUserToken).toBe('EAA_LEGACY_V100_TOKEN')
+    expect(loaded.pageId).toBe('1122334455')
+    expect(loaded.geminiApiKey).toBe('AIzaSyLegacyV100GeminiKey999999')
+    expect(loaded.adsMappingHint).toBe('Custom v1.0.0 Hint')
+    expect(loaded.theme).toBe('dark')
+    expect(loaded.adMarkerRules).toEqual([])
+  })
+
   it('surfaces a clean Vietnamese error message when config or credentials file is locked (EBUSY)', async () => {
     const vnDir = createVietnameseTempDir()
     const ebusyError = Object.assign(new Error('resource busy or locked'), { code: 'EBUSY' })

@@ -8,6 +8,23 @@ export type ModuleId =
 
 export type AppointmentStatus = 'Đã hẹn đến tập' | 'Đang cân nhắc' | 'Chưa hẹn'
 
+export type AdMatchMethod = 'marker' | 'ai'
+
+export interface AdMarkerRule {
+  id: string
+  marker: string // e.g. "❤️", "🧡", "💙", or custom marker like "[AD1]"
+  adName: string // Exact Ad name to report, e.g. "Ads 7-Day Challenge - Video 1"
+  enabled: boolean // Toggle rule on/off without deleting history
+  note?: string // Optional short note (e.g., campaign/creative note)
+}
+
+export interface AdMarkerMatchResult {
+  matched: boolean
+  adName?: string
+  matchedMarker?: string
+  ruleId?: string
+}
+
 export interface AppConfig {
   systemUserToken: string
   pageId: string
@@ -15,6 +32,7 @@ export interface AppConfig {
   geminiModel: string
   googleSheetUrl: string
   worksheetName: string
+  adMarkerRules: AdMarkerRule[]
   adsMappingHint: string
   customerSegmentHint: string
   theme: ThemePreference
@@ -54,6 +72,8 @@ export interface LeadRow {
   tenKhachHang: string
   soDienThoai: string
   nguonAds: string
+  adMatchMethod?: AdMatchMethod
+  matchedMarker?: string
   loaiTepKhach: string
   daHenDen: AppointmentStatus
   chiTietLichHen: string

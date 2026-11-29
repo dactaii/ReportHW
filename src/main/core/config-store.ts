@@ -1,7 +1,7 @@
 import { mkdir, readFile, rename, rm, stat, writeFile } from 'node:fs/promises'
 import { join } from 'node:path'
 import { DEFAULT_APP_CONFIG } from '@shared/defaults'
-import type { AppConfig, ServiceAccountInfo } from '@shared/types'
+import type { AdMarkerRule, AppConfig, ServiceAccountInfo } from '@shared/types'
 
 export interface ServiceAccountCredentialsJson {
   type: string
@@ -224,6 +224,41 @@ export class ConfigStore {
     }
   }
 
+  private normalizeAdMarkerRules(raw: unknown): AdMarkerRule[] {
+    if (!Array.isArray(raw)) {
+      return []
+    }
+
+    const sanitized: AdMarkerRule[] = []
+    for (let i = 0; i < raw.length; i++) {
+      const item = raw[i]
+      if (!item || typeof item !== 'object') continue
+      const rec = item as Record<string, unknown>
+
+      const marker = typeof rec.marker === 'string' ? rec.marker.trim() : ''
+      const adName = typeof rec.adName === 'string' ? rec.adName.trim() : ''
+      if (!marker || !adName) continue
+
+      const id =
+        typeof rec.id === 'string' && rec.id.trim()
+          ? rec.id.trim()
+          : `rule-${Date.now()}-${i}`
+      const enabled = typeof rec.enabled === 'boolean' ? rec.enabled : true
+      const note =
+        typeof rec.note === 'string' && rec.note.trim() ? rec.note.trim() : undefined
+
+      sanitized.push({
+        id,
+        marker,
+        adName,
+        enabled,
+        ...(note ? { note } : {})
+      })
+    }
+
+    return sanitized
+  }
+
   private normalizeConfig(partial: Partial<AppConfig>): AppConfig {
     const validTheme =
       partial.theme === 'light' || partial.theme === 'dark' || partial.theme === 'system'
@@ -253,6 +288,7 @@ export class ConfigStore {
         typeof partial.worksheetName === 'string' && partial.worksheetName.trim()
           ? partial.worksheetName.trim()
           : DEFAULT_APP_CONFIG.worksheetName,
+      adMarkerRules: this.normalizeAdMarkerRules(partial.adMarkerRules),
       adsMappingHint:
         typeof partial.adsMappingHint === 'string'
           ? partial.adsMappingHint
