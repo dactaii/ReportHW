@@ -1,5 +1,6 @@
 import {
   addDaysToYmd,
+  extractSlotStartTime,
   FIXED_TIME_SLOTS,
   formatYmdToDmy,
   getDaysInMonth,
@@ -375,6 +376,25 @@ export function buildCheckinsCsvContent(rows: UnifiedCheckinHistoryItem[]): stri
   return '\uFEFF' + lines.join('\r\n')
 }
 
+export function mergeAndSortRecentCheckins(
+  items: UnifiedCheckinHistoryItem[],
+  limit = 30
+): UnifiedCheckinHistoryItem[] {
+  return [...items]
+    .sort((a, b) => b.createdAt.localeCompare(a.createdAt))
+    .slice(0, Math.max(1, limit))
+}
+
+export function getCellDisplayTime(cell: {
+  arrivalTime: string | null
+  timeSlot: TimeSlot
+}): string {
+  if (cell.arrivalTime && cell.arrivalTime.trim()) {
+    return cell.arrivalTime.slice(0, 5)
+  }
+  return extractSlotStartTime(cell.timeSlot)
+}
+
 export function buildMonthlyMatrixCsvContent(matrix: MonthlyAttendanceMatrix): string {
   const dayHeaders = Array.from({ length: matrix.daysInMonth }, (_, i) => String(i + 1))
   const headers = ['STT', 'Mã KH', 'Họ và Tên', 'Gói Dịch Vụ', 'Tổng buổi', ...dayHeaders]
@@ -385,7 +405,7 @@ export function buildMonthlyMatrixCsvContent(matrix: MonthlyAttendanceMatrix): s
       const cells = row.days[i + 1]
       if (!cells || cells.length === 0) return ''
       return cells
-        .map((c) => (c.arrivalTime ? c.arrivalTime.slice(0, 5) : c.status === 'Đi đúng giờ' ? '✓' : c.status))
+        .map((c) => getCellDisplayTime(c) || (c.status === 'Đi đúng giờ' ? '✓' : c.status))
         .join('; ')
     })
     lines.push(

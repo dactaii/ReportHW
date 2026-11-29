@@ -25,7 +25,7 @@
 ### Active Modules
 1. **Check-in học viên (`checkin-schedule` — NEW in v1.3.0)**
    - **8 Fixed Time Slots:** `06:30 - 07:45`, `08:15 - 09:30`, `10:00 - 12:00`, `14:00 - 16:00`, `16:00 - 17:00`, `17:15 - 18:30`, `18:30 - 19:45`, `20:15 - 21:30`.
-   - **Sub-Tab 1 (`Check-in nhanh`):** 2-column workspace with Member / Trial segmented toggle, instant member combobox + `+ Thêm nhanh HV` modal, live Member Package Status Card (expired/low-session warnings), and real-time Today list with 1-click arrival confirmation.
+   - **Sub-Tab 1 (`Check-in nhanh` — Refined in v1.3.3):** Streamlined retrospective camera check-in form (unified `Hội viên` | `Khách Trial` toggle, member combobox + `+ Thêm nhanh HV` + package status card or fast Trial name input, sticky `Ngày tập` defaulting to `Hôm qua` with `Hôm qua`/`Hôm nay` pills, 8 fixed slots, Coach, strictly 3 statuses `Đi đúng giờ`/`Dời lịch`/`Vắng`, optional notes, `Ctrl+Enter` submit) + right-hand **`Lịch & Check-in vừa thêm`** panel (`Vừa thêm` newest-first `created_at DESC` or `Theo ngày chọn`, inline status edit, relative timestamp, delete undo, live Realtime).
    - **Sub-Tab 2 (`Thời khóa biểu tuần`):** Mon–Sun UTC+7 schedule grid × 8 fixed slots, coach & type filters, cell `+` quick booking, and click-to-edit pill modal.
    - **Sub-Tab 3 (`Điểm danh tháng`):** 4 KPI cards (`Tổng học viên`, `Tổng lượt check-in`, `TB buổi / HV`, `Chuyên cần ≥ 8 buổi`), sticky-column monthly matrix (days 1..31), and UTF-8 BOM CSV export.
    - **Sub-Tab 4 (`Lịch sử & Trial`):** Unified filterable log with inline status update, audit trail (`Người nhập`), delete action, CSV export, and Admin-only **Legacy CSV Importer** (`TTKH.csv`, `CHECK_IN.csv`, `TRIAL.csv`).

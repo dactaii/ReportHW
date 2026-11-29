@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import { Award, CalendarCheck, Download, Loader2, Search, TrendingUp, Users } from 'lucide-react'
 import {
+  extractSlotStartTime,
   getVnTodayDateString,
   getVnWeekdayShort,
   isWeekendDate
@@ -265,7 +266,8 @@ export function MonthlyMatrixTab({
                             <div className="flex flex-col items-center justify-center gap-0.5">
                               {cells.map((c) => {
                                 const present = c.status === 'Đi đúng giờ'
-                                return c.arrivalTime ? (
+                                const displayTime = c.arrivalTime || extractSlotStartTime(c.timeSlot)
+                                return displayTime ? (
                                   <span
                                     key={c.checkinId}
                                     className={`rounded px-1 py-0.5 font-mono text-[9.5px] font-bold ${
@@ -274,7 +276,7 @@ export function MonthlyMatrixTab({
                                         : 'bg-amber-100 text-amber-800 dark:bg-amber-950/70 dark:text-amber-300'
                                     }`}
                                   >
-                                    {c.arrivalTime}
+                                    {displayTime}
                                   </span>
                                 ) : (
                                   <span

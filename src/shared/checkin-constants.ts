@@ -20,6 +20,9 @@ export const MEMBER_CHECKIN_STATUSES = [
 
 export type MemberCheckinStatus = (typeof MEMBER_CHECKIN_STATUSES)[number]
 
+export const QUICK_CHECKIN_STATUSES = ['Đi đúng giờ', 'Dời lịch', 'Vắng'] as const
+export type QuickCheckinStatus = (typeof QUICK_CHECKIN_STATUSES)[number]
+
 export const TRIAL_CHECKIN_STATUSES = [
   'Chưa tới',
   'Đã tới',
@@ -27,6 +30,68 @@ export const TRIAL_CHECKIN_STATUSES = [
 ] as const
 
 export type TrialCheckinStatus = (typeof TRIAL_CHECKIN_STATUSES)[number]
+
+const RESCHEDULE_NOTE_PREFIX = '[Dời lịch] '
+
+export function stripReschedulePrefix(note?: string | null): string {
+  if (!note) return ''
+  return note.replace(/^(?:\[Dời lịch\]\s*)+/i, '').trim()
+}
+
+/**
+ * Maps unified 3-state Quick Check-in status ('Đi đúng giờ' | 'Dời lịch' | 'Vắng')
+ * into existing trial_checkins DB CHECK constraint values ('Đã tới' | 'Không tới' | 'Chưa tới').
+ */
+export function mapUnifiedStatusToTrialDb(
+  status: QuickCheckinStatus,
+  note?: string | null
+): { dbStatus: TrialCheckinStatus; evaluationNote: string | null } {
+  const clean = stripReschedulePrefix(note)
+  if (status === 'Đi đúng giờ') {
+    return { dbStatus: 'Đã tới', evaluationNote: clean || null }
+  }
+  if (status === 'Vắng') {
+    return { dbStatus: 'Không tới', evaluationNote: clean || null }
+  }
+  // 'Dời lịch' -> store as 'Chưa tới' + '[Dời lịch] ' prefix (no duplicates)
+  return {
+    dbStatus: 'Chưa tới',
+    evaluationNote: clean ? `${RESCHEDULE_NOTE_PREFIX}${clean}` : '[Dời lịch]'
+  }
+}
+
+/**
+ * Decodes trial_checkins DB status + evaluationNote back into the unified 3-state display status
+ * and cleaned note text for the Quick Check-in recent list.
+ */
+export function mapTrialDbToDisplayStatus(
+  dbStatus: string,
+  evaluationNote?: string | null
+): { status: QuickCheckinStatus; cleanNote: string | null } {
+  const rawNote = evaluationNote?.trim() ?? ''
+  const hasRescheduleTag = /^\[Dời lịch\]/i.test(rawNote)
+  const clean = stripReschedulePrefix(rawNote) || null
+
+  if (hasRescheduleTag) {
+    return { status: 'Dời lịch', cleanNote: clean }
+  }
+  if (dbStatus === 'Đã tới' || dbStatus === 'Đi đúng giờ') {
+    return { status: 'Đi đúng giờ', cleanNote: clean }
+  }
+  if (dbStatus === 'Không tới' || dbStatus === 'Vắng') {
+    return { status: 'Vắng', cleanNote: clean }
+  }
+  return { status: 'Dời lịch', cleanNote: clean }
+}
+
+/**
+ * Extracts the start time (e.g. "17:15") from a fixed time slot (e.g. "17:15 - 18:30").
+ */
+export function extractSlotStartTime(timeSlot?: string | null): string {
+  if (!timeSlot) return ''
+  const match = timeSlot.match(/^(\d{1,2}:\d{2})/)
+  return match ? match[1] : ''
+}
 
 export const SERVICE_TYPES = ['MEMBER', 'PT 1:1'] as const
 export type ServiceType = (typeof SERVICE_TYPES)[number]

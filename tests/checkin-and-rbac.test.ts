@@ -3,9 +3,12 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { describe, expect, it, vi } from 'vitest'
 import {
+  extractSlotStartTime,
   FIXED_TIME_SLOTS,
   getMondayOfWeek,
-  mapTimeToFixedSlot
+  mapTimeToFixedSlot,
+  mapTrialDbToDisplayStatus,
+  mapUnifiedStatusToTrialDb
 } from '@shared/checkin-constants'
 import {
   canAccessModule,
@@ -18,8 +21,11 @@ import { RollingLogger } from '../src/main/core/logger'
 import { SupabaseAuthService } from '../src/main/core/supabase/auth-service'
 import {
   buildMonthlyAttendanceMatrix,
+  buildMonthlyMatrixCsvContent,
   buildWeeklyScheduleData,
-  computePackageSummary
+  computePackageSummary,
+  getCellDisplayTime,
+  mergeAndSortRecentCheckins
 } from '../src/main/core/supabase/checkin-helpers'
 import {
   normalizeSupabaseUrl,
@@ -419,5 +425,120 @@ describe('SupabaseClientManager.testConnection (Publishable & Legacy Anon Keys)'
     // Corrupted session file should be cleaned up automatically
     await expect(readFile(sessionPath, 'utf8')).rejects.toThrow()
     await rm(testDir, { recursive: true, force: true }).catch(() => undefined)
+  })
+})
+
+describe('Retrospective Quick Check-in Helpers (v1.3.3)', () => {
+  it('maps unified 3-state status to trial_checkins DB constraint and decodes back cleanly without duplicate prefixes', () => {
+    const onTime = mapUnifiedStatusToTrialDb('Đi đúng giờ', '[Dời lịch] Đã tập tốt')
+    expect(onTime).toEqual({ dbStatus: 'Đã tới', evaluationNote: 'Đã tập tốt' })
+    expect(mapTrialDbToDisplayStatus(onTime.dbStatus, onTime.evaluationNote)).toEqual({
+      status: 'Đi đúng giờ',
+      cleanNote: 'Đã tập tốt'
+    })
+
+    const absent = mapUnifiedStatusToTrialDb('Vắng', 'Bận việc')
+    expect(absent).toEqual({ dbStatus: 'Không tới', evaluationNote: 'Bận việc' })
+    expect(mapTrialDbToDisplayStatus(absent.dbStatus, absent.evaluationNote)).toEqual({
+      status: 'Vắng',
+      cleanNote: 'Bận việc'
+    })
+
+    const resched1 = mapUnifiedStatusToTrialDb('Dời lịch', 'Sang thứ 5')
+    expect(resched1).toEqual({ dbStatus: 'Chưa tới', evaluationNote: '[Dời lịch] Sang thứ 5' })
+
+    // Applying 'Dời lịch' again should NOT duplicate the [Dời lịch] prefix
+    const resched2 = mapUnifiedStatusToTrialDb('Dời lịch', resched1.evaluationNote)
+    expect(resched2).toEqual({ dbStatus: 'Chưa tới', evaluationNote: '[Dời lịch] Sang thứ 5' })
+
+    expect(mapTrialDbToDisplayStatus(resched2.dbStatus, resched2.evaluationNote)).toEqual({
+      status: 'Dời lịch',
+      cleanNote: 'Sang thứ 5'
+    })
+  })
+
+  it('merges member and trial check-ins and sorts strictly by createdAt DESC', () => {
+    const merged = mergeAndSortRecentCheckins(
+      [
+        {
+          kind: 'member',
+          id: '1',
+          code: 'CI001',
+          customerName: 'Older Member',
+          memberCode: 'KH0001',
+          phone: null,
+          checkinDate: '2026-11-29',
+          timeSlot: '17:15 - 18:30',
+          arrivalTime: null,
+          coachName: 'HLV Việt',
+          status: 'Đi đúng giờ',
+          notes: null,
+          createdByName: 'Admin',
+          createdAt: '2026-11-29T08:00:00.000Z'
+        },
+        {
+          kind: 'trial',
+          id: '2',
+          code: 'TR-CI001',
+          customerName: 'Newest Trial (Yesterday session)',
+          phone: null,
+          checkinDate: '2026-11-28',
+          timeSlot: '18:30 - 19:45',
+          arrivalTime: null,
+          coachName: 'HLV Tài',
+          status: 'Đã tới',
+          notes: null,
+          createdByName: 'Admin',
+          createdAt: '2026-11-29T09:15:00.000Z'
+        },
+        {
+          kind: 'member',
+          id: '3',
+          code: 'CI002',
+          customerName: 'Middle Member',
+          memberCode: 'KH0002',
+          phone: null,
+          checkinDate: '2026-11-28',
+          timeSlot: '06:30 - 07:45',
+          arrivalTime: null,
+          coachName: 'HLV Thắng',
+          status: 'Vắng',
+          notes: null,
+          createdByName: 'Admin',
+          createdAt: '2026-11-29T08:30:00.000Z'
+        }
+      ],
+      2
+    )
+
+    expect(merged).toHaveLength(2)
+    expect(merged[0].id).toBe('2')
+    expect(merged[1].id).toBe('3')
+  })
+
+  it('falls back to slot start time in MonthlyMatrix cells and CSV when arrival_time is null', () => {
+    expect(extractSlotStartTime('17:15 - 18:30')).toBe('17:15')
+    expect(getCellDisplayTime({ arrivalTime: null, timeSlot: '17:15 - 18:30' })).toBe('17:15')
+    expect(getCellDisplayTime({ arrivalTime: '17:22:00', timeSlot: '17:15 - 18:30' })).toBe('17:22')
+
+    const matrix = buildMonthlyAttendanceMatrix(
+      2026,
+      11,
+      [{ id: 'm1', memberCode: 'KH0001', fullName: 'Nguyễn A', phone: null, serviceSummary: 'MEMBER · 1 tháng' }],
+      [
+        {
+          id: 'c1',
+          memberId: 'm1',
+          checkinDate: '2026-11-10',
+          arrivalTime: null,
+          timeSlot: '18:30 - 19:45',
+          coachName: 'HLV Việt',
+          status: 'Đi đúng giờ'
+        }
+      ]
+    )
+
+    const csv = buildMonthlyMatrixCsvContent(matrix)
+    expect(csv).toContain('18:30')
   })
 })

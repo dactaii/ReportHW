@@ -558,6 +558,7 @@ export interface HwDesktopApi {
   getWeeklySchedule(weekStartDate: string, filters?: WeeklyScheduleFilters): Promise<ServiceActionResult<WeeklyScheduleData>>
   getMonthlyAttendanceMatrix(year: number, month: number): Promise<ServiceActionResult<MonthlyAttendanceMatrix>>
   listCheckinHistory(filters?: CheckinHistoryFilters): Promise<ServiceActionResult<UnifiedCheckinHistoryItem[]>>
+  listRecentCheckins(limit?: number): Promise<ServiceActionResult<UnifiedCheckinHistoryItem[]>>
   exportCheckinsCsv(rows: UnifiedCheckinHistoryItem[], defaultFilename?: string): Promise<CsvExportResult>
   exportMonthlyMatrixCsv(matrix: MonthlyAttendanceMatrix, defaultFilename?: string): Promise<CsvExportResult>
 

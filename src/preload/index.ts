@@ -139,6 +139,7 @@ const hwApi: HwDesktopApi & { getPathForFile: (file: File) => string } = {
     ipcRenderer.invoke('hw:checkin-monthly-matrix', year, month),
   listCheckinHistory: (filters?: CheckinHistoryFilters) =>
     ipcRenderer.invoke('hw:checkin-history', filters),
+  listRecentCheckins: (limit?: number) => ipcRenderer.invoke('hw:checkin-recent', limit),
   exportCheckinsCsv: (rows: UnifiedCheckinHistoryItem[], defaultFilename?: string) =>
     ipcRenderer.invoke('hw:checkin-export-csv', rows, defaultFilename),
   exportMonthlyMatrixCsv: (matrix: MonthlyAttendanceMatrix, defaultFilename?: string) =>

@@ -33,6 +33,7 @@ import type { SupabaseAuthService } from './auth-service'
 import {
   buildMonthlyAttendanceMatrix,
   buildWeeklyScheduleData,
+  mergeAndSortRecentCheckins,
   selectActivePackage,
   type MonthlyMatrixMemberInput,
   type RawPackageRow
@@ -727,6 +728,93 @@ export class CheckinService {
       })
 
       return { success: true, data: filtered }
+    } catch (err) {
+      return {
+        success: false,
+        errorMessage: err instanceof Error ? err.message : String(err)
+      }
+    }
+  }
+
+  async listRecentCheckins(
+    limit = 30
+  ): Promise<ServiceActionResult<UnifiedCheckinHistoryItem[]>> {
+    try {
+      const client = this.clientManager.getClient()
+      const safeLimit = Math.max(1, Math.min(100, Math.floor(limit)))
+
+      const [memberRes, trialRes] = await Promise.all([
+        client
+          .from('member_checkins')
+          .select(
+            'id, checkin_code, member_id, package_id, checkin_date, time_slot, arrival_time, service_content, coach_name, status, notes, created_by, created_by_name, created_at, members(member_code, full_name, phone), member_packages(service_type, package_type)'
+          )
+          .order('created_at', { ascending: false })
+          .limit(safeLimit),
+        client
+          .from('trial_checkins')
+          .select('*')
+          .order('created_at', { ascending: false })
+          .limit(safeLimit)
+      ])
+
+      if (memberRes.error) {
+        return { success: false, errorMessage: memberRes.error.message }
+      }
+      if (trialRes.error) {
+        return { success: false, errorMessage: trialRes.error.message }
+      }
+
+      const combined: UnifiedCheckinHistoryItem[] = []
+
+      for (const raw of memberRes.data ?? []) {
+        const item = this.mapMemberCheckinRow(raw as unknown as Record<string, unknown>)
+        combined.push({
+          kind: 'member',
+          id: item.id,
+          code: item.checkinCode,
+          customerName: item.memberName,
+          memberCode: item.memberCode,
+          phone: item.memberPhone,
+          packageLabel:
+            item.serviceType && item.packageType
+              ? `${item.serviceType} · ${item.packageType}`
+              : item.serviceContent,
+          checkinDate: item.checkinDate,
+          timeSlot: item.timeSlot,
+          arrivalTime: item.arrivalTime,
+          coachName: item.coachName,
+          status: item.status,
+          notes: item.notes,
+          createdByName: item.createdByName,
+          createdAt: item.createdAt
+        })
+      }
+
+      for (const raw of trialRes.data ?? []) {
+        const item = this.mapTrialCheckinRow(raw as unknown as Record<string, unknown>)
+        combined.push({
+          kind: 'trial',
+          id: item.id,
+          code: item.trialCode,
+          customerName: item.customerName,
+          phone: item.phone,
+          packageLabel: `Trial (${item.bookingCode})`,
+          checkinDate: item.checkinDate,
+          timeSlot: item.timeSlot,
+          arrivalTime: item.arrivalTime,
+          coachName: item.coachName,
+          status: item.status,
+          notes: item.evaluationNote,
+          createdByName: item.createdByName,
+          createdAt: item.createdAt
+        })
+      }
+
+      return {
+        success: true,
+        data: mergeAndSortRecentCheckins(combined, safeLimit)
+      }
     } catch (err) {
       return {
         success: false,

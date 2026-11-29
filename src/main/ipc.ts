@@ -441,6 +441,10 @@ export function registerIpcHandlers(options: RegisterIpcOptions): () => void {
     return checkinService.listCheckinHistory(filters)
   })
 
+  ipcMain.handle('hw:checkin-recent', async (_event, limit?: number) => {
+    return checkinService.listRecentCheckins(limit)
+  })
+
   ipcMain.handle(
     'hw:checkin-export-csv',
     async (
