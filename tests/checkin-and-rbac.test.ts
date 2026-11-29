@@ -1,4 +1,6 @@
-import { describe, expect, it } from 'vitest'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
+import { describe, expect, it, vi } from 'vitest'
 import {
   FIXED_TIME_SLOTS,
   getMondayOfWeek,
@@ -11,11 +13,13 @@ import {
   canViewSensitiveSettings,
   resolveSafeModule
 } from '@shared/rbac'
+import { RollingLogger } from '../src/main/core/logger'
 import {
   buildMonthlyAttendanceMatrix,
   buildWeeklyScheduleData,
   computePackageSummary
 } from '../src/main/core/supabase/checkin-helpers'
+import { SupabaseClientManager } from '../src/main/core/supabase/client-manager'
 
 describe('RBAC Permission Helpers (Admin vs Receptionist)', () => {
   it('grants admin full route, settings, CSV import, and delete permissions', () => {
@@ -250,5 +254,81 @@ describe('Monthly Attendance Matrix & Package Warning Metrics', () => {
     )
     expect(expiredPkg.remainingSessions).toBeNull()
     expect(expiredPkg.isExpired).toBe(true)
+  })
+})
+
+describe('SupabaseClientManager.testConnection (Publishable & Legacy Anon Keys)', () => {
+  const createManager = (): { manager: SupabaseClientManager; logger: RollingLogger } => {
+    const logger = new RollingLogger({
+      logsDir: join(tmpdir(), `hw-manager-test-logs-${Date.now()}`),
+      fileName: 'test.log',
+      maxBytes: 1024 * 1024,
+      maxBackups: 1
+    })
+    return { manager: new SupabaseClientManager(logger), logger }
+  }
+
+  it('calls GET /auth/v1/settings with ONLY apikey header for new sb_publishable_ keys', async () => {
+    const { manager } = createManager()
+    const fetchMock = vi.fn(async () => new Response(JSON.stringify({ external: {} }), { status: 200 }))
+
+    const res = await manager.testConnection(
+      '  https://demo-gym.supabase.co///  ',
+      '  sb_publishable_abc123XYZ\r\n ',
+      fetchMock as unknown as typeof fetch
+    )
+
+    expect(res.ok).toBe(true)
+    expect(fetchMock).toHaveBeenCalledTimes(1)
+    const [calledUrl, init] = fetchMock.mock.calls[0] as unknown as [string, RequestInit]
+    expect(calledUrl).toBe('https://demo-gym.supabase.co/auth/v1/settings')
+    expect(init.method).toBe('GET')
+    const headers = init.headers as Record<string, string>
+    expect(headers.apikey).toBe('sb_publishable_abc123XYZ')
+    expect(headers.Authorization).toBeUndefined()
+    expect(headers.authorization).toBeUndefined()
+  })
+
+  it('calls GET /auth/v1/settings with ONLY apikey header for legacy eyJ... JWT anon keys', async () => {
+    const { manager } = createManager()
+    const fetchMock = vi.fn(async () => new Response(JSON.stringify({ external: {} }), { status: 200 }))
+    const legacyKey = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJyb2xlIjoiYW5vbiJ9.signature'
+
+    const res = await manager.testConnection(
+      'https://legacy-gym.supabase.co/',
+      legacyKey,
+      fetchMock as unknown as typeof fetch
+    )
+
+    expect(res.ok).toBe(true)
+    const [calledUrl, init] = fetchMock.mock.calls[0] as unknown as [string, RequestInit]
+    expect(calledUrl).toBe('https://legacy-gym.supabase.co/auth/v1/settings')
+    const headers = init.headers as Record<string, string>
+    expect(headers.apikey).toBe(legacyKey)
+    expect(headers.Authorization).toBeUndefined()
+  })
+
+  it('logs masked HTTP status & body snippet when Supabase returns non-2xx', async () => {
+    const { manager, logger } = createManager()
+    const secretKey = 'sb_publishable_secret_value_999'
+    const fetchMock = vi.fn(
+      async () =>
+        new Response(`{"message":"Invalid API key: ${secretKey}"}`, {
+          status: 401
+        })
+    )
+
+    const res = await manager.testConnection(
+      'https://demo-gym.supabase.co',
+      secretKey,
+      fetchMock as unknown as typeof fetch
+    )
+
+    expect(res.ok).toBe(false)
+    expect(res.errorMessage).toContain('HTTP 401')
+    const logs = logger.getRecentEntries()
+    const warnLog = logs.find((l) => l.level === 'warn' && l.scope === 'Supabase')
+    expect(warnLog?.message).toContain('HTTP 401')
+    expect(warnLog?.message).not.toContain(secretKey)
   })
 })

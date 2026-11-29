@@ -148,7 +148,7 @@ export function LoginView({
                   required
                   value={supabaseAnonKey}
                   onChange={(e) => setSupabaseAnonKey(e.target.value)}
-                  placeholder="eyJhbGciOi..."
+                  placeholder="sb_publishable_... hoặc eyJhbGciOi..."
                   className="hw-input pr-9 font-mono text-xs"
                 />
                 <button

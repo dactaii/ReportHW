@@ -303,7 +303,7 @@ export class ConfigStore {
           : DEFAULT_APP_CONFIG.supabaseUrl,
       supabaseAnonKey:
         typeof partial.supabaseAnonKey === 'string'
-          ? partial.supabaseAnonKey.trim()
+          ? partial.supabaseAnonKey.replace(/[\r\n\t]+/g, '').trim()
           : DEFAULT_APP_CONFIG.supabaseAnonKey,
       theme: validTheme,
       minimizeToTray:
