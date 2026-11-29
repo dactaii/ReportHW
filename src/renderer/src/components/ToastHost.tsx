@@ -1,4 +1,4 @@
-import { CheckCircle2, AlertCircle, Info, X } from 'lucide-react'
+import { AlertCircle, CheckCircle2, Info, X } from 'lucide-react'
 
 export interface ToastItem {
   id: string
@@ -17,7 +17,7 @@ export function ToastHost({
   if (toasts.length === 0) return null
 
   return (
-    <div className="pointer-events-none fixed right-4 bottom-12 z-50 flex w-80 flex-col gap-2">
+    <div className="pointer-events-none fixed right-4 bottom-11 z-50 flex w-80 max-w-sm flex-col gap-2">
       {toasts.map((toast) => {
         const Icon =
           toast.type === 'success'
@@ -28,23 +28,23 @@ export function ToastHost({
 
         const iconStyle =
           toast.type === 'success'
-            ? 'text-emerald-600 dark:text-emerald-400'
+            ? 'text-[#10B981]'
             : toast.type === 'error'
-              ? 'text-red-600 dark:text-red-400'
-              : 'text-zinc-600 dark:text-zinc-300'
+              ? 'text-rose-600 dark:text-rose-400'
+              : 'text-[#1677FF] dark:text-sky-400'
 
         return (
           <div
             key={toast.id}
-            className="pointer-events-auto flex items-start gap-2.5 rounded-md border border-zinc-200 bg-white p-3 shadow-md transition-opacity duration-150 dark:border-zinc-800 dark:bg-zinc-900"
+            className="pointer-events-auto flex items-start gap-2.5 rounded-2xl border border-[#E6ECF5] bg-white p-3.5 shadow-[0_8px_24px_rgba(15,23,42,0.1)] transition-opacity duration-150 dark:border-slate-700 dark:bg-slate-900"
           >
             <Icon className={`mt-0.5 h-4 w-4 shrink-0 ${iconStyle}`} />
             <div className="min-w-0 flex-1">
-              <p className="text-xs font-semibold text-zinc-900 dark:text-zinc-100">
+              <p className="text-xs font-bold text-[#1E293B] dark:text-slate-100">
                 {toast.title}
               </p>
               {toast.description && (
-                <p className="mt-0.5 text-xs text-zinc-600 select-text dark:text-zinc-400">
+                <p className="mt-0.5 text-xs text-[#64748B] select-text dark:text-slate-400">
                   {toast.description}
                 </p>
               )}
@@ -52,7 +52,7 @@ export function ToastHost({
             <button
               type="button"
               onClick={() => onDismiss(toast.id)}
-              className="rounded p-0.5 text-zinc-400 transition-colors duration-150 hover:bg-zinc-100 hover:text-zinc-700 dark:hover:bg-zinc-800 dark:hover:text-zinc-200"
+              className="rounded-lg p-0.5 text-slate-400 transition-colors duration-150 hover:bg-[#F3F6FA] hover:text-slate-700 dark:hover:bg-slate-800 dark:hover:text-slate-200"
               aria-label="Đóng thông báo"
             >
               <X className="h-3.5 w-3.5" />

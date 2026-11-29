@@ -51,7 +51,6 @@ export function AdMarkerManager({
   }, [sampleGreeting, rules])
 
   const openAddForm = (): void => {
-    // Pick first unused quick emoji as convenient default
     const unusedEmoji =
       QUICK_AD_MARKER_EMOJIS.find((em) => !activeNormalizedSet.has(normalizeAdMarker(em))) ?? '❤️'
     setEditingId(null)
@@ -154,14 +153,14 @@ export function AdMarkerManager({
   const normalizedDraftMarker = normalizeAdMarker(markerInput)
 
   return (
-    <div className="space-y-3">
+    <div className="space-y-3.5">
       {/* Header Toolbar */}
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <div className="flex items-center gap-2 text-xs text-zinc-600 dark:text-zinc-400">
-          <Tag className="h-3.5 w-3.5 text-emerald-600 dark:text-emerald-400" />
+        <div className="flex items-center gap-2 text-xs text-[#64748B] dark:text-slate-400">
+          <Tag className="h-3.5 w-3.5 text-[#1677FF] dark:text-sky-400" />
           <span>
             Đang bật{' '}
-            <strong className="font-semibold text-zinc-900 dark:text-zinc-100">
+            <strong className="font-bold text-[#1E293B] dark:text-slate-100">
               {rules.filter((r) => r.enabled).length}
             </strong>
             /{rules.length} quy tắc icon đầu tin nhắn
@@ -169,7 +168,7 @@ export function AdMarkerManager({
         </div>
 
         {!showEditor && (
-          <button type="button" onClick={openAddForm} className="hw-btn-secondary text-xs">
+          <button type="button" onClick={openAddForm} className="hw-btn-primary text-xs">
             <Plus className="h-3.5 w-3.5" />
             Thêm quy tắc Icon
           </button>
@@ -178,7 +177,7 @@ export function AdMarkerManager({
 
       {/* Validation Alert */}
       {formError && (
-        <div className="flex items-start justify-between gap-2 rounded-md border border-red-200 bg-red-50 px-3 py-2 text-xs text-red-700 dark:border-red-900/60 dark:bg-red-950/40 dark:text-red-300">
+        <div className="flex items-start justify-between gap-2 rounded-xl border border-rose-200 bg-rose-50 px-3 py-2 text-xs text-rose-700 dark:border-rose-900/60 dark:bg-rose-950/40 dark:text-rose-300">
           <div className="flex items-start gap-2">
             <AlertCircle className="mt-0.5 h-3.5 w-3.5 shrink-0" />
             <span>{formError}</span>
@@ -186,7 +185,7 @@ export function AdMarkerManager({
           <button
             type="button"
             onClick={() => setFormError(null)}
-            className="rounded p-0.5 hover:bg-red-100 dark:hover:bg-red-900/50"
+            className="rounded-lg p-0.5 hover:bg-rose-100 dark:hover:bg-rose-900/50"
           >
             <X className="h-3 w-3" />
           </button>
@@ -195,15 +194,15 @@ export function AdMarkerManager({
 
       {/* Add / Edit Rule Form */}
       {showEditor && (
-        <div className="rounded-lg border border-zinc-300 bg-zinc-50/90 p-3.5 dark:border-zinc-700 dark:bg-zinc-950/80">
-          <div className="mb-2.5 flex items-center justify-between">
-            <p className="text-xs font-semibold text-zinc-900 dark:text-zinc-100">
+        <div className="rounded-2xl border border-[#DCE4F0] bg-white p-4 shadow-sm dark:border-slate-700 dark:bg-slate-900">
+          <div className="mb-3 flex items-center justify-between">
+            <p className="text-xs font-bold text-[#1E293B] dark:text-slate-100">
               {editingId ? 'Chỉnh sửa quy tắc Icon Ads' : 'Thêm quy tắc Icon Ads mới'}
             </p>
             <button
               type="button"
               onClick={closeForm}
-              className="rounded p-0.5 text-zinc-400 hover:bg-zinc-200 hover:text-zinc-700 dark:hover:bg-zinc-800 dark:hover:text-zinc-200"
+              className="rounded-lg p-1 text-slate-400 hover:bg-[#F3F6FA] hover:text-slate-700 dark:hover:bg-slate-800 dark:hover:text-slate-200"
             >
               <X className="h-3.5 w-3.5" />
             </button>
@@ -211,10 +210,10 @@ export function AdMarkerManager({
 
           {/* 1-Click Quick Emoji Palette */}
           <div className="mb-3">
-            <span className="mb-1.5 block text-[11px] font-medium text-zinc-500 dark:text-zinc-400">
+            <span className="mb-1.5 block text-[11px] font-semibold text-[#64748B] dark:text-slate-400">
               Chọn nhanh Icon trái tim / trạng thái (1 chạm):
             </span>
-            <div className="flex flex-wrap gap-1">
+            <div className="flex flex-wrap gap-1.5">
               {QUICK_AD_MARKER_EMOJIS.map((emoji) => {
                 const norm = normalizeAdMarker(emoji)
                 const isSelected = normalizedDraftMarker === norm
@@ -235,12 +234,12 @@ export function AdMarkerManager({
                         ? `Đang dùng cho: ${activeNormalizedSet.get(norm)?.adName}`
                         : `Chọn ${emoji}`
                     }
-                    className={`relative flex h-7 w-7 items-center justify-center rounded border text-sm transition-colors duration-100 ${
+                    className={`relative flex h-8 w-8 items-center justify-center rounded-xl border text-sm transition-colors duration-100 ${
                       isSelected
-                        ? 'border-emerald-600 bg-emerald-50 ring-1 ring-emerald-600 dark:border-emerald-400 dark:bg-emerald-950/60 dark:ring-emerald-400'
+                        ? 'border-[#1677FF] bg-[#EEF5FF] ring-1 ring-[#1677FF] dark:border-sky-400 dark:bg-sky-950/60 dark:ring-sky-400'
                         : usedByOther
-                          ? 'border-zinc-200 bg-zinc-100 opacity-45 dark:border-zinc-800 dark:bg-zinc-900'
-                          : 'border-zinc-200 bg-white hover:border-zinc-400 dark:border-zinc-800 dark:bg-zinc-900 dark:hover:border-zinc-600'
+                          ? 'border-slate-200 bg-slate-100 opacity-45 dark:border-slate-800 dark:bg-slate-900'
+                          : 'border-[#E6ECF5] bg-[#F8FAFC] hover:border-[#1677FF] hover:bg-white dark:border-slate-800 dark:bg-slate-950 dark:hover:border-slate-600'
                     }`}
                   >
                     <span>{emoji}</span>
@@ -253,7 +252,7 @@ export function AdMarkerManager({
           {/* Marker + Ad Name + Note Inputs */}
           <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-12">
             <div className="sm:col-span-3">
-              <label className="mb-1 block text-[11px] font-medium text-zinc-600 dark:text-zinc-300">
+              <label className="mb-1 block text-[11px] font-semibold text-[#1E293B] dark:text-slate-300">
                 Icon / Ký hiệu đầu
               </label>
               <input
@@ -269,7 +268,7 @@ export function AdMarkerManager({
             </div>
 
             <div className="sm:col-span-5">
-              <label className="mb-1 block text-[11px] font-medium text-zinc-600 dark:text-zinc-300">
+              <label className="mb-1 block text-[11px] font-semibold text-[#1E293B] dark:text-slate-300">
                 Tên bài Ad báo cáo
               </label>
               <input
@@ -291,7 +290,7 @@ export function AdMarkerManager({
             </div>
 
             <div className="sm:col-span-4">
-              <label className="mb-1 block text-[11px] font-medium text-zinc-600 dark:text-zinc-300">
+              <label className="mb-1 block text-[11px] font-semibold text-[#1E293B] dark:text-slate-300">
                 Ghi chú (tùy chọn)
               </label>
               <input
@@ -310,7 +309,7 @@ export function AdMarkerManager({
             </div>
           </div>
 
-          <div className="mt-3 flex items-center justify-end gap-2">
+          <div className="mt-3.5 flex items-center justify-end gap-2">
             <button type="button" onClick={closeForm} className="hw-btn-secondary text-xs">
               Hủy
             </button>
@@ -323,29 +322,30 @@ export function AdMarkerManager({
 
       {/* Existing Rules CRUD List */}
       {rules.length === 0 ? (
-        <div className="rounded-md border border-dashed border-zinc-200 bg-zinc-50/50 px-4 py-4 text-center text-xs text-zinc-500 dark:border-zinc-800 dark:bg-zinc-950/40 dark:text-zinc-400">
+        <div className="rounded-2xl border border-dashed border-[#CBD5E1] bg-white px-4 py-5 text-center text-xs text-[#64748B] dark:border-slate-800 dark:bg-slate-900 dark:text-slate-400">
           Chưa có quy tắc Icon nào. Hãy thêm quy tắc (VD: <span className="font-mono">❤️</span> →{' '}
-          <strong>Ads Challenge Video 1</strong>) để nhận diện chính xác 100% nguồn Ads đầu tin nhắn.
+          <strong className="text-[#1E293B] dark:text-slate-200">Ads Challenge Video 1</strong>) để
+          nhận diện chính xác 100% nguồn Ads đầu tin nhắn.
         </div>
       ) : (
-        <div className="divide-y divide-zinc-100 rounded-lg border border-zinc-200 bg-white dark:divide-zinc-800 dark:border-zinc-800 dark:bg-zinc-900">
+        <div className="divide-y divide-[#EEF2F7] rounded-2xl border border-[#E6ECF5] bg-white shadow-sm dark:divide-slate-800 dark:border-slate-800 dark:bg-slate-900">
           {rules.map((rule) => (
             <div
               key={rule.id}
-              className={`flex items-center justify-between gap-3 px-3.5 py-2.5 text-xs transition-colors duration-100 ${
+              className={`flex items-center justify-between gap-3 px-4 py-2.5 text-xs transition-colors duration-100 hover:bg-[#F8FAFC] dark:hover:bg-slate-800/40 ${
                 !rule.enabled ? 'opacity-55' : ''
               }`}
             >
               <div className="flex min-w-0 flex-1 items-center gap-2.5">
-                <span className="inline-flex h-7 min-w-8 shrink-0 items-center justify-center rounded-md border border-zinc-200 bg-zinc-50 px-2 text-sm dark:border-zinc-700 dark:bg-zinc-800">
+                <span className="inline-flex h-8 min-w-9 shrink-0 items-center justify-center rounded-xl border border-[#DCE8FF] bg-[#EEF5FF] px-2 text-sm dark:border-sky-800 dark:bg-sky-950/60">
                   {rule.marker}
                 </span>
                 <div className="min-w-0 flex-1">
-                  <p className="truncate font-medium text-zinc-900 dark:text-zinc-100">
+                  <p className="truncate font-semibold text-[#1E293B] dark:text-slate-100">
                     {rule.adName}
                   </p>
                   {rule.note && (
-                    <p className="truncate text-[11px] text-zinc-500 dark:text-zinc-400">
+                    <p className="truncate text-[11px] text-[#64748B] dark:text-slate-400">
                       {rule.note}
                     </p>
                   )}
@@ -353,7 +353,6 @@ export function AdMarkerManager({
               </div>
 
               <div className="flex shrink-0 items-center gap-2">
-                {/* Clean Toggle Switch */}
                 <button
                   type="button"
                   role="switch"
@@ -362,13 +361,13 @@ export function AdMarkerManager({
                   title={rule.enabled ? 'Đang bật — nhấn để tạm tắt' : 'Đang tắt — nhấn để bật'}
                   className={`relative inline-flex h-5 w-9 shrink-0 cursor-pointer items-center rounded-full transition-colors duration-150 ${
                     rule.enabled
-                      ? 'bg-emerald-600 dark:bg-emerald-500'
-                      : 'bg-zinc-300 dark:bg-zinc-700'
+                      ? 'bg-[#1677FF] dark:bg-sky-500'
+                      : 'bg-slate-300 dark:bg-slate-700'
                   }`}
                 >
                   <span
-                    className={`inline-block h-3.5 w-3.5 transform rounded-full bg-white transition-transform duration-150 ${
-                      rule.enabled ? 'translate-x-4.5' : 'translate-x-1'
+                    className={`inline-block h-3.5 w-3.5 transform rounded-full bg-white shadow-sm transition-transform duration-150 ${
+                      rule.enabled ? 'translate-x-[18px]' : 'translate-x-1'
                     }`}
                   />
                 </button>
@@ -377,7 +376,7 @@ export function AdMarkerManager({
                   type="button"
                   onClick={() => openEditForm(rule)}
                   title="Sửa quy tắc"
-                  className="rounded p-1 text-zinc-400 transition-colors duration-100 hover:bg-zinc-100 hover:text-zinc-800 dark:hover:bg-zinc-800 dark:hover:text-zinc-200"
+                  className="rounded-lg p-1 text-slate-400 transition-colors duration-100 hover:bg-[#EEF5FF] hover:text-[#0D6EFD] dark:hover:bg-slate-800 dark:hover:text-sky-400"
                 >
                   <Pencil className="h-3.5 w-3.5" />
                 </button>
@@ -386,7 +385,7 @@ export function AdMarkerManager({
                   type="button"
                   onClick={() => handleDeleteRule(rule.id)}
                   title="Xóa quy tắc"
-                  className="rounded p-1 text-zinc-400 transition-colors duration-100 hover:bg-red-50 hover:text-red-600 dark:hover:bg-red-950/50 dark:hover:text-red-400"
+                  className="rounded-lg p-1 text-slate-400 transition-colors duration-100 hover:bg-rose-50 hover:text-rose-600 dark:hover:bg-rose-950/50 dark:hover:text-rose-400"
                 >
                   <Trash2 className="h-3.5 w-3.5" />
                 </button>
@@ -397,34 +396,34 @@ export function AdMarkerManager({
       )}
 
       {/* Live Quick-Test Box ("Thử kiểm tra nhanh") */}
-      <div className="rounded-lg border border-zinc-200 bg-zinc-50/70 p-3 dark:border-zinc-800 dark:bg-zinc-950/50">
-        <label className="mb-1.5 flex items-center gap-1.5 text-[11px] font-medium text-zinc-600 dark:text-zinc-400">
-          <FlaskConical className="h-3.5 w-3.5 text-zinc-400" />
+      <div className="rounded-2xl border border-[#E6ECF5] bg-white p-3.5 shadow-sm dark:border-slate-800 dark:bg-slate-900">
+        <label className="mb-1.5 flex items-center gap-1.5 text-[11px] font-semibold text-[#1E293B] dark:text-slate-300">
+          <FlaskConical className="h-3.5 w-3.5 text-[#1677FF] dark:text-sky-400" />
           <span>Thử kiểm tra nhanh câu chào tự động:</span>
         </label>
         <input
           type="text"
           value={sampleGreeting}
           onChange={(e) => setSampleGreeting(e.target.value)}
-          placeholder='Dán thử tin nhắn đầu (VD: 🧡Hey Thịnh! If you&apos;re ready to join...)'
+          placeholder="Dán thử tin nhắn đầu (VD: 🧡Hey Thịnh! If you're ready to join...)"
           className="hw-input text-xs"
         />
 
         {liveTestResult && (
-          <div className="mt-2 text-xs">
+          <div className="mt-2.5 text-xs">
             {liveTestResult.matched ? (
-              <div className="flex items-center gap-1.5 text-emerald-700 dark:text-emerald-300">
+              <div className="flex items-center gap-1.5 rounded-xl bg-emerald-50 px-3 py-1.5 font-medium text-emerald-700 dark:bg-emerald-950/50 dark:text-emerald-300">
                 <CheckCircle2 className="h-3.5 w-3.5 shrink-0" />
                 <span>
                   Khớp chính xác icon <strong>{liveTestResult.matchedMarker}</strong> →{' '}
-                  <strong className="underline decoration-emerald-400/60 underline-offset-2">
+                  <strong className="underline decoration-emerald-400/70 underline-offset-2">
                     {liveTestResult.adName}
                   </strong>
                 </span>
               </div>
             ) : (
-              <div className="flex items-center gap-1.5 text-zinc-600 dark:text-zinc-400">
-                <Sparkles className="h-3.5 w-3.5 shrink-0 text-amber-500" />
+              <div className="flex items-center gap-1.5 rounded-xl bg-amber-50/80 px-3 py-1.5 text-[#475569] dark:bg-slate-800 dark:text-slate-300">
+                <Sparkles className="h-3.5 w-3.5 shrink-0 text-[#FFA000]" />
                 <span>
                   Không khớp icon đầu tin nhắn nào đang bật → Sẽ phân loại dự phòng bằng{' '}
                   <strong>Gemini AI</strong>.

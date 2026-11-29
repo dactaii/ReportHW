@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { CheckCircle2, FileKey2, Trash2, UploadCloud, AlertCircle } from 'lucide-react'
+import { AlertCircle, CheckCircle2, FileKey2, Trash2, UploadCloud } from 'lucide-react'
 import type { ServiceAccountInfo } from '@shared/types'
 
 export function CredentialsDropzone({
@@ -82,26 +82,26 @@ export function CredentialsDropzone({
             void handleDroppedFile(dropped)
           }
         }}
-        className={`rounded-lg border border-dashed p-4 transition-colors duration-150 ${
+        className={`rounded-2xl border border-dashed p-4 transition-colors duration-150 ${
           isDragging
-            ? 'border-emerald-500 bg-emerald-50/50 dark:border-emerald-500 dark:bg-emerald-950/30'
+            ? 'border-[#1677FF] bg-[#EEF5FF]/70 dark:border-sky-400 dark:bg-sky-950/30'
             : credentials.configured
-              ? 'border-emerald-300 bg-emerald-50/30 dark:border-emerald-900/70 dark:bg-emerald-950/20'
-              : 'border-zinc-300 bg-zinc-50/70 dark:border-zinc-700 dark:bg-zinc-950/60'
+              ? 'border-emerald-300 bg-emerald-50/40 dark:border-emerald-900/70 dark:bg-emerald-950/20'
+              : 'border-[#CBD5E1] bg-[#F8FAFC] dark:border-slate-700 dark:bg-slate-950/60'
         }`}
       >
         {credentials.configured ? (
           <div className="flex flex-wrap items-center justify-between gap-3">
             <div className="flex min-w-0 items-start gap-2.5">
-              <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0 text-emerald-600 dark:text-emerald-400" />
+              <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0 text-[#10B981]" />
               <div className="min-w-0 text-xs">
-                <p className="font-semibold text-zinc-900 dark:text-zinc-100">
+                <p className="font-bold text-[#1E293B] dark:text-slate-100">
                   Đã cấu hình Google Service Account
                 </p>
-                <p className="mt-0.5 truncate font-mono text-zinc-600 select-text dark:text-zinc-300">
+                <p className="mt-0.5 truncate font-mono text-[#0D6EFD] select-text dark:text-sky-300">
                   {credentials.clientEmail}
                 </p>
-                <p className="mt-0.5 text-[11px] text-zinc-500 dark:text-zinc-400">
+                <p className="mt-0.5 text-[11px] text-[#64748B] dark:text-slate-400">
                   Project: <span className="font-mono">{credentials.projectId}</span> · Hãy cấp quyền
                   Editor cho email trên vào Google Sheet của bạn.
                 </p>
@@ -112,10 +112,10 @@ export function CredentialsDropzone({
               <button
                 type="button"
                 disabled={busy}
-                onClick={handleBrowse}
+                onClick={() => void handleBrowse()}
                 className="hw-btn-secondary text-xs"
               >
-                <FileKey2 className="h-3.5 w-3.5" />
+                <FileKey2 className="h-3.5 w-3.5 text-[#1677FF]" />
                 Thay file khác
               </button>
               <button
@@ -130,21 +130,24 @@ export function CredentialsDropzone({
             </div>
           </div>
         ) : (
-          <div className="flex flex-col items-center justify-center py-2 text-center">
-            <UploadCloud className="h-6 w-6 text-zinc-400 dark:text-zinc-500" />
-            <p className="mt-2 text-xs font-medium text-zinc-700 dark:text-zinc-200">
-              Kéo & thả file <code className="font-mono">credentials.json</code> vào đây
+          <div className="flex flex-col items-center justify-center py-2.5 text-center">
+            <div className="flex h-10 w-10 items-center justify-center rounded-full bg-[#EEF5FF] text-[#1677FF] dark:bg-slate-800 dark:text-sky-400">
+              <UploadCloud className="h-5 w-5" />
+            </div>
+            <p className="mt-2 text-xs font-semibold text-[#1E293B] dark:text-slate-200">
+              Kéo &amp; thả file <code className="font-mono text-[#0D6EFD]">credentials.json</code>{' '}
+              vào đây
             </p>
-            <p className="mt-0.5 text-[11px] text-zinc-500 dark:text-zinc-400">
+            <p className="mt-0.5 text-[11px] text-[#64748B] dark:text-slate-400">
               Hỗ trợ đầy đủ đường dẫn tiếng Việt có dấu trên Windows
             </p>
             <button
               type="button"
               disabled={busy}
-              onClick={handleBrowse}
+              onClick={() => void handleBrowse()}
               className="mt-3 hw-btn-secondary text-xs"
             >
-              <FileKey2 className="h-3.5 w-3.5" />
+              <FileKey2 className="h-3.5 w-3.5 text-[#1677FF]" />
               {busy ? 'Đang kiểm tra...' : 'Chọn file credentials.json từ máy tính'}
             </button>
           </div>
@@ -152,7 +155,7 @@ export function CredentialsDropzone({
       </div>
 
       {validationError && (
-        <div className="flex items-start gap-2 rounded-md border border-red-200 bg-red-50 px-3 py-2 text-xs text-red-700 dark:border-red-900/60 dark:bg-red-950/40 dark:text-red-300">
+        <div className="flex items-start gap-2 rounded-xl border border-rose-200 bg-rose-50 px-3 py-2 text-xs text-rose-700 dark:border-rose-900/60 dark:bg-rose-950/40 dark:text-rose-300">
           <AlertCircle className="mt-0.5 h-3.5 w-3.5 shrink-0" />
           <span>{validationError}</span>
         </div>

@@ -107,15 +107,15 @@ function createMainWindow(): void {
   const icon = resolveAppIcon()
 
   mainWindow = new BrowserWindow({
-    width: 1320,
-    height: 840,
-    minWidth: 1040,
-    minHeight: 680,
+    width: 1380,
+    height: 860,
+    minWidth: 1080,
+    minHeight: 700,
     show: false,
     autoHideMenuBar: true,
     title: 'HW Manager',
     icon,
-    backgroundColor: '#09090b',
+    backgroundColor: '#F3F6FA',
     webPreferences: {
       preload: join(__dirname, '../preload/index.js'),
       contextIsolation: true,

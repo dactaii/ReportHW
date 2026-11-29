@@ -1,9 +1,14 @@
 export {
+  computeAdsSourceChartData,
+  computeAppointmentBreakdown,
   computeLeadKpis,
   filterLeadRows,
   getAdsSourceFilterOptions,
+  getCustomerInitials,
   getVnDatePreset,
+  type AdsSourceBarItem,
   type AdsSourceFilterOption,
   type LeadKpiSummary,
-  type QuickFilterChip
+  type QuickFilterChip,
+  type StatusGaugeSegment
 } from '@shared/kpi'

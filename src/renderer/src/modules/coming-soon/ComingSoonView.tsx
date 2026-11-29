@@ -13,53 +13,53 @@ export function ComingSoonView({
 
   const title = isCheckin
     ? 'Check-in & Lịch dạy Huấn luyện viên'
-    : 'Quản lý Hội viên & Gói tập (CRUD)'
+    : 'Quản lý Học viên & Gói tập (CRUD)'
 
   const subtitle = isCheckin
     ? 'Phân hệ điểm danh buổi tập, xếp ca HLV 1-1 & lớp nhóm sẽ mở khóa trong bản cập nhật tiếp theo.'
-    : 'Phân hệ hồ sơ hội viên, theo dõi số buổi còn lại, gia hạn gói tập & lịch sử thanh toán.'
+    : 'Phân hệ hồ sơ học viên, theo dõi số buổi còn lại, gia hạn gói tập & lịch sử thanh toán.'
 
   const plannedFeatures = isCheckin
     ? [
-        'Điểm danh nhanh hội viên theo số điện thoại hoặc mã QR tại quầy.',
+        'Điểm danh nhanh học viên theo số điện thoại hoặc mã QR tại quầy.',
         'Bảng lịch ca dạy PT 1-1 & lớp nhóm Kickboxing theo tuần.',
         'Tự động trừ buổi tập và thống kê công dạy HLV cuối tháng.'
       ]
     : [
-        'Thêm/sửa/tra cứu hồ sơ hội viên, gói tập 1 tháng / 3 tháng / PT 1-1.',
-        'Cảnh báo tự động hội viên sắp hết buổi hoặc sắp hết hạn gói tập.',
-        'Chuyển đổi 1 chạm từ khách hàng "Đã hẹn đến tập" trong Báo cáo Ads thành Hội viên chính thức.'
+        'Thêm/sửa/tra cứu hồ sơ học viên, gói tập 1 tháng / 3 tháng / PT 1-1.',
+        'Cảnh báo tự động học viên sắp hết buổi hoặc sắp hết hạn gói tập.',
+        'Chuyển đổi 1 chạm từ khách hàng "Đã hẹn đến tập" trong Báo cáo Ads thành Học viên chính thức.'
       ]
 
   return (
-    <div className="flex h-full items-center justify-center p-8">
-      <div className="w-full max-w-lg rounded-lg border border-zinc-200 bg-white p-7 dark:border-zinc-800 dark:bg-zinc-900">
+    <div className="flex h-full items-center justify-center p-6">
+      <div className="hw-card w-full max-w-lg p-7">
         <div className="mb-4 flex items-center justify-between">
-          <div className="flex h-10 w-10 items-center justify-center rounded-md border border-zinc-200 bg-zinc-50 text-zinc-700 dark:border-zinc-800 dark:bg-zinc-800/70 dark:text-zinc-300">
+          <div className="flex h-11 w-11 items-center justify-center rounded-2xl bg-[#EEF5FF] text-[#1677FF] dark:bg-sky-950/70 dark:text-sky-400">
             <Icon className="h-5 w-5" />
           </div>
-          <span className="inline-flex items-center gap-1 rounded-full border border-zinc-200 bg-zinc-100 px-2.5 py-0.5 text-xs font-medium text-zinc-600 dark:border-zinc-700 dark:bg-zinc-800 dark:text-zinc-300">
+          <span className="inline-flex items-center gap-1.5 rounded-full border border-[#DCE8FF] bg-[#EEF5FF] px-3 py-1 text-xs font-bold text-[#0D6EFD] dark:border-sky-800 dark:bg-sky-950 dark:text-sky-300">
             <Lock className="h-3 w-3" />
-            Coming Soon · v1.2+
+            Coming Soon · v1.3+
           </span>
         </div>
 
-        <h2 className="text-lg font-semibold text-zinc-900 dark:text-zinc-100">{title}</h2>
-        <p className="mt-1.5 text-sm leading-relaxed text-zinc-600 dark:text-zinc-400">
+        <h2 className="text-lg font-bold text-[#1E293B] dark:text-slate-100">{title}</h2>
+        <p className="mt-1.5 text-sm leading-relaxed text-[#64748B] dark:text-slate-400">
           {subtitle}
         </p>
 
-        <div className="mt-5 rounded-md border border-zinc-200 bg-zinc-50/80 p-4 dark:border-zinc-800 dark:bg-zinc-950/60">
-          <p className="mb-2.5 text-xs font-semibold uppercase tracking-wider text-zinc-500 dark:text-zinc-400">
-            Tính năng đã lên kiến trúc sẵn
+        <div className="mt-5 rounded-2xl border border-[#E6ECF5] bg-[#F8FAFC] p-4 dark:border-slate-800 dark:bg-slate-950/60">
+          <p className="hw-section-title mb-2.5 text-[#0D6EFD] dark:text-sky-400">
+            TÍNH NĂNG ĐÃ LÊN KIẾN TRÚC SẴN
           </p>
           <ul className="space-y-2">
             {plannedFeatures.map((feat) => (
               <li
                 key={feat}
-                className="flex items-start gap-2 text-xs text-zinc-700 dark:text-zinc-300"
+                className="flex items-start gap-2 text-xs font-medium text-[#1E293B] dark:text-slate-300"
               >
-                <CheckCircle2 className="mt-0.5 h-3.5 w-3.5 shrink-0 text-emerald-600 dark:text-emerald-400" />
+                <CheckCircle2 className="mt-0.5 h-3.5 w-3.5 shrink-0 text-[#10B981]" />
                 <span>{feat}</span>
               </li>
             ))}
@@ -72,7 +72,7 @@ export function ComingSoonView({
             onClick={() => onBackToAdsReport('ads-report')}
             className="hw-btn-primary"
           >
-            Quay lại Báo cáo Ads Lead
+            Quay lại Dashboard Ads
           </button>
         </div>
       </div>

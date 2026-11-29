@@ -42,7 +42,7 @@ export const DEFAULT_APP_CONFIG: AppConfig = {
   adMarkerRules: [],
   adsMappingHint: DEFAULT_ADS_MAPPING_HINT,
   customerSegmentHint: DEFAULT_CUSTOMER_SEGMENT_HINT,
-  theme: 'system',
+  theme: 'light',
   minimizeToTray: true,
   enableAutoUpdate: false
 }

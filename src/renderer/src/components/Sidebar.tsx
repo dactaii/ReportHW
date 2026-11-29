@@ -1,57 +1,31 @@
+import { useState } from 'react'
 import {
-  BarChart3,
   CalendarClock,
   ChevronLeft,
   ChevronRight,
-  Dumbbell,
+  LayoutGrid,
   Monitor,
   Moon,
   Settings,
   Sun,
+  Tag,
+  Terminal,
   Users
 } from 'lucide-react'
 import type { ModuleId, ThemePreference } from '@shared/types'
-
-interface NavItem {
-  id: ModuleId
-  label: string
-  icon: typeof BarChart3
-  comingSoon?: boolean
-  shortcut?: string
-}
-
-const NAV_ITEMS: NavItem[] = [
-  {
-    id: 'ads-report',
-    label: 'Báo cáo Ads Lead',
-    icon: BarChart3
-  },
-  {
-    id: 'checkin-schedule',
-    label: 'Check-in & Lịch HLV',
-    icon: CalendarClock,
-    comingSoon: true
-  },
-  {
-    id: 'members-packages',
-    label: 'Hội viên & Gói tập',
-    icon: Users,
-    comingSoon: true
-  },
-  {
-    id: 'settings',
-    label: 'Cài đặt hệ thống',
-    icon: Settings,
-    shortcut: 'Ctrl+,'
-  }
-]
 
 export function Sidebar({
   activeModule,
   collapsed,
   theme,
   appVersion,
+  activeMarkerCount,
+  logsCount,
+  errorLogCount,
+  logsExpanded,
   onSelectModule,
+  onOpenMarkerDrawer,
+  onToggleLogs,
   onToggleCollapse,
   onCycleTheme
 }: {
@@ -59,118 +33,168 @@ export function Sidebar({
   collapsed: boolean
   theme: ThemePreference
   appVersion: string
+  activeMarkerCount: number
+  logsCount: number
+  errorLogCount: number
+  logsExpanded: boolean
   onSelectModule: (id: ModuleId) => void
+  onOpenMarkerDrawer: () => void
+  onToggleLogs: () => void
   onToggleCollapse: () => void
   onCycleTheme: () => void
 }): JSX.Element {
+  const [gymGroupOpen, setGymGroupOpen] = useState(true)
+
   const ThemeIcon = theme === 'dark' ? Moon : theme === 'light' ? Sun : Monitor
   const themeLabel =
     theme === 'dark' ? 'Giao diện Tối' : theme === 'light' ? 'Giao diện Sáng' : 'Theo hệ thống'
 
   return (
     <aside
-      className={`flex h-full shrink-0 flex-col border-r border-zinc-200 bg-zinc-100/70 transition-[width] duration-150 dark:border-zinc-800 dark:bg-zinc-900/70 ${
-        collapsed ? 'w-16' : 'w-60'
+      className={`hw-card flex h-full shrink-0 flex-col overflow-hidden transition-[width] duration-150 ${
+        collapsed ? 'w-16' : 'w-56'
       }`}
     >
-      {/* Brand header */}
-      <div className="flex h-13 items-center justify-between border-b border-zinc-200 px-3 py-3 dark:border-zinc-800">
-        <div className="flex min-w-0 items-center gap-2.5">
-          <div className="flex h-7 w-7 shrink-0 items-center justify-center rounded-md bg-zinc-900 text-emerald-400 dark:bg-zinc-100 dark:text-emerald-600">
-            <Dumbbell className="h-4 w-4" />
+      <div className="flex-1 space-y-4 overflow-y-auto p-3">
+        {/* Group 1: CHUNG */}
+        <div>
+          <div
+            className={`mb-2 flex items-center ${
+              collapsed ? 'justify-center' : 'justify-between px-1.5'
+            }`}
+          >
+            {!collapsed && <span className="hw-section-title text-[#1E293B] dark:text-slate-200">CHUNG</span>}
+            <button
+              type="button"
+              onClick={onToggleCollapse}
+              title={collapsed ? 'Mở rộng thanh bên' : 'Thu gọn thanh bên'}
+              className="rounded-lg p-1 text-slate-400 transition-colors duration-150 hover:bg-[#F3F6FA] hover:text-[#1677FF] dark:hover:bg-slate-800"
+            >
+              {collapsed ? (
+                <ChevronRight className="h-3.5 w-3.5" />
+              ) : (
+                <ChevronLeft className="h-3.5 w-3.5" />
+              )}
+            </button>
           </div>
+
+          <div className="space-y-1">
+            <SidebarItem
+              icon={LayoutGrid}
+              label="Dashboard Ads"
+              active={activeModule === 'ads-report'}
+              collapsed={collapsed}
+              onClick={() => onSelectModule('ads-report')}
+            />
+            <SidebarItem
+              icon={Tag}
+              label="Quản lý Icon Ads"
+              badge={activeMarkerCount > 0 ? String(activeMarkerCount) : undefined}
+              collapsed={collapsed}
+              onClick={onOpenMarkerDrawer}
+            />
+            <SidebarItem
+              icon={Terminal}
+              label="Nhật ký hệ thống (Logs)"
+              badge={
+                errorLogCount > 0
+                  ? `${errorLogCount} lỗi`
+                  : logsCount > 0
+                    ? String(logsCount)
+                    : undefined
+              }
+              badgeTone={errorLogCount > 0 ? 'danger' : logsExpanded ? 'blue' : 'muted'}
+              collapsed={collapsed}
+              onClick={onToggleLogs}
+            />
+          </div>
+        </div>
+
+        {/* Group 2: QUẢN LÝ PHÒNG TẬP */}
+        <div className="border-t border-[#EEF2F7] pt-3.5 dark:border-slate-800">
           {!collapsed && (
-            <div className="min-w-0">
-              <p className="truncate text-sm font-semibold tracking-tight text-zinc-900 dark:text-zinc-100">
-                HW Manager
-              </p>
-              <p className="truncate text-[11px] text-zinc-500 dark:text-zinc-400">
-                Kickboxing Gym Ops
-              </p>
+            <div className="mb-2 flex items-center justify-between px-1.5">
+              <span className="hw-section-title text-[#1E293B] dark:text-slate-200">
+                QUẢN LÝ PHÒNG TẬP
+              </span>
+              {/* Subtle toggle switch header accent matching enterprise reference */}
+              <button
+                type="button"
+                onClick={() => setGymGroupOpen((o) => !o)}
+                title={gymGroupOpen ? 'Thu gọn nhóm' : 'Mở rộng nhóm'}
+                aria-expanded={gymGroupOpen}
+                className={`inline-flex h-4 w-7 items-center rounded-full border px-0.5 transition-colors duration-150 ${
+                  gymGroupOpen
+                    ? 'border-[#1677FF] bg-[#EEF5FF] justify-end dark:border-sky-400 dark:bg-sky-950'
+                    : 'border-slate-300 bg-slate-100 justify-start dark:border-slate-700 dark:bg-slate-800'
+                }`}
+              >
+                <span
+                  className={`h-2.5 w-2.5 rounded-full ${
+                    gymGroupOpen ? 'bg-[#1677FF] dark:bg-sky-400' : 'bg-slate-400'
+                  }`}
+                />
+              </button>
+            </div>
+          )}
+
+          {(gymGroupOpen || collapsed) && (
+            <div className="space-y-1">
+              <SidebarItem
+                icon={CalendarClock}
+                label="Check-in & Lịch Coach"
+                active={activeModule === 'checkin-schedule'}
+                soon
+                collapsed={collapsed}
+                onClick={() => onSelectModule('checkin-schedule')}
+              />
+              <SidebarItem
+                icon={Users}
+                label="Học viên & Gói tập"
+                active={activeModule === 'members-packages'}
+                soon
+                collapsed={collapsed}
+                onClick={() => onSelectModule('members-packages')}
+              />
             </div>
           )}
         </div>
-        <button
-          type="button"
-          onClick={onToggleCollapse}
-          title={collapsed ? 'Mở rộng thanh bên' : 'Thu gọn thanh bên'}
-          className="rounded p-1 text-zinc-500 transition-colors duration-150 hover:bg-zinc-200/70 hover:text-zinc-900 dark:text-zinc-400 dark:hover:bg-zinc-800 dark:hover:text-zinc-100"
-        >
-          {collapsed ? <ChevronRight className="h-4 w-4" /> : <ChevronLeft className="h-4 w-4" />}
-        </button>
+
+        {/* Group 3: HỆ THỐNG */}
+        <div className="border-t border-[#EEF2F7] pt-3.5 dark:border-slate-800">
+          {!collapsed && (
+            <div className="mb-2 px-1.5">
+              <span className="hw-section-title text-[#1E293B] dark:text-slate-200">HỆ THỐNG</span>
+            </div>
+          )}
+
+          <div className="space-y-1">
+            <SidebarItem
+              icon={Settings}
+              label="Cài đặt & Kết nối"
+              active={activeModule === 'settings'}
+              collapsed={collapsed}
+              onClick={() => onSelectModule('settings')}
+            />
+          </div>
+        </div>
       </div>
 
-      {/* Navigation links */}
-      <nav className="flex-1 space-y-1 p-2">
-        {NAV_ITEMS.map((item) => {
-          const Icon = item.icon
-          const isActive = activeModule === item.id
-
-          return (
-            <button
-              key={item.id}
-              type="button"
-              onClick={() => onSelectModule(item.id)}
-              title={
-                collapsed
-                  ? `${item.label}${item.comingSoon ? ' (Coming Soon)' : item.shortcut ? ` (${item.shortcut})` : ''}`
-                  : undefined
-              }
-              className={`group flex w-full items-center gap-2.5 rounded-md px-2.5 py-2 text-left text-xs font-medium transition-colors duration-150 ${
-                isActive
-                  ? 'bg-white text-zinc-900 shadow-xs ring-1 ring-zinc-200 dark:bg-zinc-800 dark:text-zinc-100 dark:ring-zinc-700'
-                  : 'text-zinc-600 hover:bg-zinc-200/60 hover:text-zinc-900 dark:text-zinc-400 dark:hover:bg-zinc-800/60 dark:hover:text-zinc-200'
-              } ${collapsed ? 'justify-center px-0' : ''}`}
-            >
-              <Icon
-                className={`h-4 w-4 shrink-0 ${
-                  isActive
-                    ? 'text-emerald-600 dark:text-emerald-400'
-                    : item.comingSoon
-                      ? 'text-zinc-400 dark:text-zinc-500'
-                      : 'text-zinc-500 group-hover:text-zinc-800 dark:text-zinc-400 dark:group-hover:text-zinc-200'
-                }`}
-              />
-
-              {!collapsed && (
-                <>
-                  <span
-                    className={`flex-1 truncate ${
-                      item.comingSoon && !isActive ? 'text-zinc-500 dark:text-zinc-500' : ''
-                    }`}
-                  >
-                    {item.label}
-                  </span>
-                  {item.comingSoon && (
-                    <span className="rounded border border-zinc-200 bg-zinc-100 px-1.5 py-0.5 text-[10px] font-normal text-zinc-500 dark:border-zinc-700/80 dark:bg-zinc-800/80 dark:text-zinc-400">
-                      Coming Soon
-                    </span>
-                  )}
-                  {item.shortcut && !item.comingSoon && (
-                    <span className="hw-kbd opacity-75">{item.shortcut}</span>
-                  )}
-                </>
-              )}
-            </button>
-          )
-        })}
-      </nav>
-
-      {/* Footer controls */}
-      <div className="border-t border-zinc-200 p-2 dark:border-zinc-800">
+      {/* Footer Theme & Version */}
+      <div className="border-t border-[#EEF2F7] p-2.5 dark:border-slate-800">
         <button
           type="button"
           onClick={onCycleTheme}
           title={`Đổi giao diện (${themeLabel})`}
-          className={`flex w-full items-center gap-2.5 rounded-md px-2.5 py-1.5 text-xs text-zinc-600 transition-colors duration-150 hover:bg-zinc-200/60 hover:text-zinc-900 dark:text-zinc-400 dark:hover:bg-zinc-800 dark:hover:text-zinc-100 ${
+          className={`flex w-full items-center gap-2.5 rounded-xl px-2.5 py-1.5 text-xs font-medium text-[#64748B] transition-colors duration-150 hover:bg-[#F3F6FA] hover:text-[#1E293B] dark:text-slate-400 dark:hover:bg-slate-800 dark:hover:text-slate-100 ${
             collapsed ? 'justify-center px-0' : ''
           }`}
         >
-          <ThemeIcon className="h-4 w-4 shrink-0" />
+          <ThemeIcon className="h-4 w-4 shrink-0 text-[#1677FF] dark:text-sky-400" />
           {!collapsed && (
             <div className="flex flex-1 items-center justify-between">
-              <span>{themeLabel}</span>
-              <span className="font-mono text-[10px] text-zinc-400 dark:text-zinc-500">
+              <span className="truncate">{themeLabel}</span>
+              <span className="font-mono text-[10px] text-slate-400 dark:text-slate-500">
                 v{appVersion}
               </span>
             </div>
@@ -178,5 +202,89 @@ export function Sidebar({
         </button>
       </div>
     </aside>
+  )
+}
+
+function SidebarItem({
+  icon: Icon,
+  label,
+  active,
+  soon,
+  badge,
+  badgeTone = 'blue',
+  collapsed,
+  onClick
+}: {
+  icon: typeof LayoutGrid
+  label: string
+  active?: boolean
+  soon?: boolean
+  badge?: string
+  badgeTone?: 'blue' | 'danger' | 'muted'
+  collapsed: boolean
+  onClick: () => void
+}): JSX.Element {
+  const badgeClasses =
+    badgeTone === 'danger'
+      ? 'bg-rose-100 text-rose-700 dark:bg-rose-950 dark:text-rose-300'
+      : badgeTone === 'muted'
+        ? 'bg-slate-100 text-slate-600 dark:bg-slate-800 dark:text-slate-400'
+        : 'bg-[#EEF5FF] text-[#1677FF] dark:bg-sky-950 dark:text-sky-300'
+
+  return (
+    <button
+      type="button"
+      onClick={onClick}
+      title={collapsed ? `${label}${soon ? ' (Soon)' : ''}` : undefined}
+      className={`group flex w-full items-center gap-2.5 px-3 py-2 text-left text-[12.5px] font-medium transition-all duration-150 ${
+        active
+          ? 'hw-nav-pill-active rounded-full font-semibold'
+          : 'rounded-xl text-[#1E293B] hover:bg-[#F3F6FA] dark:text-slate-200 dark:hover:bg-slate-800/70'
+      } ${collapsed ? 'justify-center px-0' : ''}`}
+    >
+      <Icon
+        className={`h-4 w-4 shrink-0 ${
+          active
+            ? 'text-white'
+            : soon
+              ? 'text-[#38BDF8] dark:text-sky-500/80'
+              : 'text-[#1677FF] dark:text-sky-400'
+        }`}
+      />
+
+      {!collapsed && (
+        <>
+          <span
+            className={`flex-1 truncate ${
+              !active && soon ? 'text-[#475569] dark:text-slate-400' : ''
+            }`}
+          >
+            {label}
+          </span>
+
+          {soon && (
+            <span
+              className={`rounded-full px-1.5 py-0.5 text-[9.5px] font-semibold ${
+                active
+                  ? 'bg-white/20 text-white'
+                  : 'bg-slate-100 text-slate-500 dark:bg-slate-800 dark:text-slate-400'
+              }`}
+            >
+              Soon
+            </span>
+          )}
+
+          {badge && !soon && (
+            <span
+              className={`rounded-full px-1.5 py-0.5 text-[10px] font-semibold ${
+                active ? 'bg-white/25 text-white' : badgeClasses
+              }`}
+            >
+              {badge}
+            </span>
+          )}
+        </>
+      )}
+    </button>
   )
 }
