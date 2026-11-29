@@ -1,16 +1,18 @@
-import { useState } from 'react'
 import {
-  CalendarClock,
+  BarChart3,
   ChevronLeft,
   ChevronRight,
-  LayoutGrid,
+  ClipboardCheck,
+  Droplets,
   Monitor,
   Moon,
   Settings,
+  ShieldCheck,
   Sun,
-  Tag,
-  Terminal,
-  Users
+  TrendingUp,
+  UserCheck,
+  Users,
+  Wallet
 } from 'lucide-react'
 import type { ModuleId, ThemePreference } from '@shared/types'
 
@@ -19,13 +21,7 @@ export function Sidebar({
   collapsed,
   theme,
   appVersion,
-  activeMarkerCount,
-  logsCount,
-  errorLogCount,
-  logsExpanded,
   onSelectModule,
-  onOpenMarkerDrawer,
-  onToggleLogs,
   onToggleCollapse,
   onCycleTheme
 }: {
@@ -33,18 +29,10 @@ export function Sidebar({
   collapsed: boolean
   theme: ThemePreference
   appVersion: string
-  activeMarkerCount: number
-  logsCount: number
-  errorLogCount: number
-  logsExpanded: boolean
   onSelectModule: (id: ModuleId) => void
-  onOpenMarkerDrawer: () => void
-  onToggleLogs: () => void
   onToggleCollapse: () => void
   onCycleTheme: () => void
 }): JSX.Element {
-  const [gymGroupOpen, setGymGroupOpen] = useState(true)
-
   const ThemeIcon = theme === 'dark' ? Moon : theme === 'light' ? Sun : Monitor
   const themeLabel =
     theme === 'dark' ? 'Giao diện Tối' : theme === 'light' ? 'Giao diện Sáng' : 'Theo hệ thống'
@@ -56,14 +44,18 @@ export function Sidebar({
       }`}
     >
       <div className="flex-1 space-y-4 overflow-y-auto p-3">
-        {/* Group 1: CHUNG */}
+        {/* Section 1: Main Operational Modules (Flat peer-level list) */}
         <div>
           <div
             className={`mb-2 flex items-center ${
               collapsed ? 'justify-center' : 'justify-between px-1.5'
             }`}
           >
-            {!collapsed && <span className="hw-section-title text-[#1E293B] dark:text-slate-200">CHUNG</span>}
+            {!collapsed && (
+              <span className="hw-section-title text-[#1E293B] dark:text-slate-200">
+                CHỨC NĂNG
+              </span>
+            )}
             <button
               type="button"
               onClick={onToggleCollapse}
@@ -80,91 +72,85 @@ export function Sidebar({
 
           <div className="space-y-1">
             <SidebarItem
-              icon={LayoutGrid}
-              label="Dashboard Ads"
+              icon={BarChart3}
+              label="Báo cáo Ads"
               active={activeModule === 'ads-report'}
               collapsed={collapsed}
               onClick={() => onSelectModule('ads-report')}
             />
             <SidebarItem
-              icon={Tag}
-              label="Quản lý Icon Ads"
-              badge={activeMarkerCount > 0 ? String(activeMarkerCount) : undefined}
+              icon={UserCheck}
+              label="Check-in học viên"
+              active={activeModule === 'checkin-schedule'}
+              soon
               collapsed={collapsed}
-              onClick={onOpenMarkerDrawer}
+              onClick={() => onSelectModule('checkin-schedule')}
             />
             <SidebarItem
-              icon={Terminal}
-              label="Nhật ký hệ thống (Logs)"
-              badge={
-                errorLogCount > 0
-                  ? `${errorLogCount} lỗi`
-                  : logsCount > 0
-                    ? String(logsCount)
-                    : undefined
-              }
-              badgeTone={errorLogCount > 0 ? 'danger' : logsExpanded ? 'blue' : 'muted'}
+              icon={Users}
+              label="Học viên & Gói tập"
+              active={activeModule === 'members-packages'}
+              soon
               collapsed={collapsed}
-              onClick={onToggleLogs}
+              onClick={() => onSelectModule('members-packages')}
+            />
+            <SidebarItem
+              icon={Wallet}
+              label="Chi và thu"
+              active={activeModule === 'finance-ledger'}
+              soon
+              collapsed={collapsed}
+              onClick={() => onSelectModule('finance-ledger')}
+            />
+            <SidebarItem
+              icon={Droplets}
+              label="Kiểm kê nước"
+              active={activeModule === 'water-inventory'}
+              soon
+              collapsed={collapsed}
+              onClick={() => onSelectModule('water-inventory')}
             />
           </div>
         </div>
 
-        {/* Group 2: QUẢN LÝ PHÒNG TẬP */}
+        {/* Section 2: Separate Admin Section */}
         <div className="border-t border-[#EEF2F7] pt-3.5 dark:border-slate-800">
           {!collapsed && (
-            <div className="mb-2 flex items-center justify-between px-1.5">
+            <div className="mb-2 flex items-center gap-1.5 px-1.5">
+              <ShieldCheck className="h-3.5 w-3.5 shrink-0 text-[#0D6EFD] dark:text-sky-400" />
               <span className="hw-section-title text-[#1E293B] dark:text-slate-200">
-                QUẢN LÝ PHÒNG TẬP
+                QUẢN TRỊ (ADMIN)
               </span>
-              {/* Subtle toggle switch header accent matching enterprise reference */}
-              <button
-                type="button"
-                onClick={() => setGymGroupOpen((o) => !o)}
-                title={gymGroupOpen ? 'Thu gọn nhóm' : 'Mở rộng nhóm'}
-                aria-expanded={gymGroupOpen}
-                className={`inline-flex h-4 w-7 items-center rounded-full border px-0.5 transition-colors duration-150 ${
-                  gymGroupOpen
-                    ? 'border-[#1677FF] bg-[#EEF5FF] justify-end dark:border-sky-400 dark:bg-sky-950'
-                    : 'border-slate-300 bg-slate-100 justify-start dark:border-slate-700 dark:bg-slate-800'
-                }`}
-              >
-                <span
-                  className={`h-2.5 w-2.5 rounded-full ${
-                    gymGroupOpen ? 'bg-[#1677FF] dark:bg-sky-400' : 'bg-slate-400'
-                  }`}
-                />
-              </button>
             </div>
           )}
 
-          {(gymGroupOpen || collapsed) && (
-            <div className="space-y-1">
-              <SidebarItem
-                icon={CalendarClock}
-                label="Check-in & Lịch Coach"
-                active={activeModule === 'checkin-schedule'}
-                soon
-                collapsed={collapsed}
-                onClick={() => onSelectModule('checkin-schedule')}
-              />
-              <SidebarItem
-                icon={Users}
-                label="Học viên & Gói tập"
-                active={activeModule === 'members-packages'}
-                soon
-                collapsed={collapsed}
-                onClick={() => onSelectModule('members-packages')}
-              />
-            </div>
-          )}
+          <div className="space-y-1">
+            <SidebarItem
+              icon={ClipboardCheck}
+              label="Bảng chấm công"
+              active={activeModule === 'admin-attendance'}
+              soon
+              collapsed={collapsed}
+              onClick={() => onSelectModule('admin-attendance')}
+            />
+            <SidebarItem
+              icon={TrendingUp}
+              label="Doanh thu"
+              active={activeModule === 'admin-revenue'}
+              soon
+              collapsed={collapsed}
+              onClick={() => onSelectModule('admin-revenue')}
+            />
+          </div>
         </div>
 
-        {/* Group 3: HỆ THỐNG */}
+        {/* Section 3: System */}
         <div className="border-t border-[#EEF2F7] pt-3.5 dark:border-slate-800">
           {!collapsed && (
             <div className="mb-2 px-1.5">
-              <span className="hw-section-title text-[#1E293B] dark:text-slate-200">HỆ THỐNG</span>
+              <span className="hw-section-title text-[#1E293B] dark:text-slate-200">
+                HỆ THỐNG
+              </span>
             </div>
           )}
 
@@ -210,27 +196,16 @@ function SidebarItem({
   label,
   active,
   soon,
-  badge,
-  badgeTone = 'blue',
   collapsed,
   onClick
 }: {
-  icon: typeof LayoutGrid
+  icon: typeof BarChart3
   label: string
   active?: boolean
   soon?: boolean
-  badge?: string
-  badgeTone?: 'blue' | 'danger' | 'muted'
   collapsed: boolean
   onClick: () => void
 }): JSX.Element {
-  const badgeClasses =
-    badgeTone === 'danger'
-      ? 'bg-rose-100 text-rose-700 dark:bg-rose-950 dark:text-rose-300'
-      : badgeTone === 'muted'
-        ? 'bg-slate-100 text-slate-600 dark:bg-slate-800 dark:text-slate-400'
-        : 'bg-[#EEF5FF] text-[#1677FF] dark:bg-sky-950 dark:text-sky-300'
-
   return (
     <button
       type="button"
@@ -271,16 +246,6 @@ function SidebarItem({
               }`}
             >
               Soon
-            </span>
-          )}
-
-          {badge && !soon && (
-            <span
-              className={`rounded-full px-1.5 py-0.5 text-[10px] font-semibold ${
-                active ? 'bg-white/25 text-white' : badgeClasses
-              }`}
-            >
-              {badge}
             </span>
           )}
         </>

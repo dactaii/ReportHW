@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
-import { ChevronsRight, RefreshCw, WifiOff, X } from 'lucide-react'
+import { ChevronsRight, RefreshCw, WifiOff } from 'lucide-react'
 import type {
   AdMarkerRule,
   AppConfig,
@@ -11,9 +11,7 @@ import type {
   SettingsSnapshot,
   ThemePreference
 } from '@shared/types'
-import { AdMarkerManager } from './components/AdMarkerManager'
 import { LogDrawer } from './components/LogDrawer'
-import { RightLeadPanel } from './components/RightLeadPanel'
 import { Sidebar } from './components/Sidebar'
 import { ToastHost, type ToastItem } from './components/ToastHost'
 import { TopHeader } from './components/TopHeader'
@@ -22,11 +20,15 @@ import { getVnDatePreset } from './modules/ads-report/kpi'
 import { ComingSoonView } from './modules/coming-soon/ComingSoonView'
 import { SettingsView } from './modules/settings/SettingsView'
 
-const BREADCRUMB_TITLES: Record<ModuleId, string> = {
-  'ads-report': 'Báo cáo Ads Lead',
-  settings: 'Cài đặt hệ thống',
-  'checkin-schedule': 'Check-in & Lịch Coach',
-  'members-packages': 'Học viên & Gói tập'
+const BREADCRUMB_SEGMENTS: Record<ModuleId, string[]> = {
+  'ads-report': ['Báo cáo Ads'],
+  'checkin-schedule': ['Check-in học viên'],
+  'members-packages': ['Học viên & Gói tập'],
+  'finance-ledger': ['Chi và thu'],
+  'water-inventory': ['Kiểm kê nước'],
+  'admin-attendance': ['Admin', 'Bảng chấm công'],
+  'admin-revenue': ['Admin', 'Doanh thu'],
+  settings: ['Cài đặt & Kết nối']
 }
 
 export function App(): JSX.Element {
@@ -34,14 +36,9 @@ export function App(): JSX.Element {
 
   const [activeModule, setActiveModule] = useState<ModuleId>('ads-report')
   const [sidebarCollapsed, setSidebarCollapsed] = useState(false)
-  const [rightPanelCollapsed, setRightPanelCollapsed] = useState(false)
-  const [markerDrawerOpen, setMarkerDrawerOpen] = useState(false)
 
   const [settings, setSettings] = useState<SettingsSnapshot | null>(null)
   const [rows, setRows] = useState<LeadRow[]>([])
-  const [selectedLeadId, setSelectedLeadId] = useState<string | null>(null)
-  const [focusLeadNonce, setFocusLeadNonce] = useState(0)
-  const [viewAllNonce, setViewAllNonce] = useState(0)
 
   const [startDate, setStartDate] = useState(initialRange.startDate)
   const [endDate, setEndDate] = useState(initialRange.endDate)
@@ -133,7 +130,6 @@ export function App(): JSX.Element {
 
     setActiveModule('ads-report')
     setIsScanning(true)
-    setSelectedLeadId(null)
     setRows([])
     setScanProgress({
       phase: 'precheck',
@@ -192,7 +188,7 @@ export function App(): JSX.Element {
     await window.hwApi.cancelActiveJob()
   }, [isScanning])
 
-  // Global Desktop Hotkeys: Ctrl+R (Run Scan), Ctrl+, (Settings), Esc (Cancel Job / Close Drawer)
+  // Global Desktop Hotkeys: Ctrl+R (Run Scan), Ctrl+, (Settings), Esc (Cancel Job)
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent): void => {
       const mod = e.ctrlKey || e.metaKey
@@ -202,20 +198,15 @@ export function App(): JSX.Element {
       } else if (mod && e.key === ',') {
         e.preventDefault()
         setActiveModule('settings')
-      } else if (e.key === 'Escape') {
-        if (isScanning) {
-          e.preventDefault()
-          void handleCancelScan()
-        } else if (markerDrawerOpen) {
-          e.preventDefault()
-          setMarkerDrawerOpen(false)
-        }
+      } else if (e.key === 'Escape' && isScanning) {
+        e.preventDefault()
+        void handleCancelScan()
       }
     }
 
     window.addEventListener('keydown', onKeyDown)
     return () => window.removeEventListener('keydown', onKeyDown)
-  }, [handleCancelScan, handleRunScan, isScanning, markerDrawerOpen])
+  }, [handleCancelScan, handleRunScan, isScanning])
 
   const handlePushSheets = async (): Promise<void> => {
     const approvedRows = rows.filter((r) => r.approved)
@@ -326,44 +317,23 @@ export function App(): JSX.Element {
     pushToast('info', 'Đã gỡ bỏ credentials.json')
   }
 
-  const adMarkerRules = settings?.config.adMarkerRules ?? []
-  const activeMarkerCount = useMemo(
-    () => adMarkerRules.filter((r) => r.enabled).length,
-    [adMarkerRules]
-  )
-  const errorLogCount = useMemo(
-    () => logs.filter((l) => l.level === 'error').length,
-    [logs]
-  )
   const alertLogCount = useMemo(
     () => logs.filter((l) => l.level === 'error' || l.level === 'warn').length,
     [logs]
   )
 
-  const handleSelectLeadFromRightPanel = (row: LeadRow): void => {
-    setActiveModule('ads-report')
-    setSelectedLeadId((prev) => (prev === row.id ? null : row.id))
-    setFocusLeadNonce((n) => n + 1)
-  }
-
-  const handleViewAllLeads = (): void => {
-    setActiveModule('ads-report')
-    setSelectedLeadId(null)
-    setViewAllNonce((n) => n + 1)
-  }
+  const breadcrumbTrail = BREADCRUMB_SEGMENTS[activeModule]
 
   return (
     <div className="flex h-screen w-screen flex-col overflow-hidden bg-[#F3F6FA] text-[#1E293B] dark:bg-slate-950 dark:text-slate-100">
       {/* Top Enterprise Header Bar */}
       <TopHeader
         activeModule={activeModule}
-        activeMarkerCount={activeMarkerCount}
         alertLogCount={alertLogCount}
         logsExpanded={logsExpanded}
         isOffline={isOffline}
         isScanning={isScanning}
         onSelectModule={setActiveModule}
-        onOpenMarkerDrawer={() => setMarkerDrawerOpen(true)}
         onToggleLogs={() => setLogsExpanded((e) => !e)}
         onToggleSidebar={() => setSidebarCollapsed((c) => !c)}
         onRunScan={() => void handleRunScan()}
@@ -394,7 +364,10 @@ export function App(): JSX.Element {
 
       {/* Contextual Breadcrumb Bar on Canvas Background */}
       <div className="flex shrink-0 items-center justify-between px-4 pt-2.5 pb-1 text-xs">
-        <nav className="flex items-center gap-1.5 text-[#64748B] dark:text-slate-400" aria-label="Breadcrumb">
+        <nav
+          className="flex items-center gap-1.5 text-[#64748B] dark:text-slate-400"
+          aria-label="Breadcrumb"
+        >
           <button
             type="button"
             onClick={() => setActiveModule('ads-report')}
@@ -402,10 +375,23 @@ export function App(): JSX.Element {
           >
             Trang chủ
           </button>
-          <ChevronsRight className="h-3.5 w-3.5 text-slate-400" />
-          <span className="font-semibold text-[#1E293B] dark:text-slate-100">
-            {BREADCRUMB_TITLES[activeModule]}
-          </span>
+          {breadcrumbTrail.map((segment, index) => {
+            const isLast = index === breadcrumbTrail.length - 1
+            return (
+              <span key={segment} className="inline-flex items-center gap-1.5">
+                <ChevronsRight className="h-3.5 w-3.5 text-slate-400" />
+                <span
+                  className={
+                    isLast
+                      ? 'font-semibold text-[#1E293B] dark:text-slate-100'
+                      : 'font-medium text-[#64748B] dark:text-slate-400'
+                  }
+                >
+                  {segment}
+                </span>
+              </span>
+            )
+          })}
         </nav>
 
         <span className="hidden text-[11px] text-[#64748B] md:inline dark:text-slate-500">
@@ -413,33 +399,23 @@ export function App(): JSX.Element {
         </span>
       </div>
 
-      {/* 3-Column Enterprise Dashboard Body */}
+      {/* 2-Column Full-Width Enterprise Workspace (Left Sidebar + 100% Remaining Main Workspace) */}
       <div className="flex min-h-0 flex-1 gap-3.5 overflow-hidden px-4 pt-1.5 pb-3">
         <Sidebar
           activeModule={activeModule}
           collapsed={sidebarCollapsed}
           theme={settings?.config.theme ?? 'light'}
-          appVersion={settings?.appVersion ?? '1.2.0'}
-          activeMarkerCount={activeMarkerCount}
-          logsCount={logs.length}
-          errorLogCount={errorLogCount}
-          logsExpanded={logsExpanded}
+          appVersion={settings?.appVersion ?? '1.2.1'}
           onSelectModule={setActiveModule}
-          onOpenMarkerDrawer={() => setMarkerDrawerOpen(true)}
-          onToggleLogs={() => setLogsExpanded((e) => !e)}
           onToggleCollapse={() => setSidebarCollapsed((c) => !c)}
           onCycleTheme={() => void handleCycleTheme()}
         />
 
-        {/* Center Workspace */}
         <main className="min-w-0 flex-1 overflow-hidden">
           {activeModule === 'ads-report' && (
             <AdsReportView
               settings={settings}
               rows={rows}
-              selectedLeadId={selectedLeadId}
-              focusLeadNonce={focusLeadNonce}
-              viewAllNonce={viewAllNonce}
               startDate={startDate}
               endDate={endDate}
               isScanning={isScanning}
@@ -453,8 +429,7 @@ export function App(): JSX.Element {
               onCancelScan={() => void handleCancelScan()}
               onPushSheets={() => void handlePushSheets()}
               onExportCsv={() => void handleExportCsv()}
-              onOpenMarkerDrawer={() => setMarkerDrawerOpen(true)}
-              onSelectLeadId={setSelectedLeadId}
+              onSaveAdMarkerRules={handleSaveAdMarkerRules}
               onToggleRowApproved={(id) =>
                 setRows((prev) =>
                   prev.map((r) => (r.id === id ? { ...r, approved: !r.approved } : r))
@@ -485,32 +460,13 @@ export function App(): JSX.Element {
             />
           )}
 
-          {(activeModule === 'checkin-schedule' || activeModule === 'members-packages') && (
+          {activeModule !== 'ads-report' && activeModule !== 'settings' && (
             <ComingSoonView
               moduleId={activeModule}
               onBackToAdsReport={setActiveModule}
             />
           )}
         </main>
-
-        {/* Right Contextual Panel (on Dashboard Ads view) */}
-        {activeModule === 'ads-report' && (
-          <RightLeadPanel
-            pageId={settings?.config.pageId}
-            rows={rows}
-            selectedLeadId={selectedLeadId}
-            collapsed={rightPanelCollapsed}
-            isScanning={isScanning}
-            isPushingSheets={isPushingSheets}
-            onToggleCollapse={() => setRightPanelCollapsed((c) => !c)}
-            onSelectLead={handleSelectLeadFromRightPanel}
-            onViewAllLeads={handleViewAllLeads}
-            onPushSheets={() => void handlePushSheets()}
-            onExportCsv={() => void handleExportCsv()}
-            onOpenMarkerDrawer={() => setMarkerDrawerOpen(true)}
-            onOpenSettings={() => setActiveModule('settings')}
-          />
-        )}
       </div>
 
       {/* Collapsible Live Operational Log Drawer */}
@@ -521,56 +477,6 @@ export function App(): JSX.Element {
         onClearView={() => setLogs([])}
         onOpenLogsFolder={() => void window.hwApi.openLogsFolder()}
       />
-
-      {/* Global Slide-Over Quick Ad Marker Manager Drawer */}
-      {markerDrawerOpen && (
-        <div
-          onClick={() => setMarkerDrawerOpen(false)}
-          className="fixed inset-0 z-40 flex justify-end bg-slate-900/30"
-        >
-          <div
-            onClick={(e) => e.stopPropagation()}
-            className="flex h-full w-full max-w-xl flex-col border-l border-[#E6ECF5] bg-white shadow-2xl dark:border-slate-800 dark:bg-slate-900"
-          >
-            <div className="flex items-center justify-between border-b border-[#E6ECF5] px-5 py-4 dark:border-slate-800">
-              <div>
-                <h2 className="text-sm font-bold text-[#1E293B] dark:text-slate-100">
-                  Nhận diện nguồn Ads bằng Icon đầu tin nhắn
-                </h2>
-                <p className="mt-0.5 text-xs text-[#64748B] dark:text-slate-400">
-                  Cập nhật nhanh trước khi bấm Quét báo cáo · Tự động lưu vào cấu hình máy.
-                </p>
-              </div>
-              <button
-                type="button"
-                onClick={() => setMarkerDrawerOpen(false)}
-                className="rounded-xl p-1.5 text-slate-400 transition-colors duration-150 hover:bg-[#F3F6FA] hover:text-slate-700 dark:hover:bg-slate-800 dark:hover:text-slate-200"
-                aria-label="Đóng bảng Icon Ads"
-              >
-                <X className="h-4 w-4" />
-              </button>
-            </div>
-
-            <div className="flex-1 overflow-y-auto bg-[#F8FAFC] p-5 dark:bg-slate-950/50">
-              <AdMarkerManager
-                rules={adMarkerRules}
-                onChangeRules={handleSaveAdMarkerRules}
-              />
-            </div>
-
-            <div className="flex items-center justify-between border-t border-[#E6ECF5] bg-white px-5 py-3 text-xs text-[#64748B] dark:border-slate-800 dark:bg-slate-900 dark:text-slate-400">
-              <span>Nhấn Esc để đóng</span>
-              <button
-                type="button"
-                onClick={() => setMarkerDrawerOpen(false)}
-                className="hw-btn-primary text-xs"
-              >
-                Hoàn tất
-              </button>
-            </div>
-          </div>
-        </div>
-      )}
 
       <ToastHost toasts={toasts} onDismiss={dismissToast} />
     </div>

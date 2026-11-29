@@ -1,9 +1,13 @@
+import { useEffect, useRef, useState } from 'react'
 import {
   Bell,
   ChevronDown,
+  ClipboardCheck,
   ClipboardList,
   Home,
   Loader2,
+  ShieldCheck,
+  TrendingUp,
   Wifi,
   WifiOff
 } from 'lucide-react'
@@ -11,34 +15,54 @@ import type { ModuleId } from '@shared/types'
 
 export function TopHeader({
   activeModule,
-  activeMarkerCount,
   alertLogCount,
   logsExpanded,
   isOffline,
   isScanning,
   onSelectModule,
-  onOpenMarkerDrawer,
   onToggleLogs,
   onToggleSidebar,
   onRunScan,
   onCheckConnection
 }: {
   activeModule: ModuleId
-  activeMarkerCount: number
   alertLogCount: number
   logsExpanded: boolean
   isOffline: boolean
   isScanning: boolean
   onSelectModule: (id: ModuleId) => void
-  onOpenMarkerDrawer: () => void
   onToggleLogs: () => void
   onToggleSidebar: () => void
   onRunScan: () => void
   onCheckConnection: () => void
 }): JSX.Element {
+  const [adminMenuOpen, setAdminMenuOpen] = useState(false)
+  const adminMenuRef = useRef<HTMLDivElement | null>(null)
+
+  const isAdminRoute =
+    activeModule === 'admin-attendance' || activeModule === 'admin-revenue'
+
+  useEffect(() => {
+    if (!adminMenuOpen) return
+    const handleOutsideClick = (e: MouseEvent): void => {
+      if (adminMenuRef.current && !adminMenuRef.current.contains(e.target as Node)) {
+        setAdminMenuOpen(false)
+      }
+    }
+    const handleKeyDown = (e: KeyboardEvent): void => {
+      if (e.key === 'Escape') setAdminMenuOpen(false)
+    }
+    window.addEventListener('mousedown', handleOutsideClick)
+    window.addEventListener('keydown', handleKeyDown)
+    return () => {
+      window.removeEventListener('mousedown', handleOutsideClick)
+      window.removeEventListener('keydown', handleKeyDown)
+    }
+  }, [adminMenuOpen])
+
   return (
     <header className="z-20 flex h-14 shrink-0 items-center justify-between border-b border-[#E6ECF5] bg-white px-4 shadow-[0_1px_6px_rgba(15,23,42,0.03)] dark:border-slate-800 dark:bg-slate-900">
-      {/* Left: 9-dot App Launcher + HW Manager Enterprise Brand */}
+      {/* Left: 9-dot App Launcher + HW Manager Brand */}
       <div className="flex items-center gap-3">
         <button
           type="button"
@@ -65,7 +89,6 @@ export function TopHeader({
           onClick={() => onSelectModule('ads-report')}
           className="flex items-center gap-2.5 text-left focus:outline-none"
         >
-          {/* Geometric Enterprise Crest */}
           <div className="relative flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-gradient-to-br from-[#1677FF] to-[#0EA5E9] text-white shadow-[0_3px_10px_rgba(22,119,255,0.28)]">
             <span className="text-[13px] font-extrabold tracking-tight">HW</span>
             <span className="absolute -right-0.5 -bottom-0.5 h-2.5 w-2.5 rounded-full border-2 border-white bg-[#FFA000] dark:border-slate-900" />
@@ -91,7 +114,7 @@ export function TopHeader({
         <button
           type="button"
           onClick={() => onSelectModule('ads-report')}
-          title="Tổng quan Báo cáo Ads"
+          title="Trang chủ — Báo cáo Ads"
           className={`flex h-9 w-9 items-center justify-center rounded-xl transition-colors duration-150 ${
             activeModule === 'ads-report'
               ? 'bg-[#EEF5FF] text-[#1677FF] dark:bg-sky-950/60 dark:text-sky-400'
@@ -108,24 +131,99 @@ export function TopHeader({
         />
 
         <TopNavButton
-          label="ICON ADS"
-          badge={activeMarkerCount > 0 ? String(activeMarkerCount) : undefined}
-          onClick={onOpenMarkerDrawer}
-        />
-
-        <TopNavButton
-          label="CHECK-IN & LỊCH"
+          label="CHECK-IN"
           active={activeModule === 'checkin-schedule'}
           soon
           onClick={() => onSelectModule('checkin-schedule')}
         />
 
         <TopNavButton
-          label="HỌC VIÊN"
-          active={activeModule === 'members-packages'}
+          label="CHI & THU"
+          active={activeModule === 'finance-ledger'}
           soon
-          onClick={() => onSelectModule('members-packages')}
+          onClick={() => onSelectModule('finance-ledger')}
         />
+
+        <TopNavButton
+          label="KIỂM KÊ NƯỚC"
+          active={activeModule === 'water-inventory'}
+          soon
+          onClick={() => onSelectModule('water-inventory')}
+        />
+
+        {/* Compact ADMIN Dropdown Menu */}
+        <div ref={adminMenuRef} className="relative">
+          <button
+            type="button"
+            onClick={() => setAdminMenuOpen((o) => !o)}
+            aria-expanded={adminMenuOpen}
+            className={`group relative inline-flex items-center gap-1 rounded-xl px-3 py-2 text-[12px] font-bold tracking-wide transition-colors duration-150 ${
+              isAdminRoute || adminMenuOpen
+                ? 'text-[#0D6EFD] dark:text-sky-400'
+                : 'text-[#1E293B] hover:bg-[#F3F6FA] hover:text-[#0D6EFD] dark:text-slate-300 dark:hover:bg-slate-800 dark:hover:text-sky-400'
+            }`}
+          >
+            <ShieldCheck className="h-3.5 w-3.5 text-[#0D6EFD] dark:text-sky-400" />
+            <span>ADMIN</span>
+            <ChevronDown
+              className={`h-3.5 w-3.5 transition-transform duration-150 ${
+                adminMenuOpen ? 'rotate-180 text-[#0D6EFD]' : 'text-slate-400'
+              }`}
+            />
+            {isAdminRoute && (
+              <span className="absolute right-3 bottom-0.5 left-3 h-0.5 rounded-full bg-[#0D6EFD] dark:bg-sky-400" />
+            )}
+          </button>
+
+          {adminMenuOpen && (
+            <div className="absolute top-full left-0 z-30 mt-1.5 w-52 rounded-xl border border-[#E6ECF5] bg-white py-1.5 text-xs shadow-[0_8px_24px_rgba(15,23,42,0.12)] dark:border-slate-700 dark:bg-slate-900">
+              <div className="border-b border-[#EEF2F7] px-3 py-1.5 text-[10px] font-bold uppercase tracking-wider text-[#64748B] dark:border-slate-800 dark:text-slate-400">
+                Quản trị (Admin)
+              </div>
+              <button
+                type="button"
+                onClick={() => {
+                  setAdminMenuOpen(false)
+                  onSelectModule('admin-attendance')
+                }}
+                className={`flex w-full items-center justify-between gap-2 px-3 py-2 text-left font-medium transition-colors duration-100 ${
+                  activeModule === 'admin-attendance'
+                    ? 'bg-[#EEF5FF] text-[#0D6EFD] dark:bg-sky-950/60 dark:text-sky-300'
+                    : 'text-[#1E293B] hover:bg-[#F3F6FA] hover:text-[#0D6EFD] dark:text-slate-200 dark:hover:bg-slate-800'
+                }`}
+              >
+                <span className="flex items-center gap-2">
+                  <ClipboardCheck className="h-3.5 w-3.5 text-[#1677FF] dark:text-sky-400" />
+                  <span>Bảng chấm công</span>
+                </span>
+                <span className="rounded bg-slate-100 px-1.5 py-0.5 text-[9.5px] font-semibold text-slate-500 dark:bg-slate-800 dark:text-slate-400">
+                  Soon
+                </span>
+              </button>
+
+              <button
+                type="button"
+                onClick={() => {
+                  setAdminMenuOpen(false)
+                  onSelectModule('admin-revenue')
+                }}
+                className={`flex w-full items-center justify-between gap-2 px-3 py-2 text-left font-medium transition-colors duration-100 ${
+                  activeModule === 'admin-revenue'
+                    ? 'bg-[#EEF5FF] text-[#0D6EFD] dark:bg-sky-950/60 dark:text-sky-300'
+                    : 'text-[#1E293B] hover:bg-[#F3F6FA] hover:text-[#0D6EFD] dark:text-slate-200 dark:hover:bg-slate-800'
+                }`}
+              >
+                <span className="flex items-center gap-2">
+                  <TrendingUp className="h-3.5 w-3.5 text-[#1677FF] dark:text-sky-400" />
+                  <span>Doanh thu</span>
+                </span>
+                <span className="rounded bg-slate-100 px-1.5 py-0.5 text-[9.5px] font-semibold text-slate-500 dark:bg-slate-800 dark:text-slate-400">
+                  Soon
+                </span>
+              </button>
+            </div>
+          )}
+        </div>
 
         <TopNavButton
           label="CÀI ĐẶT"
@@ -160,7 +258,7 @@ export function TopHeader({
           )}
         </button>
 
-        {/* Log Drawer Bell Trigger (matches red-badge notification bell in reference) */}
+        {/* Log Drawer Bell Trigger */}
         <button
           type="button"
           onClick={onToggleLogs}
@@ -214,13 +312,11 @@ export function TopHeader({
 function TopNavButton({
   label,
   active,
-  badge,
   soon,
   onClick
 }: {
   label: string
   active?: boolean
-  badge?: string
   soon?: boolean
   onClick: () => void
 }): JSX.Element {
@@ -235,23 +331,11 @@ function TopNavButton({
       }`}
     >
       <span>{label}</span>
-      {badge && (
-        <span className="rounded-full bg-[#EEF5FF] px-1.5 py-0.5 text-[10px] font-bold text-[#1677FF] dark:bg-sky-950 dark:text-sky-300">
-          {badge}
-        </span>
-      )}
       {soon && (
         <span className="rounded bg-slate-100 px-1 py-0.5 text-[9px] font-semibold uppercase text-slate-400 dark:bg-slate-800 dark:text-slate-500">
           Soon
         </span>
       )}
-      <ChevronDown
-        className={`h-3.5 w-3.5 transition-colors duration-150 ${
-          active
-            ? 'text-[#0D6EFD] dark:text-sky-400'
-            : 'text-slate-400 group-hover:text-[#0D6EFD] dark:text-slate-500'
-        }`}
-      />
       {active && (
         <span className="absolute right-3 bottom-0.5 left-3 h-0.5 rounded-full bg-[#0D6EFD] dark:bg-sky-400" />
       )}

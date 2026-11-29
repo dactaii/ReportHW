@@ -1,29 +1,28 @@
-import { useEffect, useMemo, useRef, useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 import {
+  BarChart3,
   Calendar,
-  CalendarCheck2,
   CheckCircle2,
   Circle,
-  Clock,
   Download,
   FileSpreadsheet,
   Filter,
   Loader2,
-  MessageSquare,
-  PhoneCall,
   Play,
   Search,
   Settings,
   Sparkles,
   Square,
   Tag,
-  UserMinus
+  X
 } from 'lucide-react'
 import type {
+  AdMarkerRule,
   LeadRow,
   ScanProgressEvent,
   SettingsSnapshot
 } from '@shared/types'
+import { AdMarkerManager } from '@renderer/components/AdMarkerManager'
 import { AdsSourceBarChartCard, AppointmentGaugeCard } from './AnalyticsCharts'
 import { LeadPreviewTable } from './LeadPreviewTable'
 import {
@@ -39,9 +38,6 @@ import {
 export function AdsReportView({
   settings,
   rows,
-  selectedLeadId,
-  focusLeadNonce,
-  viewAllNonce,
   startDate,
   endDate,
   isScanning,
@@ -52,8 +48,7 @@ export function AdsReportView({
   onCancelScan,
   onPushSheets,
   onExportCsv,
-  onOpenMarkerDrawer,
-  onSelectLeadId,
+  onSaveAdMarkerRules,
   onToggleRowApproved,
   onToggleBulkApproved,
   onCopyText,
@@ -62,9 +57,6 @@ export function AdsReportView({
 }: {
   settings: SettingsSnapshot | null
   rows: LeadRow[]
-  selectedLeadId: string | null
-  focusLeadNonce: number
-  viewAllNonce: number
   startDate: string
   endDate: string
   isScanning: boolean
@@ -75,8 +67,7 @@ export function AdsReportView({
   onCancelScan: () => void
   onPushSheets: () => void
   onExportCsv: () => void
-  onOpenMarkerDrawer: () => void
-  onSelectLeadId: (id: string | null) => void
+  onSaveAdMarkerRules: (rules: AdMarkerRule[]) => Promise<void>
   onToggleRowApproved: (id: string) => void
   onToggleBulkApproved: (ids: string[], checked: boolean) => void
   onCopyText: (label: string, text: string) => void
@@ -86,8 +77,8 @@ export function AdsReportView({
   const [searchQuery, setSearchQuery] = useState('')
   const [quickFilter, setQuickFilter] = useState<QuickFilterChip>('all')
   const [adsSourceFilter, setAdsSourceFilter] = useState<string>('all')
-
-  const tableSectionRef = useRef<HTMLDivElement | null>(null)
+  const [markerDrawerOpen, setMarkerDrawerOpen] = useState(false)
+  const [chartsModalOpen, setChartsModalOpen] = useState(false)
 
   const config = settings?.config
   const credentials = settings?.credentials
@@ -117,31 +108,23 @@ export function AdsReportView({
     }
   }, [adsSourceFilter, adsSourceOptions])
 
+  // Allow Esc to close the Biểu đồ modal or Icon Ads drawer when not actively scanning
+  useEffect(() => {
+    if (!markerDrawerOpen && !chartsModalOpen) return
+    const onKeyDown = (e: KeyboardEvent): void => {
+      if (e.key === 'Escape' && !isScanning) {
+        if (chartsModalOpen) setChartsModalOpen(false)
+        else if (markerDrawerOpen) setMarkerDrawerOpen(false)
+      }
+    }
+    window.addEventListener('keydown', onKeyDown)
+    return () => window.removeEventListener('keydown', onKeyDown)
+  }, [chartsModalOpen, isScanning, markerDrawerOpen])
+
   const filteredRows = useMemo(
     () => filterLeadRows(rows, searchQuery, quickFilter, adsSourceFilter),
     [rows, searchQuery, quickFilter, adsSourceFilter]
   )
-
-  // When clicking a person in RightLeadPanel, ensure they are visible and scroll table into view
-  useEffect(() => {
-    if (focusLeadNonce === 0 || !selectedLeadId) return
-    const isVisible = filteredRows.some((r) => r.id === selectedLeadId)
-    if (!isVisible) {
-      setSearchQuery('')
-      setQuickFilter('all')
-      setAdsSourceFilter('all')
-    }
-    tableSectionRef.current?.scrollIntoView({ behavior: 'smooth', block: 'nearest' })
-  }, [focusLeadNonce, selectedLeadId])
-
-  // When clicking "Xem tất cả" in RightLeadPanel, reset all filters and scroll to table
-  useEffect(() => {
-    if (viewAllNonce === 0) return
-    setSearchQuery('')
-    setQuickFilter('all')
-    setAdsSourceFilter('all')
-    tableSectionRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' })
-  }, [viewAllNonce])
 
   const approvedRowsCount = useMemo(
     () => rows.filter((r) => r.approved).length,
@@ -163,10 +146,6 @@ export function AdsReportView({
     onChangeDateRange(range.startDate, range.endDate)
   }
 
-  const toggleKpiFilter = (target: QuickFilterChip): void => {
-    setQuickFilter((prev) => (prev === target ? 'all' : target))
-  }
-
   const progressPercent =
     scanProgress && scanProgress.total > 0
       ? Math.min(100, Math.round((scanProgress.current / scanProgress.total) * 100))
@@ -175,9 +154,9 @@ export function AdsReportView({
         : 0
 
   return (
-    <div className="h-full space-y-3.5 overflow-y-auto pr-0.5 pb-2">
+    <div className="flex h-full flex-col gap-3.5 overflow-hidden">
       {/* 1. Compact Control Toolbar Card */}
-      <section className="hw-card px-4 py-3">
+      <section className="hw-card shrink-0 px-4 py-3">
         <div className="flex flex-wrap items-center justify-between gap-2.5">
           <div className="flex flex-wrap items-center gap-2">
             {/* Date Range Inputs */}
@@ -227,12 +206,22 @@ export function AdsReportView({
             </div>
           </div>
 
-          {/* Primary Scan & Icon Ads Actions */}
+          {/* Primary Actions: Biểu đồ (On-Demand), Icon Ads (N), Quét báo cáo */}
           <div className="flex flex-wrap items-center gap-2">
             <button
               type="button"
+              onClick={() => setChartsModalOpen(true)}
+              title="Xem biểu đồ tỷ lệ trạng thái hẹn & phân bổ Nguồn Ads"
+              className="hw-btn-secondary text-xs"
+            >
+              <BarChart3 className="h-3.5 w-3.5 text-[#1677FF] dark:text-sky-400" />
+              <span>Biểu đồ</span>
+            </button>
+
+            <button
+              type="button"
               disabled={isScanning}
-              onClick={onOpenMarkerDrawer}
+              onClick={() => setMarkerDrawerOpen(true)}
               title="Cấu hình nhanh ánh xạ Icon đầu tin nhắn → Tên bài Ad"
               className="hw-btn-secondary text-xs"
             >
@@ -298,9 +287,9 @@ export function AdsReportView({
         )}
       </section>
 
-      {/* Friendly Onboarding Banner Card when Credentials are Missing */}
+      {/* Friendly Onboarding Banner Card when API Credentials are Missing */}
       {!isScanConfigured && (
-        <section className="hw-card border-[#CFE0FF] bg-gradient-to-r from-white to-[#F5F9FF] p-4 dark:border-sky-900/60 dark:from-slate-900 dark:to-slate-900">
+        <section className="hw-card shrink-0 border-[#CFE0FF] bg-gradient-to-r from-white to-[#F5F9FF] p-4 dark:border-sky-900/60 dark:from-slate-900 dark:to-slate-900">
           <div className="flex flex-wrap items-start justify-between gap-4">
             <div className="flex items-start gap-3">
               <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-[#EEF5FF] text-[#1677FF] dark:bg-sky-950/70 dark:text-sky-400">
@@ -346,133 +335,10 @@ export function AdsReportView({
         </section>
       )}
 
-      {/* 2. Signature 6 Vibrant KPI Stat Cards (3x2 on desktop, 2x3 on narrower screens) */}
-      <section className="grid grid-cols-2 gap-3 xl:grid-cols-3">
-        <VibrantKpiCard
-          title="Tổng hội thoại"
-          value={String(kpis.totalConversations)}
-          subtitle={`Đã chọn xuất: ${approvedRowsCount} khách`}
-          bgColor="#12B5B0"
-          shadowColor="rgba(18, 181, 176, 0.28)"
-          icon={MessageSquare}
-          active={quickFilter === 'all' && rows.length > 0 && adsSourceFilter === 'all'}
-          onClick={() => {
-            setQuickFilter('all')
-            setAdsSourceFilter('all')
-          }}
-        />
-
-        <VibrantKpiCard
-          title="Có số điện thoại"
-          value={
-            kpis.totalConversations > 0
-              ? `${kpis.withPhoneCount} (${kpis.phoneRatePercent}%)`
-              : '0'
-          }
-          subtitle={
-            kpis.totalConversations > 0
-              ? `Tỷ lệ để lại SĐT: ${kpis.phoneRatePercent}%`
-              : 'Chưa có dữ liệu'
-          }
-          bgColor="#FFA000"
-          shadowColor="rgba(255, 160, 0, 0.28)"
-          icon={PhoneCall}
-          active={quickFilter === 'has_phone'}
-          onClick={() => toggleKpiFilter('has_phone')}
-        />
-
-        <VibrantKpiCard
-          title="Đã hẹn đến tập"
-          value={
-            kpis.totalConversations > 0
-              ? `${kpis.bookedCount} (${kpis.bookedRatePercent}%)`
-              : '0'
-          }
-          subtitle={
-            kpis.totalConversations > 0
-              ? `Chuyển đổi đặt lịch: ${kpis.bookedRatePercent}%`
-              : 'Chưa có dữ liệu'
-          }
-          bgColor="#F50087"
-          shadowColor="rgba(245, 0, 135, 0.26)"
-          icon={CalendarCheck2}
-          active={quickFilter === 'booked'}
-          onClick={() => toggleKpiFilter('booked')}
-        />
-
-        <VibrantKpiCard
-          title="Đang cân nhắc"
-          value={String(kpis.consideringCount)}
-          subtitle={
-            kpis.totalConversations > 0
-              ? `Chiếm ${kpis.consideringRatePercent}% tổng khách`
-              : 'Khách đang hỏi thêm'
-          }
-          bgColor="#F15A24"
-          shadowColor="rgba(241, 90, 36, 0.26)"
-          icon={Clock}
-          active={quickFilter === 'considering'}
-          onClick={() => toggleKpiFilter('considering')}
-        />
-
-        <VibrantKpiCard
-          title="Khớp qua Icon Ads"
-          value={
-            kpis.markerMatchedCount > 0 && kpis.markerMatchedCount < 10
-              ? `0${kpis.markerMatchedCount}`
-              : String(kpis.markerMatchedCount)
-          }
-          subtitle={
-            kpis.totalConversations > 0
-              ? `${kpis.markerMatchRatePercent}% khớp chính xác Icon`
-              : `${activeMarkerCount} quy tắc Icon đang bật`
-          }
-          bgColor="#0B5ED7"
-          shadowColor="rgba(11, 94, 215, 0.28)"
-          icon={Tag}
-          active={quickFilter === 'marker_matched'}
-          onClick={() => toggleKpiFilter('marker_matched')}
-        />
-
-        <VibrantKpiCard
-          title="Chưa hẹn / Tự nhiên"
-          value={
-            kpis.unbookedCount > 0 && kpis.unbookedCount < 10
-              ? `0${kpis.unbookedCount}`
-              : String(kpis.unbookedCount)
-          }
-          subtitle={`Khách tự nhiên / Organic: ${kpis.organicCount}`}
-          bgColor="#6C757D"
-          shadowColor="rgba(108, 117, 125, 0.25)"
-          icon={UserMinus}
-          active={quickFilter === 'unbooked'}
-          onClick={() => toggleKpiFilter('unbooked')}
-        />
-      </section>
-
-      {/* 3. Visual Analytics Row (2 Side-by-Side Pure SVG White Cards) */}
-      <section className="grid grid-cols-1 gap-3.5 lg:grid-cols-12">
-        <div className="lg:col-span-5">
-          <AppointmentGaugeCard
-            total={rows.length}
-            segments={appointmentSegments}
-            activeFilter={quickFilter}
-            onSelectFilter={setQuickFilter}
-          />
-        </div>
-        <div className="lg:col-span-7">
-          <AdsSourceBarChartCard
-            bars={adsSourceBars}
-            selectedAdsSource={adsSourceFilter}
-            onSelectAdsSource={setAdsSourceFilter}
-          />
-        </div>
-      </section>
-
-      {/* 4. Scannable Lead Table Card (Bottom Full-Width White Card) */}
-      <section ref={tableSectionRef} className="hw-card overflow-hidden">
+      {/* 2. Spacious Full-Height Scannable Lead Table Card */}
+      <section className="hw-card flex min-h-0 flex-1 flex-col overflow-hidden">
         {/* Card Header Bar */}
-        <div className="flex flex-wrap items-center justify-between gap-2.5 border-b border-[#EEF2F7] px-4 py-3 dark:border-slate-800">
+        <div className="flex shrink-0 flex-wrap items-center justify-between gap-2.5 border-b border-[#EEF2F7] px-4 py-3 dark:border-slate-800">
           <div>
             <h3 className="text-[14px] font-bold text-[#1E293B] dark:text-slate-100">
               Danh sách hội thoại &amp; Khách hàng tiềm năng
@@ -515,7 +381,7 @@ export function AdsReportView({
         </div>
 
         {/* Search, Quick Filter Chips & Nguồn Ads Dropdown */}
-        <div className="flex flex-wrap items-center justify-between gap-2.5 bg-[#FBFcfe] px-4 py-2.5 dark:bg-slate-900/60">
+        <div className="flex shrink-0 flex-wrap items-center justify-between gap-2.5 bg-[#FBFCFE] px-4 py-2.5 dark:bg-slate-900/60">
           <div className="flex flex-wrap items-center gap-1.5">
             <FilterChip
               active={quickFilter === 'all'}
@@ -584,7 +450,7 @@ export function AdsReportView({
 
         {/* Table Body or Empty State */}
         {rows.length === 0 ? (
-          <div className="flex flex-col items-center justify-center border-t border-[#EEF2F7] px-6 py-12 text-center dark:border-slate-800">
+          <div className="flex flex-1 flex-col items-center justify-center border-t border-[#EEF2F7] px-6 py-12 text-center dark:border-slate-800">
             <p className="text-sm font-bold text-[#1E293B] dark:text-slate-200">
               Sẵn sàng quét dữ liệu hội thoại Fanpage
             </p>
@@ -592,7 +458,7 @@ export function AdsReportView({
               Bấm{' '}
               <button
                 type="button"
-                onClick={onOpenMarkerDrawer}
+                onClick={() => setMarkerDrawerOpen(true)}
                 className="font-bold text-[#0D6EFD] underline underline-offset-2 dark:text-sky-400"
               >
                 Icon Ads ({activeMarkerCount})
@@ -605,7 +471,7 @@ export function AdsReportView({
             </p>
           </div>
         ) : filteredRows.length === 0 ? (
-          <div className="flex flex-col items-center justify-center border-t border-[#EEF2F7] px-6 py-10 text-center dark:border-slate-800">
+          <div className="flex flex-1 flex-col items-center justify-center border-t border-[#EEF2F7] px-6 py-10 text-center dark:border-slate-800">
             <p className="text-sm font-semibold text-[#1E293B] dark:text-slate-300">
               Không tìm thấy hội thoại khớp bộ lọc hiện tại
             </p>
@@ -624,8 +490,6 @@ export function AdsReportView({
         ) : (
           <LeadPreviewTable
             rows={filteredRows}
-            selectedLeadId={selectedLeadId}
-            onSelectLeadId={onSelectLeadId}
             onToggleRowApproved={onToggleRowApproved}
             onToggleAllApproved={(checked) =>
               onToggleBulkApproved(
@@ -638,6 +502,150 @@ export function AdsReportView({
           />
         )}
       </section>
+
+      {/* On-Demand Analytics Charts Modal ("Biểu đồ") */}
+      {chartsModalOpen && (
+        <div
+          onClick={() => setChartsModalOpen(false)}
+          className="fixed inset-0 z-40 flex items-center justify-center bg-slate-900/35 p-5"
+        >
+          <div
+            onClick={(e) => e.stopPropagation()}
+            className="flex max-h-[88vh] w-full max-w-4xl flex-col overflow-hidden rounded-2xl border border-[#E6ECF5] bg-[#F3F6FA] shadow-2xl dark:border-slate-800 dark:bg-slate-950"
+          >
+            {/* Modal Header */}
+            <div className="flex items-center justify-between border-b border-[#E6ECF5] bg-white px-5 py-3.5 dark:border-slate-800 dark:bg-slate-900">
+              <div className="flex items-center gap-2.5">
+                <div className="flex h-8 w-8 items-center justify-center rounded-xl bg-[#EEF5FF] text-[#1677FF] dark:bg-sky-950 dark:text-sky-400">
+                  <BarChart3 className="h-4 w-4" />
+                </div>
+                <div>
+                  <h2 className="text-sm font-bold text-[#1E293B] dark:text-slate-100">
+                    Biểu đồ phân tích Báo cáo Ads
+                  </h2>
+                  <p className="text-[11px] text-[#64748B] dark:text-slate-400">
+                    Nhấn trực tiếp vào vùng biểu đồ hoặc cột Nguồn Ads để lọc nhanh bảng dữ liệu.
+                  </p>
+                </div>
+              </div>
+              <button
+                type="button"
+                onClick={() => setChartsModalOpen(false)}
+                className="rounded-xl p-1.5 text-slate-400 transition-colors duration-150 hover:bg-[#F3F6FA] hover:text-slate-700 dark:hover:bg-slate-800 dark:hover:text-slate-200"
+                aria-label="Đóng biểu đồ"
+              >
+                <X className="h-4 w-4" />
+              </button>
+            </div>
+
+            {/* Modal Body: Compact Summary Stats + 2 Side-by-Side Pure SVG Charts */}
+            <div className="flex-1 space-y-3.5 overflow-y-auto p-5">
+              <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-4">
+                <CompactStatPill
+                  label="Tổng hội thoại"
+                  value={String(kpis.totalConversations)}
+                  accentClass="text-[#12B5B0]"
+                />
+                <CompactStatPill
+                  label="Có SĐT"
+                  value={`${kpis.withPhoneCount} (${kpis.phoneRatePercent}%)`}
+                  accentClass="text-[#FFA000]"
+                />
+                <CompactStatPill
+                  label="Đã hẹn đến tập"
+                  value={`${kpis.bookedCount} (${kpis.bookedRatePercent}%)`}
+                  accentClass="text-[#10B981]"
+                />
+                <CompactStatPill
+                  label="Khớp Icon Ads"
+                  value={`${kpis.markerMatchedCount} (${kpis.markerMatchRatePercent}%)`}
+                  accentClass="text-[#0B5ED7] dark:text-sky-400"
+                />
+              </div>
+
+              <div className="grid grid-cols-1 gap-3.5 lg:grid-cols-12">
+                <div className="lg:col-span-5">
+                  <AppointmentGaugeCard
+                    total={rows.length}
+                    segments={appointmentSegments}
+                    activeFilter={quickFilter}
+                    onSelectFilter={setQuickFilter}
+                  />
+                </div>
+                <div className="lg:col-span-7">
+                  <AdsSourceBarChartCard
+                    bars={adsSourceBars}
+                    selectedAdsSource={adsSourceFilter}
+                    onSelectAdsSource={setAdsSourceFilter}
+                  />
+                </div>
+              </div>
+            </div>
+
+            {/* Modal Footer */}
+            <div className="flex items-center justify-between border-t border-[#E6ECF5] bg-white px-5 py-3 text-xs text-[#64748B] dark:border-slate-800 dark:bg-slate-900 dark:text-slate-400">
+              <span>Nhấn Esc hoặc vùng ngoài để đóng</span>
+              <button
+                type="button"
+                onClick={() => setChartsModalOpen(false)}
+                className="hw-btn-primary text-xs"
+              >
+                Đóng biểu đồ
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Slide-Over Quick Ad Marker Manager Drawer (Strictly inside Báo cáo Ads) */}
+      {markerDrawerOpen && (
+        <div
+          onClick={() => setMarkerDrawerOpen(false)}
+          className="fixed inset-0 z-40 flex justify-end bg-slate-900/30"
+        >
+          <div
+            onClick={(e) => e.stopPropagation()}
+            className="flex h-full w-full max-w-xl flex-col border-l border-[#E6ECF5] bg-white shadow-2xl dark:border-slate-800 dark:bg-slate-900"
+          >
+            <div className="flex items-center justify-between border-b border-[#E6ECF5] px-5 py-4 dark:border-slate-800">
+              <div>
+                <h2 className="text-sm font-bold text-[#1E293B] dark:text-slate-100">
+                  Nhận diện nguồn Ads bằng Icon đầu tin nhắn
+                </h2>
+                <p className="mt-0.5 text-xs text-[#64748B] dark:text-slate-400">
+                  Cập nhật nhanh trước khi bấm Quét báo cáo · Tự động lưu vào cấu hình máy.
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={() => setMarkerDrawerOpen(false)}
+                className="rounded-xl p-1.5 text-slate-400 transition-colors duration-150 hover:bg-[#F3F6FA] hover:text-slate-700 dark:hover:bg-slate-800 dark:hover:text-slate-200"
+                aria-label="Đóng bảng Icon Ads"
+              >
+                <X className="h-4 w-4" />
+              </button>
+            </div>
+
+            <div className="flex-1 overflow-y-auto bg-[#F8FAFC] p-5 dark:bg-slate-950/50">
+              <AdMarkerManager
+                rules={adMarkerRules}
+                onChangeRules={onSaveAdMarkerRules}
+              />
+            </div>
+
+            <div className="flex items-center justify-between border-t border-[#E6ECF5] bg-white px-5 py-3 text-xs text-[#64748B] dark:border-slate-800 dark:bg-slate-900 dark:text-slate-400">
+              <span>Nhấn Esc để đóng</span>
+              <button
+                type="button"
+                onClick={() => setMarkerDrawerOpen(false)}
+                className="hw-btn-primary text-xs"
+              >
+                Hoàn tất
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   )
 }
@@ -669,50 +677,20 @@ function PresetPill({
   )
 }
 
-function VibrantKpiCard({
-  title,
+function CompactStatPill({
+  label,
   value,
-  subtitle,
-  bgColor,
-  shadowColor,
-  icon: Icon,
-  active,
-  onClick
+  accentClass
 }: {
-  title: string
+  label: string
   value: string
-  subtitle: string
-  bgColor: string
-  shadowColor: string
-  icon: typeof MessageSquare
-  active?: boolean
-  onClick: () => void
+  accentClass: string
 }): JSX.Element {
   return (
-    <button
-      type="button"
-      onClick={onClick}
-      style={{
-        backgroundColor: bgColor,
-        boxShadow: `0 6px 16px ${shadowColor}`
-      }}
-      className={`group flex w-full items-center justify-between gap-2 rounded-2xl px-4 py-3.5 text-left text-white transition-transform duration-150 hover:-translate-y-0.5 ${
-        active ? 'ring-2 ring-[#0D6EFD] ring-offset-2 dark:ring-sky-400 dark:ring-offset-slate-950' : ''
-      }`}
-    >
-      <div className="min-w-0 flex-1">
-        <p className="truncate text-[12px] font-medium text-white/95">{title}</p>
-        <p className="mt-1 truncate text-[22px] leading-tight font-extrabold tracking-tight text-white">
-          {value}
-        </p>
-        <p className="mt-0.5 truncate text-[11px] font-medium text-white/85">{subtitle}</p>
-      </div>
-
-      {/* Signature Circular Outlined White Icon Badge */}
-      <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full border-2 border-white/85 bg-white/15 text-white transition-transform duration-150 group-hover:scale-105">
-        <Icon className="h-5 w-5" />
-      </div>
-    </button>
+    <div className="hw-card px-3.5 py-2.5">
+      <p className="text-[11px] font-semibold text-[#64748B] dark:text-slate-400">{label}</p>
+      <p className={`mt-0.5 text-base font-extrabold tracking-tight ${accentClass}`}>{value}</p>
+    </div>
   )
 }
 

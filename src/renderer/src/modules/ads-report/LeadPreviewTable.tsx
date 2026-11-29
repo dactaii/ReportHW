@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useState } from 'react'
 import {
   AlertTriangle,
   Copy,
@@ -44,16 +44,12 @@ function StatusBadge({ status }: { status: AppointmentStatus }): JSX.Element {
 
 export function LeadPreviewTable({
   rows,
-  selectedLeadId,
-  onSelectLeadId,
   onToggleRowApproved,
   onToggleAllApproved,
   onCopyText,
   onOpenMessengerLink
 }: {
   rows: LeadRow[]
-  selectedLeadId?: string | null
-  onSelectLeadId?: (id: string | null) => void
   onToggleRowApproved: (id: string) => void
   onToggleAllApproved: (checked: boolean) => void
   onCopyText: (label: string, text: string) => void
@@ -61,17 +57,8 @@ export function LeadPreviewTable({
 }): JSX.Element {
   const [contextMenu, setContextMenu] = useState<ContextMenuState | null>(null)
   const [transcriptModalRow, setTranscriptModalRow] = useState<LeadRow | null>(null)
-  const rowRefs = useRef<Map<string, HTMLTableRowElement>>(new Map())
 
   const allApproved = rows.length > 0 && rows.every((r) => r.approved)
-
-  useEffect(() => {
-    if (!selectedLeadId) return
-    const el = rowRefs.current.get(selectedLeadId)
-    if (el) {
-      el.scrollIntoView({ behavior: 'smooth', block: 'nearest' })
-    }
-  }, [selectedLeadId, rows.length])
 
   useEffect(() => {
     const closeMenu = (): void => setContextMenu(null)
@@ -100,7 +87,7 @@ export function LeadPreviewTable({
 
   return (
     <>
-      <div className="relative max-h-[470px] min-h-[260px] overflow-auto rounded-b-2xl">
+      <div className="relative min-h-0 flex-1 overflow-auto rounded-b-2xl">
         <table className="w-full border-collapse text-left text-xs">
           <thead className="sticky top-0 z-10 border-y border-[#E6ECF5] bg-[#F8FAFC] text-[11px] font-bold uppercase tracking-wider text-[#64748B] dark:border-slate-800 dark:bg-slate-900 dark:text-slate-400">
             <tr>
@@ -116,149 +103,125 @@ export function LeadPreviewTable({
               <th className="w-32 px-3 py-2.5">Thời gian</th>
               <th className="w-40 px-3 py-2.5">Khách hàng</th>
               <th className="w-32 px-3 py-2.5">Số điện thoại</th>
-              <th className="w-40 px-3 py-2.5">Nguồn Ads</th>
+              <th className="w-44 px-3 py-2.5">Nguồn Ads</th>
               <th className="w-36 px-3 py-2.5">Loại tệp khách</th>
               <th className="w-36 px-3 py-2.5">Trạng thái hẹn</th>
-              <th className="w-40 px-3 py-2.5">Chi tiết lịch hẹn</th>
+              <th className="w-44 px-3 py-2.5">Chi tiết lịch hẹn</th>
               <th className="px-3 py-2.5">Tóm tắt AI</th>
             </tr>
           </thead>
 
           <tbody className="divide-y divide-[#EEF2F7] dark:divide-slate-800/80">
-            {rows.map((row) => {
-              const isHighlighted = selectedLeadId === row.id
-              return (
-                <tr
-                  key={row.id}
-                  ref={(node) => {
-                    if (node) rowRefs.current.set(row.id, node)
-                    else rowRefs.current.delete(row.id)
-                  }}
-                  onClick={() =>
-                    onSelectLeadId?.(isHighlighted ? null : row.id)
-                  }
-                  onContextMenu={(e) => handleContextMenu(e, row)}
-                  className={`transition-colors duration-100 ${
-                    isHighlighted
-                      ? 'bg-[#EEF5FF] ring-1 ring-inset ring-[#BBD6FF] dark:bg-sky-950/50 dark:ring-sky-800'
-                      : 'hover:bg-[#F8FAFC] dark:hover:bg-slate-800/40'
-                  } ${!row.approved ? 'opacity-60' : ''}`}
-                >
-                  <td
-                    onClick={(e) => e.stopPropagation()}
-                    className="px-3 py-2.5 text-center align-top"
-                  >
-                    <input
-                      type="checkbox"
-                      checked={row.approved}
-                      onChange={() => onToggleRowApproved(row.id)}
-                      className="mt-0.5 h-3.5 w-3.5 rounded border-slate-300 accent-[#0D6EFD] dark:border-slate-700"
-                    />
-                  </td>
+            {rows.map((row) => (
+              <tr
+                key={row.id}
+                onContextMenu={(e) => handleContextMenu(e, row)}
+                className={`transition-colors duration-100 hover:bg-[#F8FAFC] dark:hover:bg-slate-800/40 ${
+                  !row.approved ? 'opacity-60' : ''
+                }`}
+              >
+                <td className="px-3 py-2.5 text-center align-top">
+                  <input
+                    type="checkbox"
+                    checked={row.approved}
+                    onChange={() => onToggleRowApproved(row.id)}
+                    className="mt-0.5 h-3.5 w-3.5 rounded border-slate-300 accent-[#0D6EFD] dark:border-slate-700"
+                  />
+                </td>
 
-                  <td className="px-3 py-2.5 align-top font-mono text-[11px] text-[#64748B] dark:text-slate-400">
-                    {row.thoiGianTuongTac}
-                  </td>
+                <td className="px-3 py-2.5 align-top font-mono text-[11px] text-[#64748B] dark:text-slate-400">
+                  {row.thoiGianTuongTac}
+                </td>
 
-                  <td className="px-3 py-2.5 align-top">
-                    <div className="flex items-start justify-between gap-1">
-                      <span className="font-semibold text-[#1E293B] select-text dark:text-slate-100">
-                        {row.tenKhachHang}
-                      </span>
-                      <button
-                        type="button"
-                        onClick={(e) => {
-                          e.stopPropagation()
-                          onOpenMessengerLink(row.conversationLink)
-                        }}
-                        title="Mở hội thoại Messenger trên trình duyệt"
-                        className="shrink-0 rounded-md p-0.5 text-slate-400 transition-colors duration-150 hover:bg-[#EEF5FF] hover:text-[#0D6EFD] dark:hover:bg-slate-700 dark:hover:text-sky-400"
-                      >
-                        <ExternalLink className="h-3 w-3" />
-                      </button>
-                    </div>
-                    {row.analysisError && (
-                      <span
-                        title={row.analysisError}
-                        className="mt-1 inline-flex items-center gap-1 text-[10px] font-medium text-amber-600 dark:text-amber-400"
-                      >
-                        <AlertTriangle className="h-3 w-3 shrink-0" />
-                        Cần kiểm tra lại
-                      </span>
-                    )}
-                  </td>
-
-                  <td
-                    onClick={(e) => e.stopPropagation()}
-                    className="px-3 py-2.5 align-top font-mono select-text"
-                  >
-                    {row.soDienThoai ? (
-                      <button
-                        type="button"
-                        onClick={() => onCopyText('số điện thoại', row.soDienThoai)}
-                        title="Nhấn để sao chép SĐT"
-                        className="inline-flex items-center gap-1 rounded-lg border border-blue-200/80 bg-[#EEF5FF] px-2 py-0.5 text-xs font-semibold text-[#0D6EFD] transition-colors duration-150 hover:bg-[#DCEBFF] dark:border-sky-800/70 dark:bg-sky-950/50 dark:text-sky-300"
-                      >
-                        <Phone className="h-3 w-3" />
-                        {row.soDienThoai}
-                      </button>
-                    ) : (
-                      <span className="text-slate-400 dark:text-slate-600">—</span>
-                    )}
-                  </td>
-
-                  <td className="px-3 py-2.5 align-top">
-                    {row.adMatchMethod === 'marker' ? (
-                      <span
-                        title="Nhận diện chính xác qua icon đầu tin nhắn"
-                        className="inline-flex max-w-full items-center gap-1 truncate rounded-lg border border-sky-200 bg-sky-50 px-2 py-0.5 text-[11px] font-semibold text-[#0B5ED7] dark:border-sky-800/70 dark:bg-sky-950/50 dark:text-sky-200"
-                      >
-                        {row.matchedMarker && <span className="shrink-0">{row.matchedMarker}</span>}
-                        <span className="truncate">{row.nguonAds}</span>
-                      </span>
-                    ) : (
-                      <span
-                        title="Phân loại bằng AI"
-                        className="inline-block max-w-full truncate rounded-lg border border-slate-200 bg-slate-100/80 px-2 py-0.5 text-[11px] font-medium text-slate-700 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-300"
-                      >
-                        {row.nguonAds}
-                      </span>
-                    )}
-                  </td>
-
-                  <td className="px-3 py-2.5 align-top">
-                    <span className="inline-block max-w-full truncate rounded-lg border border-indigo-200/70 bg-indigo-50/70 px-2 py-0.5 text-[11px] font-medium text-indigo-700 dark:border-indigo-900/60 dark:bg-indigo-950/40 dark:text-indigo-300">
-                      {row.loaiTepKhach}
+                <td className="px-3 py-2.5 align-top">
+                  <div className="flex items-start justify-between gap-1">
+                    <span className="font-semibold text-[#1E293B] select-text dark:text-slate-100">
+                      {row.tenKhachHang}
                     </span>
-                  </td>
+                    <button
+                      type="button"
+                      onClick={() => onOpenMessengerLink(row.conversationLink)}
+                      title="Mở hội thoại Messenger trên trình duyệt"
+                      className="shrink-0 rounded-md p-0.5 text-slate-400 transition-colors duration-150 hover:bg-[#EEF5FF] hover:text-[#0D6EFD] dark:hover:bg-slate-700 dark:hover:text-sky-400"
+                    >
+                      <ExternalLink className="h-3 w-3" />
+                    </button>
+                  </div>
+                  {row.analysisError && (
+                    <span
+                      title={row.analysisError}
+                      className="mt-1 inline-flex items-center gap-1 text-[10px] font-medium text-amber-600 dark:text-amber-400"
+                    >
+                      <AlertTriangle className="h-3 w-3 shrink-0" />
+                      Cần kiểm tra lại
+                    </span>
+                  )}
+                </td>
 
-                  <td className="px-3 py-2.5 align-top">
-                    <StatusBadge status={row.daHenDen} />
-                  </td>
+                <td className="px-3 py-2.5 align-top font-mono select-text">
+                  {row.soDienThoai ? (
+                    <button
+                      type="button"
+                      onClick={() => onCopyText('số điện thoại', row.soDienThoai)}
+                      title="Nhấn để sao chép SĐT"
+                      className="inline-flex items-center gap-1 rounded-lg border border-blue-200/80 bg-[#EEF5FF] px-2 py-0.5 text-xs font-semibold text-[#0D6EFD] transition-colors duration-150 hover:bg-[#DCEBFF] dark:border-sky-800/70 dark:bg-sky-950/50 dark:text-sky-300"
+                    >
+                      <Phone className="h-3 w-3" />
+                      {row.soDienThoai}
+                    </button>
+                  ) : (
+                    <span className="text-slate-400 dark:text-slate-600">—</span>
+                  )}
+                </td>
 
-                  <td className="px-3 py-2.5 align-top text-[#1E293B] select-text dark:text-slate-300">
-                    {row.chiTietLichHen || <span className="text-slate-400 dark:text-slate-600">—</span>}
-                  </td>
+                <td className="px-3 py-2.5 align-top">
+                  {row.adMatchMethod === 'marker' ? (
+                    <span
+                      title="Nhận diện chính xác qua icon đầu tin nhắn"
+                      className="inline-flex max-w-full items-center gap-1 truncate rounded-lg border border-sky-200 bg-sky-50 px-2 py-0.5 text-[11px] font-semibold text-[#0B5ED7] dark:border-sky-800/70 dark:bg-sky-950/50 dark:text-sky-200"
+                    >
+                      {row.matchedMarker && <span className="shrink-0">{row.matchedMarker}</span>}
+                      <span className="truncate">{row.nguonAds}</span>
+                    </span>
+                  ) : (
+                    <span
+                      title="Phân loại bằng AI"
+                      className="inline-block max-w-full truncate rounded-lg border border-slate-200 bg-slate-100/80 px-2 py-0.5 text-[11px] font-medium text-slate-700 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-300"
+                    >
+                      {row.nguonAds}
+                    </span>
+                  )}
+                </td>
 
-                  <td className="px-3 py-2.5 align-top text-[#475569] select-text dark:text-slate-300">
-                    <div className="flex items-start justify-between gap-2">
-                      <span className="leading-relaxed">{row.tomTat}</span>
-                      <button
-                        type="button"
-                        onClick={(e) => {
-                          e.stopPropagation()
-                          setTranscriptModalRow(row)
-                        }}
-                        title="Xem nội dung hội thoại gốc"
-                        className="shrink-0 rounded-lg p-1 text-slate-400 transition-colors duration-150 hover:bg-[#EEF5FF] hover:text-[#0D6EFD] dark:hover:bg-slate-800 dark:hover:text-sky-400"
-                      >
-                        <MessageSquareText className="h-3.5 w-3.5" />
-                      </button>
-                    </div>
-                  </td>
-                </tr>
-              )
-            })}
+                <td className="px-3 py-2.5 align-top">
+                  <span className="inline-block max-w-full truncate rounded-lg border border-indigo-200/70 bg-indigo-50/70 px-2 py-0.5 text-[11px] font-medium text-indigo-700 dark:border-indigo-900/60 dark:bg-indigo-950/40 dark:text-indigo-300">
+                    {row.loaiTepKhach}
+                  </span>
+                </td>
+
+                <td className="px-3 py-2.5 align-top">
+                  <StatusBadge status={row.daHenDen} />
+                </td>
+
+                <td className="px-3 py-2.5 align-top text-[#1E293B] select-text dark:text-slate-300">
+                  {row.chiTietLichHen || <span className="text-slate-400 dark:text-slate-600">—</span>}
+                </td>
+
+                <td className="px-3 py-2.5 align-top text-[#475569] select-text dark:text-slate-300">
+                  <div className="flex items-start justify-between gap-2">
+                    <span className="leading-relaxed">{row.tomTat}</span>
+                    <button
+                      type="button"
+                      onClick={() => setTranscriptModalRow(row)}
+                      title="Xem nội dung hội thoại gốc"
+                      className="shrink-0 rounded-lg p-1 text-slate-400 transition-colors duration-150 hover:bg-[#EEF5FF] hover:text-[#0D6EFD] dark:hover:bg-slate-800 dark:hover:text-sky-400"
+                    >
+                      <MessageSquareText className="h-3.5 w-3.5" />
+                    </button>
+                  </div>
+                </td>
+              </tr>
+            ))}
           </tbody>
         </table>
       </div>

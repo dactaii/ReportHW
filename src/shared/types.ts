@@ -2,9 +2,13 @@ export type ThemePreference = 'system' | 'light' | 'dark'
 
 export type ModuleId =
   | 'ads-report'
-  | 'settings'
   | 'checkin-schedule'
   | 'members-packages'
+  | 'finance-ledger'
+  | 'water-inventory'
+  | 'admin-attendance'
+  | 'admin-revenue'
+  | 'settings'
 
 export type AppointmentStatus = 'Đã hẹn đến tập' | 'Đang cân nhắc' | 'Chưa hẹn'
 
