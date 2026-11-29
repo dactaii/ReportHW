@@ -177,11 +177,13 @@ export class SupabaseAuthService {
 
       if (error || !data.session || !data.user) {
         const msg = error?.message ?? 'Đăng nhập thất bại.'
-        const friendly =
-          msg.toLowerCase().includes('invalid login credentials')
-            ? 'Email hoặc mật khẩu không chính xác.'
-            : msg.toLowerCase().includes('email not confirmed')
-              ? 'Tài khoản chưa được xác nhận Email trong Supabase Authentication.'
+        const lower = msg.toLowerCase()
+        const friendly = lower.includes('invalid login credentials')
+          ? 'Email hoặc mật khẩu không chính xác.'
+          : lower.includes('email not confirmed')
+            ? 'Tài khoản chưa được xác nhận Email trong Supabase Authentication.'
+            : lower.includes('unexpected end of json') || lower.includes('unexpected token')
+              ? 'Máy chủ Supabase trả về dữ liệu không hợp lệ (không phải JSON). Vui lòng kiểm tra lại Project URL (dạng https://<project-ref>.supabase.co) trong Cấu hình máy chủ Supabase.'
               : msg
         this.logger.warn('Auth', `Đăng nhập thất bại cho ${cleanEmail}: ${friendly}`)
         return { success: false, errorMessage: friendly }
@@ -341,27 +343,51 @@ export class SupabaseAuthService {
   private async loadStoredTokens(): Promise<StoredTokens | null> {
     try {
       const rawBuffer = await readFile(this.getSessionFilePath())
-      if (rawBuffer.length === 0) return null
+      if (rawBuffer.length === 0) {
+        await this.clearStoredTokens()
+        return null
+      }
 
       const asUtf8 = rawBuffer.toString('utf8')
       let jsonStr: string
       if (asUtf8.startsWith('PLAIN:')) {
-        jsonStr = asUtf8.slice('PLAIN:'.length)
+        jsonStr = asUtf8.slice('PLAIN:'.length).trim()
       } else {
         const adapter = await this.getStorageAdapter()
         if (!adapter || !adapter.isEncryptionAvailable()) {
           return null
         }
-        jsonStr = adapter.decryptString(rawBuffer)
+        jsonStr = adapter.decryptString(rawBuffer).trim()
       }
 
-      const parsed = JSON.parse(jsonStr) as Partial<StoredTokens>
-      if (typeof parsed.access_token === 'string' && typeof parsed.refresh_token === 'string') {
+      if (!jsonStr) {
+        await this.clearStoredTokens()
+        return null
+      }
+
+      let parsed: Partial<StoredTokens> | null = null
+      try {
+        parsed = JSON.parse(jsonStr) as Partial<StoredTokens>
+      } catch {
+        this.logger.warn('Auth', 'File phiên đăng nhập cục bộ (auth-session.enc) bị hỏng, đã tự động xóa.')
+        await this.clearStoredTokens()
+        return null
+      }
+
+      if (
+        parsed &&
+        typeof parsed.access_token === 'string' &&
+        parsed.access_token.trim() &&
+        typeof parsed.refresh_token === 'string' &&
+        parsed.refresh_token.trim()
+      ) {
         return {
           access_token: parsed.access_token,
           refresh_token: parsed.refresh_token
         }
       }
+
+      await this.clearStoredTokens()
       return null
     } catch {
       return null

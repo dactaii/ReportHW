@@ -1,3 +1,4 @@
+import { mkdir, readFile, rm, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { describe, expect, it, vi } from 'vitest'
@@ -14,12 +15,16 @@ import {
   resolveSafeModule
 } from '@shared/rbac'
 import { RollingLogger } from '../src/main/core/logger'
+import { SupabaseAuthService } from '../src/main/core/supabase/auth-service'
 import {
   buildMonthlyAttendanceMatrix,
   buildWeeklyScheduleData,
   computePackageSummary
 } from '../src/main/core/supabase/checkin-helpers'
-import { SupabaseClientManager } from '../src/main/core/supabase/client-manager'
+import {
+  normalizeSupabaseUrl,
+  SupabaseClientManager
+} from '../src/main/core/supabase/client-manager'
 
 describe('RBAC Permission Helpers (Admin vs Receptionist)', () => {
   it('grants admin full route, settings, CSV import, and delete permissions', () => {
@@ -330,5 +335,89 @@ describe('SupabaseClientManager.testConnection (Publishable & Legacy Anon Keys)'
     const warnLog = logs.find((l) => l.level === 'warn' && l.scope === 'Supabase')
     expect(warnLog?.message).toContain('HTTP 401')
     expect(warnLog?.message).not.toContain(secretKey)
+  })
+
+  it('auto-normalizes Supabase Dashboard browser URLs into API Project URLs and rejects HTML responses', async () => {
+    expect(
+      normalizeSupabaseUrl('https://supabase.com/dashboard/project/rusohpbbchkyqvqjzwfi/settings/api')
+    ).toBe('https://rusohpbbchkyqvqjzwfi.supabase.co')
+    expect(
+      normalizeSupabaseUrl('https://app.supabase.com/project/abcdef123456/')
+    ).toBe('https://abcdef123456.supabase.co')
+
+    const { manager } = createManager()
+    const htmlFetch = vi.fn(
+      async () =>
+        new Response('<!DOCTYPE html><html><body>Dashboard</body></html>', {
+          status: 200,
+          headers: { 'content-type': 'text/html' }
+        })
+    )
+
+    const res = await manager.testConnection(
+      'https://custom-wrong-host.example.com',
+      'sb_publishable_test123',
+      htmlFetch as unknown as typeof fetch
+    )
+    expect(res.ok).toBe(false)
+    expect(res.errorMessage).toContain('JSON')
+  })
+
+  it('recreates client immediately on configure(forceRecreate) and handles empty/non-JSON auth HTTP responses cleanly', async () => {
+    const logger = new RollingLogger({
+      logsDir: join(tmpdir(), `hw-manager-test-logs-${Date.now()}-2`),
+      fileName: 'test.log',
+      maxBytes: 1024 * 1024,
+      maxBackups: 1
+    })
+
+    const emptyAuthFetch = vi.fn(
+      async () =>
+        new Response('', {
+          status: 405,
+          headers: { 'content-type': 'text/plain' }
+        })
+    )
+
+    const manager = new SupabaseClientManager(logger, emptyAuthFetch as unknown as typeof fetch)
+    manager.configure('https://old.supabase.co', 'sb_publishable_old')
+    const firstClient = manager.getClient()
+
+    manager.configure('https://new.supabase.co', 'sb_publishable_new', true)
+    const secondClient = manager.getClient()
+    expect(secondClient).not.toBe(firstClient)
+    expect(manager.getCredentials().url).toBe('https://new.supabase.co')
+
+    const { error } = await secondClient.auth.signInWithPassword({
+      email: 'admin@hwgym.vn',
+      password: 'password123'
+    })
+    expect(error).toBeTruthy()
+    expect(error?.message).not.toContain('Unexpected end of JSON input')
+    expect(error?.message).toContain('HTTP 405')
+  })
+
+  it('recovers cleanly and deletes empty or corrupted auth-session.enc during restoreSession', async () => {
+    const testDir = join(tmpdir(), `hw-manager-auth-test-${Date.now()}`)
+    await mkdir(testDir, { recursive: true })
+    const sessionPath = join(testDir, 'auth-session.enc')
+    await writeFile(sessionPath, 'PLAIN:{corrupted-json', 'utf8')
+
+    const { manager, logger } = createManager()
+    manager.configure('https://demo.supabase.co', 'sb_publishable_demo')
+
+    const authService = new SupabaseAuthService({
+      clientManager: manager,
+      userDataDir: testDir,
+      logger,
+      safeStorage: null
+    })
+
+    const state = await authService.restoreSession()
+    expect(state.authenticated).toBe(false)
+
+    // Corrupted session file should be cleaned up automatically
+    await expect(readFile(sessionPath, 'utf8')).rejects.toThrow()
+    await rm(testDir, { recursive: true, force: true }).catch(() => undefined)
   })
 })

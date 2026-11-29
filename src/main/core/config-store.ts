@@ -2,6 +2,7 @@ import { mkdir, readFile, rename, rm, stat, writeFile } from 'node:fs/promises'
 import { join } from 'node:path'
 import { DEFAULT_APP_CONFIG } from '@shared/defaults'
 import type { AdMarkerRule, AppConfig, ServiceAccountInfo } from '@shared/types'
+import { normalizeSupabaseUrl, sanitizeSupabaseKey } from './supabase/client-manager'
 
 export interface ServiceAccountCredentialsJson {
   type: string
@@ -299,11 +300,11 @@ export class ConfigStore {
           : DEFAULT_APP_CONFIG.customerSegmentHint,
       supabaseUrl:
         typeof partial.supabaseUrl === 'string'
-          ? partial.supabaseUrl.trim().replace(/\/+$/, '')
+          ? normalizeSupabaseUrl(partial.supabaseUrl)
           : DEFAULT_APP_CONFIG.supabaseUrl,
       supabaseAnonKey:
         typeof partial.supabaseAnonKey === 'string'
-          ? partial.supabaseAnonKey.replace(/[\r\n\t]+/g, '').trim()
+          ? sanitizeSupabaseKey(partial.supabaseAnonKey)
           : DEFAULT_APP_CONFIG.supabaseAnonKey,
       theme: validTheme,
       minimizeToTray:

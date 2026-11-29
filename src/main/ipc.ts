@@ -124,6 +124,9 @@ export function registerIpcHandlers(options: RegisterIpcOptions): () => void {
       updated.geminiApiKey,
       updated.supabaseAnonKey
     ])
+    if (safePartial.supabaseUrl !== undefined || safePartial.supabaseAnonKey !== undefined) {
+      supabaseClientManager.configure(updated.supabaseUrl, updated.supabaseAnonKey, true)
+    }
     logger.info('Settings', 'Đã lưu cấu hình hệ thống.')
     onConfigUpdated(updated)
     return buildSnapshot()
