@@ -79,11 +79,11 @@ export const ATTENDANCE_CODES: readonly AttendanceCodeMeta[] = [
     workdayCredit: 0.5,
     description: 'Tăng ca nửa công (+0.5 công)',
     pillClass:
-      'border-indigo-200 bg-indigo-50 text-indigo-700 hover:bg-indigo-100 dark:border-indigo-900/60 dark:bg-indigo-950/50 dark:text-indigo-300',
+      'border-indigo-300 bg-indigo-50 text-indigo-700 hover:bg-indigo-100 dark:border-indigo-400/50 dark:bg-indigo-500/20 dark:text-indigo-200 dark:hover:bg-indigo-500/30',
     activePillClass:
-      'border-indigo-500 bg-indigo-600 text-white shadow-sm ring-2 ring-indigo-500/30',
+      'border-indigo-600 bg-indigo-600 text-white shadow-sm ring-2 ring-indigo-400/40 dark:border-indigo-400 dark:bg-indigo-500/35 dark:text-white dark:ring-2 dark:ring-indigo-400',
     cellClass:
-      'bg-indigo-100/90 text-indigo-800 border-indigo-200/80 dark:bg-indigo-950/70 dark:text-indigo-300 dark:border-indigo-800/60'
+      'border-indigo-300 bg-indigo-50 text-indigo-700 dark:border-indigo-400/50 dark:bg-indigo-500/20 dark:text-indigo-200'
   },
   {
     code: 'OT1',
