@@ -4,6 +4,7 @@ import { app, BrowserWindow, dialog, ipcMain, shell } from 'electron'
 import { isAdminRole } from '@shared/rbac'
 import type {
   AppConfig,
+  BulkFillAttendancePayload,
   CashflowCsvPreviewRequest,
   CashflowEntryRecord,
   CheckinHistoryFilters,
@@ -11,6 +12,7 @@ import type {
   CreateBatchStocktakePayload,
   CreateCashDrawerEntryPayload,
   CreateCashflowEntryPayload,
+  CreateEmployeePayload,
   CreateInventoryTransactionPayload,
   CreateMemberCheckinPayload,
   CreateMemberWithPackagePayload,
@@ -28,6 +30,9 @@ import type {
   MonthlyAttendanceMatrix,
   ParsedCashflowCsvEntry,
   PauseOrResumePackagePayload,
+  PayrollCsvImportFilesPayload,
+  PayrollCsvPreviewResult,
+  PayrollExportScope,
   QuickCreateMemberPayload,
   RenewOrUpgradePackagePayload,
   ScanRequest,
@@ -35,12 +40,16 @@ import type {
   UnifiedCheckinHistoryItem,
   UpdateCashDrawerEntryPayload,
   UpdateCashflowEntryPayload,
+  UpdateEmployeePayload,
   UpdateInventoryProductAdminPayload,
   UpdateInventoryTransactionPayload,
   UpdateMemberCheckinPayload,
   UpdateMemberProfilePayload,
   UpdatePackageAdminPayload,
   UpdateTrialCheckinPayload,
+  UpsertAttendanceCellPayload,
+  UpsertPayrollAdjustmentPayload,
+  UpsertPayrollMonthConfigPayload,
   WeeklyScheduleFilters
 } from '@shared/types'
 import type { ConfigStore } from './core/config-store'
@@ -80,6 +89,14 @@ import {
   buildMembersCsvContent,
   type MemberService
 } from './core/supabase/member-service'
+import {
+  commitPayrollCsvImport,
+  previewPayrollCsvImport
+} from './core/supabase/payroll-csv-importer'
+import {
+  buildPayrollCsvContent,
+  type PayrollService
+} from './core/supabase/payroll-service'
 import type { SupabaseRealtimeService } from './core/supabase/realtime-service'
 
 export interface RegisterIpcOptions {
@@ -92,6 +109,7 @@ export interface RegisterIpcOptions {
   memberService: MemberService
   cashflowService: CashflowService
   inventoryService: InventoryService
+  payrollService: PayrollService
   getMainWindow: () => BrowserWindow | null
   onConfigUpdated: (config: AppConfig) => void
 }
@@ -107,6 +125,7 @@ export function registerIpcHandlers(options: RegisterIpcOptions): () => void {
     memberService,
     cashflowService,
     inventoryService,
+    payrollService,
     getMainWindow,
     onConfigUpdated
   } = options
@@ -159,6 +178,15 @@ export function registerIpcHandlers(options: RegisterIpcOptions): () => void {
     const win = getMainWindow()
     if (win && !win.isDestroyed()) {
       win.webContents.send('inventory:realtime-update', event)
+    }
+  })
+
+  const unsubscribePayrollRealtimeUpdate = realtimeService.onPayrollUpdate((event) => {
+    const user = authService.getCurrentUser()
+    if (!user || !isAdminRole(user.role)) return
+    const win = getMainWindow()
+    if (win && !win.isDestroyed()) {
+      win.webContents.send('payroll:realtime-update', event)
     }
   })
 
@@ -1068,12 +1096,226 @@ export function registerIpcHandlers(options: RegisterIpcOptions): () => void {
     }
   )
 
+  // --------------------------------------------------------------------------
+  // v1.7.0 Staff Attendance, Payroll & HR Directory ("Bảng chấm công")
+  // STRICTLY ADMIN-ONLY: Every single handler enforces requireAdmin()
+  // --------------------------------------------------------------------------
+
+  ipcMain.handle('payroll:get-month-data', async (_event, params: { yearMonth: string }) => {
+    const check = requireAdmin()
+    if (!check.ok) return { success: false, errorMessage: check.errorMessage }
+    return payrollService.getMonthData(params.yearMonth)
+  })
+
+  ipcMain.handle(
+    'payroll:upsert-attendance-cell',
+    async (_event, payload: UpsertAttendanceCellPayload) => {
+      const check = requireAdmin()
+      if (!check.ok) return { success: false, errorMessage: check.errorMessage }
+      return payrollService.upsertAttendanceCell(payload)
+    }
+  )
+
+  ipcMain.handle(
+    'payroll:bulk-fill-attendance',
+    async (_event, payload: BulkFillAttendancePayload) => {
+      const check = requireAdmin()
+      if (!check.ok) return { success: false, errorMessage: check.errorMessage }
+      return payrollService.bulkFillAttendance(payload)
+    }
+  )
+
+  ipcMain.handle(
+    'payroll:upsert-month-config',
+    async (_event, payload: UpsertPayrollMonthConfigPayload) => {
+      const check = requireAdmin()
+      if (!check.ok) return { success: false, errorMessage: check.errorMessage }
+      return payrollService.upsertMonthConfig(payload)
+    }
+  )
+
+  ipcMain.handle(
+    'payroll:upsert-adjustment',
+    async (_event, payload: UpsertPayrollAdjustmentPayload) => {
+      const check = requireAdmin()
+      if (!check.ok) return { success: false, errorMessage: check.errorMessage }
+      return payrollService.upsertAdjustment(payload)
+    }
+  )
+
+  ipcMain.handle(
+    'payroll:mark-all-paid',
+    async (_event, params: { yearMonth: string; employeeIds: string[] }) => {
+      const check = requireAdmin()
+      if (!check.ok) return { success: false, errorMessage: check.errorMessage }
+      return payrollService.markAllPaid(params.yearMonth, params.employeeIds)
+    }
+  )
+
+  ipcMain.handle('payroll:create-employee', async (_event, payload: CreateEmployeePayload) => {
+    const check = requireAdmin()
+    if (!check.ok) return { success: false, errorMessage: check.errorMessage }
+    return payrollService.createEmployee(payload)
+  })
+
+  ipcMain.handle(
+    'payroll:update-employee',
+    async (_event, id: string, patch: UpdateEmployeePayload) => {
+      const check = requireAdmin()
+      if (!check.ok) return { success: false, errorMessage: check.errorMessage }
+      return payrollService.updateEmployee(id, patch)
+    }
+  )
+
+  ipcMain.handle(
+    'payroll:toggle-employee-active',
+    async (_event, id: string, isActive: boolean) => {
+      const check = requireAdmin()
+      if (!check.ok) return { success: false, errorMessage: check.errorMessage }
+      return payrollService.toggleEmployeeActive(id, isActive)
+    }
+  )
+
+  ipcMain.handle('payroll:delete-employee', async (_event, id: string) => {
+    const check = requireAdmin()
+    if (!check.ok) return { success: false, errorMessage: check.errorMessage }
+    return payrollService.deleteEmployee(id)
+  })
+
+  ipcMain.handle('payroll:next-employee-code', async () => {
+    const check = requireAdmin()
+    if (!check.ok) return { success: false, errorMessage: check.errorMessage }
+    return payrollService.getNextEmployeeCode()
+  })
+
+  ipcMain.handle(
+    'payroll:export-csv',
+    async (
+      _event,
+      params: { yearMonth: string; scope: PayrollExportScope; defaultFilename?: string }
+    ): Promise<CsvExportResult> => {
+      const check = requireAdmin()
+      if (!check.ok) return { success: false, errorMessage: check.errorMessage }
+
+      const monthRes = await payrollService.getMonthData(params.yearMonth)
+      if (!monthRes.success || !monthRes.data) {
+        return {
+          success: false,
+          errorMessage: monthRes.errorMessage ?? 'Không thể tải dữ liệu để xuất CSV.'
+        }
+      }
+
+      const { content, rowCount } = buildPayrollCsvContent(params.scope, monthRes.data)
+      if (rowCount === 0) {
+        return { success: false, errorMessage: 'Chưa có dữ liệu để xuất CSV.' }
+      }
+
+      const scopeNames: Record<PayrollExportScope, string> = {
+        attendance: `bang-cham-cong-${params.yearMonth}`,
+        payroll: `bang-luong-${params.yearMonth}`,
+        employees: `danh-ba-nhan-su-${toVnDateInputString()}`
+      }
+      const fallbackName = params.defaultFilename ?? `hw-${scopeNames[params.scope]}.csv`
+
+      return saveCsvDialog({
+        title: 'Xuất dữ liệu Bảng chấm công & Lương ra file CSV',
+        defaultPath: fallbackName,
+        content,
+        rowCount,
+        getMainWindow,
+        logger
+      })
+    }
+  )
+
+  ipcMain.handle(
+    'payroll:preview-csv-import',
+    async (_event, files: PayrollCsvImportFilesPayload) => {
+      const check = requireAdmin()
+      if (!check.ok) return { success: false, errorMessage: check.errorMessage }
+      try {
+        const preview = previewPayrollCsvImport(files)
+        return { success: true, data: preview }
+      } catch (err) {
+        const msg = err instanceof Error ? err.message : String(err)
+        logger.warn('PayrollCsvImporter', `Lỗi xem trước CSV Chấm công & Lương: ${msg}`)
+        return { success: false, errorMessage: msg }
+      }
+    }
+  )
+
+  ipcMain.handle(
+    'payroll:commit-csv-import',
+    async (_event, preview: PayrollCsvPreviewResult) => {
+      const check = requireAdmin()
+      if (!check.ok) {
+        return {
+          success: false,
+          importedEmployees: 0,
+          importedAttendance: 0,
+          importedAdjustments: 0,
+          warnings: [],
+          errorMessage: check.errorMessage
+        }
+      }
+
+      const client = supabaseClientManager.getClientOrNull()
+      if (!client) {
+        return {
+          success: false,
+          importedEmployees: 0,
+          importedAttendance: 0,
+          importedAdjustments: 0,
+          warnings: [],
+          errorMessage: 'Chưa cấu hình máy chủ Supabase.'
+        }
+      }
+
+      const net = await checkInternetConnectivity({ timeoutMs: 2500 })
+      if (!net.online) {
+        return {
+          success: false,
+          importedEmployees: 0,
+          importedAttendance: 0,
+          importedAdjustments: 0,
+          warnings: [],
+          errorMessage: net.errorMessage ?? 'Không có kết nối Internet.'
+        }
+      }
+
+      try {
+        const result = await commitPayrollCsvImport(
+          client,
+          preview,
+          authService.getCurrentUser()
+        )
+        if (result.success) {
+          logger.info(
+            'PayrollCsvImporter',
+            `Đã nhập CSV Bảng chấm công (${preview.yearMonth}): ${result.importedEmployees} nhân sự, ${result.importedAttendance} ô công, ${result.importedAdjustments} điều chỉnh lương.`
+          )
+        }
+        return result
+      } catch (err) {
+        return {
+          success: false,
+          importedEmployees: 0,
+          importedAttendance: 0,
+          importedAdjustments: 0,
+          warnings: [],
+          errorMessage: err instanceof Error ? err.message : String(err)
+        }
+      }
+    }
+  )
+
   return () => {
     unsubscribeLogger()
     unsubscribeSupabaseStatus()
     unsubscribeRealtimeUpdate()
     unsubscribeCashflowRealtimeUpdate()
     unsubscribeInventoryRealtimeUpdate()
+    unsubscribePayrollRealtimeUpdate()
     activeScanController?.abort()
   }
 }

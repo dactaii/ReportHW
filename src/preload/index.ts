@@ -1,6 +1,7 @@
 import { contextBridge, ipcRenderer, webUtils } from 'electron'
 import type {
   AppConfig,
+  BulkFillAttendancePayload,
   CashflowCsvPreviewRequest,
   CashflowEntryRecord,
   CashflowRealtimeEvent,
@@ -10,6 +11,7 @@ import type {
   CreateBatchStocktakePayload,
   CreateCashDrawerEntryPayload,
   CreateCashflowEntryPayload,
+  CreateEmployeePayload,
   CreateInventoryTransactionPayload,
   CreateMemberCheckinPayload,
   CreateMemberWithPackagePayload,
@@ -29,6 +31,10 @@ import type {
   MonthlyAttendanceMatrix,
   ParsedCashflowCsvEntry,
   PauseOrResumePackagePayload,
+  PayrollCsvImportFilesPayload,
+  PayrollCsvPreviewResult,
+  PayrollExportScope,
+  PayrollRealtimeEvent,
   QuickCreateMemberPayload,
   RenewOrUpgradePackagePayload,
   ScanProgressEvent,
@@ -37,12 +43,16 @@ import type {
   UnifiedCheckinHistoryItem,
   UpdateCashDrawerEntryPayload,
   UpdateCashflowEntryPayload,
+  UpdateEmployeePayload,
   UpdateInventoryProductAdminPayload,
   UpdateInventoryTransactionPayload,
   UpdateMemberCheckinPayload,
   UpdateMemberProfilePayload,
   UpdatePackageAdminPayload,
   UpdateTrialCheckinPayload,
+  UpsertAttendanceCellPayload,
+  UpsertPayrollAdjustmentPayload,
+  UpsertPayrollMonthConfigPayload,
   WeeklyScheduleFilters
 } from '@shared/types'
 
@@ -272,7 +282,50 @@ const hwApi: HwDesktopApi & { getPathForFile: (file: File) => string } = {
   previewInventoryCsvImport: (files: InventoryCsvImportFilesPayload) =>
     ipcRenderer.invoke('inventory:preview-csv-import', files),
   commitInventoryCsvImport: (preview: InventoryCsvPreviewResult) =>
-    ipcRenderer.invoke('inventory:commit-csv-import', preview)
+    ipcRenderer.invoke('inventory:commit-csv-import', preview),
+
+  // Staff Attendance, Payroll & HR Directory ("Bảng chấm công", v1.7.0 — Admin-Only)
+  onPayrollRealtimeUpdate: (callback: (event: PayrollRealtimeEvent) => void) => {
+    const handler = (
+      _event: Electron.IpcRendererEvent,
+      payload: PayrollRealtimeEvent
+    ): void => {
+      callback(payload)
+    }
+    ipcRenderer.on('payroll:realtime-update', handler)
+    return () => {
+      ipcRenderer.removeListener('payroll:realtime-update', handler)
+    }
+  },
+  getPayrollMonthData: (params: { yearMonth: string }) =>
+    ipcRenderer.invoke('payroll:get-month-data', params),
+  upsertAttendanceCell: (payload: UpsertAttendanceCellPayload) =>
+    ipcRenderer.invoke('payroll:upsert-attendance-cell', payload),
+  bulkFillAttendance: (payload: BulkFillAttendancePayload) =>
+    ipcRenderer.invoke('payroll:bulk-fill-attendance', payload),
+  upsertPayrollMonthConfig: (payload: UpsertPayrollMonthConfigPayload) =>
+    ipcRenderer.invoke('payroll:upsert-month-config', payload),
+  upsertPayrollAdjustment: (payload: UpsertPayrollAdjustmentPayload) =>
+    ipcRenderer.invoke('payroll:upsert-adjustment', payload),
+  markAllPayrollPaid: (params: { yearMonth: string; employeeIds: string[] }) =>
+    ipcRenderer.invoke('payroll:mark-all-paid', params),
+  createEmployee: (payload: CreateEmployeePayload) =>
+    ipcRenderer.invoke('payroll:create-employee', payload),
+  updateEmployee: (id: string, patch: UpdateEmployeePayload) =>
+    ipcRenderer.invoke('payroll:update-employee', id, patch),
+  toggleEmployeeActive: (id: string, isActive: boolean) =>
+    ipcRenderer.invoke('payroll:toggle-employee-active', id, isActive),
+  deleteEmployee: (id: string) => ipcRenderer.invoke('payroll:delete-employee', id),
+  getNextEmployeeCode: () => ipcRenderer.invoke('payroll:next-employee-code'),
+  exportPayrollCsv: (params: {
+    yearMonth: string
+    scope: PayrollExportScope
+    defaultFilename?: string
+  }) => ipcRenderer.invoke('payroll:export-csv', params),
+  previewPayrollCsvImport: (files: PayrollCsvImportFilesPayload) =>
+    ipcRenderer.invoke('payroll:preview-csv-import', files),
+  commitPayrollCsvImport: (preview: PayrollCsvPreviewResult) =>
+    ipcRenderer.invoke('payroll:commit-csv-import', preview)
 }
 
 contextBridge.exposeInMainWorld('hwApi', hwApi)

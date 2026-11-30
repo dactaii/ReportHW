@@ -130,7 +130,6 @@ export function Sidebar({
                 icon={ClipboardCheck}
                 label="Bảng chấm công"
                 active={activeModule === 'admin-attendance'}
-                soon
                 collapsed={collapsed}
                 onClick={() => onSelectModule('admin-attendance')}
               />

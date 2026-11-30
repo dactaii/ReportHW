@@ -1,8 +1,15 @@
-# HW Manager (v1.6.0)
+# HW Manager (v1.7.0)
 
-Ứng dụng Desktop (**Windows 10/11 x64**) hỗ trợ quản lý vận hành phòng tập Kickboxing với giao diện **Enterprise Bright Dashboard (`v1.6.0`)**, đồng bộ đám mây **thời gian thực (Supabase Realtime)** và **phân quyền vai trò (RBAC)** giữa máy tính **Quản lý (`admin`)** và máy tính **Lễ tân (`receptionist`)**.
+Ứng dụng Desktop (**Windows 10/11 x64**) hỗ trợ quản lý vận hành phòng tập Kickboxing với giao diện **Enterprise Bright Dashboard (`v1.7.0`)**, đồng bộ đám mây **thời gian thực (Supabase Realtime)** và **phân quyền vai trò (RBAC)** giữa máy tính **Quản lý (`admin`)** và máy tính **Lễ tân (`receptionist`)**.
 
-## Tính năng nổi bật (v1.6.0)
+## Tính năng nổi bật (v1.7.0)
+- **Bảng chấm công, Tính lương & Danh bạ nhân sự (`v1.7.0` — Chỉ dành riêng cho Quản lý `admin`, thay thế 14 tab Google Sheets `HW Bảng chấm công`):**
+  - **Bảo mật tuyệt đối 3 lớp (UI + IPC `requireAdmin()` + Supabase RLS `public.is_admin()`):** Tài khoản Lễ tân hoàn toàn không thấy và không thể truy vấn/ghi dữ liệu lương, số tài khoản ngân hàng hay bảng chấm công.
+  - **3 Tab chuyên sâu đồng bộ Realtime:**
+    - *Bảng chấm công tháng:* Ma trận cố định cột trái (`STT`, `Mã NV`, `Họ và Tên`, `Chức vụ`) × ngày 1..31 (tô nổi Chủ Nhật & Hôm nay) × cột tổng hợp sống bên phải (`Tổng x`, `N`, `OT1`, `TC1`, `Lễ`, `Công quy đổi`). Hỗ trợ 2 chế độ nhập siêu nhanh (`Cọ tô nhanh` 1 chạm + `Chọn từng ô` / chuột phải), nút `Điền OFF Chủ Nhật` 1 chạm, lọc nhân sự đã nghỉ và `Khóa tháng`.
+    - *Bảng lương & Phiếu lương:* 4 thẻ KPI tổng quỹ lương/nhân sự/tăng ca & Lễ/tạm ứng & tiến độ trả lương, bảng lương có hàng tổng cộng, nút đánh dấu đã trả 1 chạm (hoặc `Trả tất cả`), modal **Điều chỉnh lương** (lương riêng theo tháng, phụ cấp, KPI, Lễ/Tết, bonus, BHXH, thuế, vi phạm, tạm ứng với xem trước thực nhận tức thì) và **Phiếu lương cá nhân** (mô phỏng thẻ BLT kèm Copy STK & `In / Xuất phiếu lương`).
+    - *Thông tin nhân sự:* Quản lý danh bạ, mức lương thỏa thuận, thông tin ngân hàng (copy SĐT & STK 1 chạm), tự động sinh mã `NVxxx` an toàn qua RPC `next_employee_code()`, ẩn nhân sự nghỉ việc mà không mất lịch sử lương.
+  - **Nhập CSV cũ & Xuất CSV:** Hỗ trợ nhập `Thông_tin_nhân_sự.csv` (chuẩn hóa SĐT, số khoa học), bảng chấm công tháng (tự nhận diện bảng ngang `Tháng 7..11` lẫn bảng dọc `Tháng 6`), và `BLT7..10.csv`; xuất CSV UTF-8 BOM theo từng tab.
 - **Kiểm kê nước — Kho nước, Găng tay/Băng đa & Kiểm kê tiền mặt (`v1.6.0` — thay thế hoàn toàn 6 tab Google Sheets `HW - Bảng kê nước`):**
   - **4 Tab vận hành đồng bộ thời gian thực:**
     - *Bán & Nhập nước:* 6 thẻ KPI doanh thu/lợi nhuận/lượt bán, thanh nhập nhanh 1 chạm (chọn `Bán hàng (chai)` / `Nhập hàng (thùng ×24)`, 4 chip loại nước kèm tồn kho sống, nút `Miễn phí` tự về `0₫`, `Ctrl+Enter` lưu nhanh) & sổ giao dịch có bộ lọc đa tiêu chí.
@@ -70,5 +77,5 @@ npm.cmd run build:win
 ```
 
 Kết quả xuất ra tại thư mục `dist/`:
-1. `HW-Manager-Setup-1.5.0-x64.exe` — Bộ cài đặt **NSIS** chuẩn người dùng thường (`perMachine: false`, không cần quyền Admin).
-2. `HW-Manager-Portable-1.5.0-x64.exe` — Bản **Portable** chạy ngay không cần cài đặt.
+1. `HW-Manager-Setup-1.7.0-x64.exe` — Bộ cài đặt **NSIS** chuẩn người dùng thường (`perMachine: false`, không cần quyền Admin).
+2. `HW-Manager-Portable-1.7.0-x64.exe` — Bản **Portable** chạy ngay không cần cài đặt.

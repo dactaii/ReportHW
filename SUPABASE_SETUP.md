@@ -110,3 +110,15 @@ Nếu bạn đã chạy `migration_v1.6.0_inventory.sql` trước đó, hãy ch�
 1. Trong Supabase Project, chọn **SQL Editor** → **New query**.
 2. Mở file [`supabase/migration_v1.6.1_inventory_open_rls.sql`](./supabase/migration_v1.6.1_inventory_open_rls.sql), sao chép toàn bộ nội dung và dán vào SQL Editor.
 3. Nhấn **Run** (hoặc `Ctrl + Enter`).
+
+
+---
+
+## Nâng cấp v1.7.0: Kích hoạt Bảng chấm công, Tính lương & Danh bạ nhân sự (Chỉ dành cho Quản lý — Admin)
+Nếu bạn đã cài đặt Supabase từ phiên bản trước (`v1.3.0` – `v1.6.2`), hãy chạy thêm migration cho 4 bảng bảo mật mới (`employees`, `attendance_records`, `payroll_month_configs`, `payroll_adjustments`) và hàm sinh mã `next_employee_code()`:
+1. Trong Supabase Project, chọn **SQL Editor** → **New query**.
+2. Mở file [`supabase/migration_v1.7.0_payroll.sql`](./supabase/migration_v1.7.0_payroll.sql), sao chép toàn bộ nội dung và dán vào SQL Editor.
+3. Nhấn **Run** (hoặc `Ctrl + Enter`). Kết quả `Success. No rows returned` là hoàn tất tạo 4 bảng, kích hoạt **bảo mật RLS chỉ dành riêng cho Quản lý (`public.is_admin()`)** trên toàn bộ thao tác `SELECT / INSERT / UPDATE / DELETE` và bật đồng bộ Realtime.
+
+> **Lưu ý bảo mật:** Tài khoản Lễ tân (`receptionist`) hoàn toàn không thể đọc hay ghi dữ liệu lương, số tài khoản ngân hàng hoặc bảng chấm công ở cả giao diện, tiến trình chính (IPC) và cơ sở dữ liệu Supabase (RLS).
+> Nếu bạn cài mới hoàn toàn từ `v1.7.0`, file [`supabase/schema.sql`](./supabase/schema.sql) đã bao gồm đầy đủ toàn bộ bảng từ v1.3.0 đến v1.7.0.

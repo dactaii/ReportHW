@@ -1,13 +1,13 @@
-# HW Manager — Specification (`SPEC.md` · v1.6.2)
+# HW Manager — Specification (`SPEC.md` · v1.7.0)
 
 **Product:** HW Manager — Kickboxing Gym Operations Desktop App  
 **Target Platform:** Windows 10 / 11 (x64), Multi-PC Cloud Sync via Supabase  
-**Version:** `1.6.2`  
+**Version:** `1.7.0`  
 **Privileges:** Standard User Only (`perMachine: false`, zero UAC elevation, storage strictly in `%AppData%\hw-manager\`)
 
 ---
 
-## 1. Scope, Architecture & Modules (v1.6.2)
+## 1. Scope, Architecture & Modules (v1.7.0)
 
 ### Cloud Sync, Auth & Role-Based Access Control (`v1.3.0`)
 - **Supabase Backend (`supabase/schema.sql`, `SUPABASE_SETUP.md`):**
@@ -23,7 +23,12 @@
   - `receptionist` (Lễ tân): `QUẢN TRỊ (ADMIN)` hidden in `Sidebar` & `TopHeader` with route guards; sensitive API keys & CSV Importer hidden in `SettingsView` and write-protected in `hw:save-config`.
 
 ### Active Modules
-1. **Kiểm kê nước (`water-inventory` — v1.6.0 → v1.6.2)**
+1. **Bảng chấm công (`admin-attendance` — v1.7.0 · Strictly Admin-Only)**
+   - **3-Layer Admin Security:** Hidden from `receptionist` in UI (`Sidebar`, `TopHeader`, `App` route guard), enforced via `requireAdmin()` on every `payroll:*` IPC handler (plus service-level role check & Admin-only Realtime subscription), and locked via Supabase RLS (`public.is_admin()`) on `SELECT/INSERT/UPDATE/DELETE` across all 4 tables.
+   - **Supabase Schema (`supabase/migration_v1.7.0_payroll.sql` & `supabase/schema.sql`):** 4 tables (`employees`, `attendance_records`, `payroll_month_configs`, `payroll_adjustments`), indexes, `updated_at` triggers, advisory-locked `next_employee_code()` RPC, Admin-only RLS, and `supabase_realtime` publication.
+   - **Shared Payroll Engine & Legacy CSV Importer (`src/shared/payroll-helpers.ts`, `src/main/core/supabase/payroll-csv-importer.ts`):** Exact gym rules (`x`/`OT1` = 1.0 workday, `N`/`OT` = 0.5 workday, `OT1` = +50k, `TC1` = +80k, `TC2` = +160k, `Lễ` = 300% daily wage, rounded VND with zero floating-point residue), plus CSV importer supporting `Thông_tin_nhân_sự.csv` (Vietnam phone cleaning & scientific notation), horizontal (`Tháng 7..11`) & transposed (`Tháng 6`) attendance grids, and `BLT7..10.csv` adjustments.
+   - **UI (`src/renderer/src/modules/payroll/`):** Month/Year navigator + 3 sub-tabs (`Bảng chấm công tháng` with Paint Brush & Popover modes, sticky left/right columns, `Điền OFF Chủ Nhật`, month lock; `Bảng lương & Phiếu lương` with 4 KPI cards, sticky totals footer, 1-click payment toggle, `PayrollAdjustmentModal`, and print-friendly `PayslipModal`; `Thông tin nhân sự` directory with `EmployeeFormModal`) + `PayrollConfigModal` + `PayrollCsvImportModal`.
+2. **Kiểm kê nước (`water-inventory` — v1.6.0 → v1.6.2)**
    - **Multi-Product POS Cart (`v1.6.2`):** `computeBatchOrderPreview` + atomic `inventory:create-batch-transactions` single-insert RPC (zero DB migration) powering a 4-card quick-tap POS grid in `Bán & Nhập nước` for recording multiple water types simultaneously (both `Bán hàng` and `Nhập hàng`, live grand total, inline editable prices, `Miễn phí` 0₫ mode, `Ctrl+Enter`).
    - **Supabase Schema (`supabase/migration_v1.6.0_inventory.sql`, `supabase/migration_v1.6.1_inventory_open_rls.sql` & `supabase/schema.sql`):** 5 tables (`inventory_products` seeded with 4 water + 4 gear items, `inventory_transactions`, `water_stocktakes`, `cash_drawer_entries`, `inventory_settings` seeded with `cash_drawer_opening_balance`), indexes, `updated_at` triggers, `supabase_realtime` publication, and open RLS (`public.is_active_user()`) granting full CRUD access inside `Kiểm kê nước` to all active authenticated users (`admin` and `receptionist`).
    - **UX & Typography (`v1.6.1`):** +1 step global typography scale (`17.5px` root + upgraded badge/label sizes), cleaner `TopHeader` (removed Log Bell & Quick Scan buttons), and on-demand `Nhật ký hệ thống` modal moved inside `Cài đặt & Kết nối` (`SettingsView.tsx`) to free full vertical workspace height.
@@ -51,5 +56,4 @@
    - Backward-compatible `config.json` extended with `supabaseUrl` and `supabaseAnonKey` (masked in logs), plus RBAC-aware view for Admin vs Receptionist.
 
 ### Upcoming Placeholders (`Coming Soon`)
-7. **Bảng chấm công (`admin-attendance`)** — *Admin only*
 8. **Doanh thu (`admin-revenue`)** — *Admin only*

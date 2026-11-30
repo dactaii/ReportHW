@@ -4,6 +4,8 @@ import type {
   CheckinRealtimeEvent,
   InventoryRealtimeEvent,
   InventoryRealtimeTable,
+  PayrollRealtimeEvent,
+  PayrollRealtimeTable,
   SupabaseConnectionStatus
 } from '@shared/types'
 import type { RollingLogger } from '../logger'
@@ -24,6 +26,13 @@ const WATCHED_INVENTORY_TABLES: readonly InventoryRealtimeTable[] = [
   'inventory_settings'
 ] as const
 
+const WATCHED_PAYROLL_TABLES: readonly PayrollRealtimeTable[] = [
+  'employees',
+  'attendance_records',
+  'payroll_month_configs',
+  'payroll_adjustments'
+] as const
+
 type WatchedCheckinTable = (typeof WATCHED_CHECKIN_TABLES)[number]
 
 export class SupabaseRealtimeService {
@@ -37,11 +46,14 @@ export class SupabaseRealtimeService {
   private pendingCashflowEvent: CashflowRealtimeEvent | null = null
   private inventoryDebounceTimer: NodeJS.Timeout | null = null
   private pendingInventoryEvent: InventoryRealtimeEvent | null = null
+  private payrollDebounceTimer: NodeJS.Timeout | null = null
+  private pendingPayrollEvent: PayrollRealtimeEvent | null = null
 
   private readonly onStatusListeners = new Set<(status: SupabaseConnectionStatus) => void>()
   private readonly onUpdateListeners = new Set<(event: CheckinRealtimeEvent) => void>()
   private readonly onCashflowUpdateListeners = new Set<(event: CashflowRealtimeEvent) => void>()
   private readonly onInventoryUpdateListeners = new Set<(event: InventoryRealtimeEvent) => void>()
+  private readonly onPayrollUpdateListeners = new Set<(event: PayrollRealtimeEvent) => void>()
 
   constructor(clientManager: SupabaseClientManager, logger: RollingLogger) {
     this.clientManager = clientManager
@@ -70,6 +82,11 @@ export class SupabaseRealtimeService {
   onInventoryUpdate(callback: (event: InventoryRealtimeEvent) => void): () => void {
     this.onInventoryUpdateListeners.add(callback)
     return () => this.onInventoryUpdateListeners.delete(callback)
+  }
+
+  onPayrollUpdate(callback: (event: PayrollRealtimeEvent) => void): () => void {
+    this.onPayrollUpdateListeners.add(callback)
+    return () => this.onPayrollUpdateListeners.delete(callback)
   }
 
   private setStatus(next: SupabaseConnectionStatus): void {
@@ -162,7 +179,33 @@ export class SupabaseRealtimeService {
     }, 300)
   }
 
-  async start(): Promise<void> {
+  private schedulePayrollEmit(table: PayrollRealtimeTable, eventType: string): void {
+    this.pendingPayrollEvent = {
+      table,
+      eventType,
+      timestamp: new Date().toISOString()
+    }
+
+    if (this.payrollDebounceTimer) {
+      clearTimeout(this.payrollDebounceTimer)
+    }
+
+    this.payrollDebounceTimer = setTimeout(() => {
+      const payload = this.pendingPayrollEvent
+      this.pendingPayrollEvent = null
+      this.payrollDebounceTimer = null
+      if (!payload) return
+      for (const cb of this.onPayrollUpdateListeners) {
+        try {
+          cb(payload)
+        } catch {
+          // Ignore subscriber error
+        }
+      }
+    }, 300)
+  }
+
+  async start(options?: { isAdmin?: boolean }): Promise<void> {
     await this.stop()
 
     const client = this.clientManager.getClientOrNull()
@@ -202,6 +245,19 @@ export class SupabaseRealtimeService {
       )
     }
 
+    // Strictly Admin-Only payroll & HR realtime subscriptions
+    if (options?.isAdmin) {
+      for (const table of WATCHED_PAYROLL_TABLES) {
+        channel.on(
+          'postgres_changes',
+          { event: '*', schema: 'public', table },
+          (payload) => {
+            this.schedulePayrollEmit(table, payload.eventType ?? 'UPDATE')
+          }
+        )
+      }
+    }
+
     channel.subscribe((subscribeStatus, err) => {
       if (subscribeStatus === 'SUBSCRIBED') {
         this.setStatus('connected')
@@ -238,6 +294,12 @@ export class SupabaseRealtimeService {
       this.inventoryDebounceTimer = null
     }
     this.pendingInventoryEvent = null
+
+    if (this.payrollDebounceTimer) {
+      clearTimeout(this.payrollDebounceTimer)
+      this.payrollDebounceTimer = null
+    }
+    this.pendingPayrollEvent = null
 
     if (this.channel) {
       const client = this.clientManager.getClientOrNull()

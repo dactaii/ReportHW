@@ -27,6 +27,7 @@ import { CsvImportModal } from './modules/checkin/CsvImportModal'
 import { ComingSoonView } from './modules/coming-soon/ComingSoonView'
 import { InventoryView } from './modules/inventory/InventoryView'
 import { MembersView } from './modules/members/MembersView'
+import { PayrollView } from './modules/payroll/PayrollView'
 import { SettingsView } from './modules/settings/SettingsView'
 
 const BREADCRUMB_SEGMENTS: Record<ModuleId, string[]> = {
@@ -619,6 +620,14 @@ export function App(): JSX.Element {
             />
           )}
 
+          {activeModule === 'admin-attendance' && currentUser.role === 'admin' && (
+            <PayrollView
+              supabaseStatus={supabaseStatus}
+              onCopyText={handleCopyText}
+              onNotify={pushToast}
+            />
+          )}
+
           {activeModule === 'settings' && (
             <SettingsView
               settings={settings}
@@ -647,6 +656,7 @@ export function App(): JSX.Element {
             activeModule !== 'members-packages' &&
             activeModule !== 'finance-ledger' &&
             activeModule !== 'water-inventory' &&
+            activeModule !== 'admin-attendance' &&
             activeModule !== 'settings' && (
               <ComingSoonView
                 moduleId={activeModule}

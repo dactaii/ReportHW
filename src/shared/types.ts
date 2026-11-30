@@ -1,4 +1,12 @@
 import type {
+  AttendanceCode,
+  ComputedEmployeePayrollRow,
+  EmployeeGender,
+  PayrollMonthConfig,
+  PayrollMonthSummary,
+  PayrollPaymentStatus
+} from './payroll-helpers'
+import type {
   CashflowEntryType,
   CashflowSummary,
   PaymentSource
@@ -647,6 +655,225 @@ export interface InventoryCsvCommitResult {
   errorMessage?: string
 }
 
+// ---------------------------------------------------------------------------
+// Staff Attendance, Payroll & HR Directory ("Bảng chấm công", v1.7.0)
+// ---------------------------------------------------------------------------
+
+export type PayrollRealtimeTable =
+  | 'employees'
+  | 'attendance_records'
+  | 'payroll_month_configs'
+  | 'payroll_adjustments'
+
+export interface PayrollRealtimeEvent {
+  table: PayrollRealtimeTable
+  eventType: string
+  timestamp: string
+}
+
+export interface EmployeeRecord {
+  id: string
+  empCode: string
+  fullName: string
+  dob: string | null
+  gender: EmployeeGender | null
+  phone: string | null
+  address: string | null
+  position: string
+  baseSalary: number
+  hourlyRate: number
+  bankName: string | null
+  bankAccount: string | null
+  bankHolder: string | null
+  isActive: boolean
+  displayOrder: number
+  notes: string | null
+  updatedAt: string
+  createdAt: string
+}
+
+export interface AttendanceRecord {
+  id: string
+  employeeId: string
+  workDate: string // YYYY-MM-DD
+  code: AttendanceCode
+  notes: string | null
+  updatedBy: string | null
+  updatedAt: string
+}
+
+export interface PayrollAdjustmentRecord {
+  id: string
+  yearMonth: string // YYYY-MM
+  employeeId: string
+  salarySnapshot: number | null
+  allowance: number
+  kpiBonus: number
+  holidayBonus: number
+  otherBonus: number
+  bhxhDeduction: number
+  taxDeduction: number
+  violationDeduction: number
+  advancePayment: number
+  paymentStatus: PayrollPaymentStatus
+  paidAt: string | null
+  notes: string | null
+  updatedAt: string
+}
+
+export interface PayrollMonthDataResult {
+  yearMonth: string
+  employees: EmployeeRecord[]
+  records: AttendanceRecord[]
+  config: PayrollMonthConfig
+  adjustments: PayrollAdjustmentRecord[]
+  payrollRows: ComputedEmployeePayrollRow[]
+  summary: PayrollMonthSummary
+}
+
+export interface UpsertAttendanceCellPayload {
+  employeeId: string
+  workDate: string
+  code: AttendanceCode | '' | null
+  notes?: string | null
+}
+
+export interface BulkFillAttendancePayload {
+  yearMonth: string
+  action: 'fill_sundays_off' | 'fill_day_x' | 'clear_employee_month'
+  employeeId?: string
+  workDate?: string
+}
+
+export interface UpsertPayrollMonthConfigPayload {
+  yearMonth: string
+  standardWorkdays: number
+  ot1Rate: number
+  tc1Rate: number
+  tc2Rate: number
+  holidayMultiplier: number
+  isLocked: boolean
+}
+
+export interface UpsertPayrollAdjustmentPayload {
+  yearMonth: string
+  employeeId: string
+  patch: {
+    salarySnapshot?: number | null
+    allowance?: number
+    kpiBonus?: number
+    holidayBonus?: number
+    otherBonus?: number
+    bhxhDeduction?: number
+    taxDeduction?: number
+    violationDeduction?: number
+    advancePayment?: number
+    paymentStatus?: PayrollPaymentStatus
+    notes?: string | null
+  }
+}
+
+export interface CreateEmployeePayload {
+  empCode?: string
+  fullName: string
+  dob?: string | null
+  gender?: EmployeeGender | null
+  phone?: string | null
+  address?: string | null
+  position: string
+  baseSalary: number
+  hourlyRate?: number
+  bankName?: string | null
+  bankAccount?: string | null
+  bankHolder?: string | null
+  isActive?: boolean
+  displayOrder?: number
+  notes?: string | null
+}
+
+export interface UpdateEmployeePayload {
+  empCode?: string
+  fullName?: string
+  dob?: string | null
+  gender?: EmployeeGender | null
+  phone?: string | null
+  address?: string | null
+  position?: string
+  baseSalary?: number
+  hourlyRate?: number
+  bankName?: string | null
+  bankAccount?: string | null
+  bankHolder?: string | null
+  isActive?: boolean
+  displayOrder?: number
+  notes?: string | null
+}
+
+export type PayrollExportScope = 'attendance' | 'payroll' | 'employees'
+
+export interface PayrollCsvImportFilesPayload {
+  yearMonth: string
+  employeesCsv?: string
+  attendanceCsv?: string
+  adjustmentsCsv?: string
+}
+
+export interface ParsedEmployeeCsvRow {
+  empCode: string
+  fullName: string
+  dob: string | null
+  gender: EmployeeGender | null
+  phone: string | null
+  address: string | null
+  position: string
+  baseSalary: number
+  hourlyRate: number
+  bankName: string | null
+  bankAccount: string | null
+  bankHolder: string | null
+  isActive: boolean
+  displayOrder: number
+  notes: string | null
+}
+
+export interface ParsedAttendanceCsvRow {
+  empCode: string
+  workDate: string
+  code: AttendanceCode
+}
+
+export interface ParsedPayrollAdjustmentCsvRow {
+  empCode: string
+  yearMonth: string
+  allowance: number
+  kpiBonus: number
+  holidayBonus: number
+  otherBonus: number
+  bhxhDeduction: number
+  taxDeduction: number
+  violationDeduction: number
+  advancePayment: number
+  notes: string | null
+}
+
+export interface PayrollCsvPreviewResult {
+  yearMonth: string
+  employees: ParsedEmployeeCsvRow[]
+  attendanceRecords: ParsedAttendanceCsvRow[]
+  adjustments: ParsedPayrollAdjustmentCsvRow[]
+  detectedAttendanceLayout?: 'horizontal' | 'transposed' | 'unknown'
+  warnings: string[]
+}
+
+export interface PayrollCsvCommitResult {
+  success: boolean
+  importedEmployees: number
+  importedAttendance: number
+  importedAdjustments: number
+  warnings: string[]
+  errorMessage?: string
+}
+
 export interface CashflowEntryRecord {
   id: string
   entryDate: string // YYYY-MM-DD
@@ -1141,4 +1368,46 @@ export interface HwDesktopApi {
     files: InventoryCsvImportFilesPayload
   ): Promise<ServiceActionResult<InventoryCsvPreviewResult>>
   commitInventoryCsvImport(preview: InventoryCsvPreviewResult): Promise<InventoryCsvCommitResult>
+
+  // Staff Attendance, Payroll & HR Directory ("Bảng chấm công", v1.7.0 — Admin-Only)
+  onPayrollRealtimeUpdate(callback: (event: PayrollRealtimeEvent) => void): () => void
+  getPayrollMonthData(params: {
+    yearMonth: string
+  }): Promise<ServiceActionResult<PayrollMonthDataResult>>
+  upsertAttendanceCell(
+    payload: UpsertAttendanceCellPayload
+  ): Promise<ServiceActionResult<{ deleted?: boolean; record?: AttendanceRecord }>>
+  bulkFillAttendance(
+    payload: BulkFillAttendancePayload
+  ): Promise<ServiceActionResult<{ affectedCount: number }>>
+  upsertPayrollMonthConfig(
+    payload: UpsertPayrollMonthConfigPayload
+  ): Promise<ServiceActionResult<PayrollMonthConfig>>
+  upsertPayrollAdjustment(
+    payload: UpsertPayrollAdjustmentPayload
+  ): Promise<ServiceActionResult<PayrollAdjustmentRecord>>
+  markAllPayrollPaid(params: {
+    yearMonth: string
+    employeeIds: string[]
+  }): Promise<ServiceActionResult<{ updatedCount: number }>>
+  createEmployee(payload: CreateEmployeePayload): Promise<ServiceActionResult<EmployeeRecord>>
+  updateEmployee(
+    id: string,
+    patch: UpdateEmployeePayload
+  ): Promise<ServiceActionResult<EmployeeRecord>>
+  toggleEmployeeActive(
+    id: string,
+    isActive: boolean
+  ): Promise<ServiceActionResult<EmployeeRecord>>
+  deleteEmployee(id: string): Promise<ServiceActionResult>
+  getNextEmployeeCode(): Promise<ServiceActionResult<string>>
+  exportPayrollCsv(params: {
+    yearMonth: string
+    scope: PayrollExportScope
+    defaultFilename?: string
+  }): Promise<CsvExportResult>
+  previewPayrollCsvImport(
+    files: PayrollCsvImportFilesPayload
+  ): Promise<ServiceActionResult<PayrollCsvPreviewResult>>
+  commitPayrollCsvImport(preview: PayrollCsvPreviewResult): Promise<PayrollCsvCommitResult>
 }

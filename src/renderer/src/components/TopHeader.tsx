@@ -229,9 +229,6 @@ export function TopHeader({
                     <ClipboardCheck className="h-3.5 w-3.5 text-[#1677FF] dark:text-sky-400" />
                     <span>Bảng chấm công</span>
                   </span>
-                  <span className="rounded bg-slate-100 px-1.5 py-0.5 text-[9.5px] font-semibold text-slate-500 dark:bg-slate-800 dark:text-slate-400">
-                    Soon
-                  </span>
                 </button>
 
                 <button

@@ -84,3 +84,29 @@
     @apply inline-flex items-center rounded-md border border-slate-200 bg-slate-100 px-1.5 py-0.5 font-mono text-xs font-medium text-slate-600 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-400;
   }
 }
+
+
+@media print {
+  body {
+    overflow: visible !important;
+    background: #ffffff !important;
+  }
+
+  body * {
+    visibility: hidden;
+  }
+
+  .hw-payslip-printable,
+  .hw-payslip-printable * {
+    visibility: visible;
+  }
+
+  .hw-payslip-printable {
+    position: fixed;
+    left: 0;
+    top: 0;
+    width: 100%;
+    background: #ffffff !important;
+    color: #0f172a !important;
+  }
+}

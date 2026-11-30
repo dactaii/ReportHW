@@ -17,6 +17,20 @@ export function canAccessModule(role: UserRole | null | undefined, moduleId: Mod
   return true
 }
 
+export function canAccessRoute(
+  role: UserRole | null | undefined,
+  routeId: ModuleId | 'payroll-attendance'
+): boolean {
+  if (routeId === 'payroll-attendance') {
+    return role === 'admin'
+  }
+  return canAccessModule(role, routeId)
+}
+
+export function canAccessPayroll(role: UserRole | null | undefined): boolean {
+  return role === 'admin'
+}
+
 export function resolveSafeModule(
   role: UserRole | null | undefined,
   requested: ModuleId,

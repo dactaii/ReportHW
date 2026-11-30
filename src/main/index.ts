@@ -20,6 +20,7 @@ import { CheckinService } from './core/supabase/checkin-service'
 import { SupabaseClientManager } from './core/supabase/client-manager'
 import { InventoryService } from './core/supabase/inventory-service'
 import { MemberService } from './core/supabase/member-service'
+import { PayrollService } from './core/supabase/payroll-service'
 import { SupabaseRealtimeService } from './core/supabase/realtime-service'
 import { registerIpcHandlers } from './ipc'
 import { configureAutoUpdater } from './updater'
@@ -253,10 +254,15 @@ if (!gotLock) {
       authService,
       logger
     })
+    const payrollService = new PayrollService({
+      clientManager: supabaseClientManager,
+      authService,
+      logger
+    })
 
     const offAuthState = authService.onAuthStateChanged((state) => {
       if (state.authenticated) {
-        void realtimeService.start()
+        void realtimeService.start({ isAdmin: state.user?.role === 'admin' })
       } else {
         void realtimeService.stop()
       }
@@ -272,6 +278,7 @@ if (!gotLock) {
       memberService,
       cashflowService,
       inventoryService,
+      payrollService,
       getMainWindow: () => mainWindow,
       onConfigUpdated: (updated) => {
         currentConfig = updated
@@ -279,8 +286,9 @@ if (!gotLock) {
           updated.supabaseUrl,
           updated.supabaseAnonKey
         )
-        if (changed && authService.getCurrentUser()) {
-          void realtimeService.start()
+        const currentUser = authService.getCurrentUser()
+        if (changed && currentUser) {
+          void realtimeService.start({ isAdmin: currentUser.role === 'admin' })
         }
         configureAutoUpdater({ enabled: updated.enableAutoUpdate, logger: logger! })
       }
