@@ -22,6 +22,7 @@ import { AdsReportView } from './modules/ads-report/AdsReportView'
 import { getVnDatePreset } from './modules/ads-report/kpi'
 import { ChangePasswordModal } from './modules/auth/ChangePasswordModal'
 import { LoginView } from './modules/auth/LoginView'
+import { CashflowView } from './modules/cashflow/CashflowView'
 import { CheckinView } from './modules/checkin/CheckinView'
 import { CsvImportModal } from './modules/checkin/CsvImportModal'
 import { ComingSoonView } from './modules/coming-soon/ComingSoonView'
@@ -613,6 +614,14 @@ export function App(): JSX.Element {
             />
           )}
 
+          {activeModule === 'finance-ledger' && (
+            <CashflowView
+              currentUser={currentUser}
+              supabaseStatus={supabaseStatus}
+              onNotify={pushToast}
+            />
+          )}
+
           {activeModule === 'settings' && (
             <SettingsView
               settings={settings}
@@ -637,6 +646,7 @@ export function App(): JSX.Element {
           {activeModule !== 'ads-report' &&
             activeModule !== 'checkin-schedule' &&
             activeModule !== 'members-packages' &&
+            activeModule !== 'finance-ledger' &&
             activeModule !== 'settings' && (
               <ComingSoonView
                 moduleId={activeModule}

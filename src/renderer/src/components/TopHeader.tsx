@@ -187,7 +187,6 @@ export function TopHeader({
         <TopNavButton
           label="CHI & THU"
           active={activeModule === 'finance-ledger'}
-          soon
           onClick={() => onSelectModule('finance-ledger')}
         />
 

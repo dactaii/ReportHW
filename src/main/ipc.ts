@@ -4,7 +4,10 @@ import { app, BrowserWindow, dialog, ipcMain, shell } from 'electron'
 import { isAdminRole } from '@shared/rbac'
 import type {
   AppConfig,
+  CashflowCsvPreviewRequest,
+  CashflowEntryRecord,
   CheckinHistoryFilters,
+  CreateCashflowEntryPayload,
   CreateMemberCheckinPayload,
   CreateMemberWithPackagePayload,
   CreateTrialCheckinPayload,
@@ -15,12 +18,14 @@ import type {
   LegacyCsvPreviewResult,
   MemberSummaryItem,
   MonthlyAttendanceMatrix,
+  ParsedCashflowCsvEntry,
   PauseOrResumePackagePayload,
   QuickCreateMemberPayload,
   RenewOrUpgradePackagePayload,
   ScanRequest,
   SettingsSnapshot,
   UnifiedCheckinHistoryItem,
+  UpdateCashflowEntryPayload,
   UpdateMemberCheckinPayload,
   UpdateMemberProfilePayload,
   UpdatePackageAdminPayload,
@@ -34,6 +39,14 @@ import { checkInternetConnectivity } from './core/network'
 import { runLeadScanPipeline } from './core/report-pipeline'
 import { buildLeadsCsvContent, pushRowsToGoogleSheets } from './core/sheets-exporter'
 import type { SupabaseAuthService } from './core/supabase/auth-service'
+import {
+  commitCashflowCsvImport,
+  previewCashflowCsvImport
+} from './core/supabase/cashflow-csv-importer'
+import {
+  buildCashflowCsvContent,
+  type CashflowService
+} from './core/supabase/cashflow-service'
 import {
   buildCheckinsCsvContent,
   buildMonthlyMatrixCsvContent
@@ -58,6 +71,7 @@ export interface RegisterIpcOptions {
   realtimeService: SupabaseRealtimeService
   checkinService: CheckinService
   memberService: MemberService
+  cashflowService: CashflowService
   getMainWindow: () => BrowserWindow | null
   onConfigUpdated: (config: AppConfig) => void
 }
@@ -71,6 +85,7 @@ export function registerIpcHandlers(options: RegisterIpcOptions): () => void {
     realtimeService,
     checkinService,
     memberService,
+    cashflowService,
     getMainWindow,
     onConfigUpdated
   } = options
@@ -109,6 +124,13 @@ export function registerIpcHandlers(options: RegisterIpcOptions): () => void {
     const win = getMainWindow()
     if (win && !win.isDestroyed()) {
       win.webContents.send('hw:checkin-realtime-update', event)
+    }
+  })
+
+  const unsubscribeCashflowRealtimeUpdate = realtimeService.onCashflowUpdate((event) => {
+    const win = getMainWindow()
+    if (win && !win.isDestroyed()) {
+      win.webContents.send('cashflow:realtime-update', event)
     }
   })
 
@@ -669,10 +691,142 @@ export function registerIpcHandlers(options: RegisterIpcOptions): () => void {
     }
   )
 
+  // --------------------------------------------------------------------------
+  // v1.5.0 Cashbook / Expenses & Income ("Chi và thu") IPC Handlers
+  // --------------------------------------------------------------------------
+
+  ipcMain.handle(
+    'cashflow:list-month',
+    async (_event, params: { year: number; month: number; sortOrder?: 'desc' | 'asc' }) => {
+      return cashflowService.listMonth(params)
+    }
+  )
+
+  ipcMain.handle('cashflow:create', async (_event, payload: CreateCashflowEntryPayload) => {
+    return cashflowService.createEntry(payload)
+  })
+
+  ipcMain.handle(
+    'cashflow:update',
+    async (_event, id: string, patch: UpdateCashflowEntryPayload) => {
+      return cashflowService.updateEntry(id, patch)
+    }
+  )
+
+  ipcMain.handle('cashflow:delete', async (_event, id: string) => {
+    return cashflowService.deleteEntry(id)
+  })
+
+  ipcMain.handle(
+    'cashflow:export-csv',
+    async (
+      _event,
+      entries: CashflowEntryRecord[],
+      dailyNetMap: Record<string, number>,
+      defaultFilename?: string
+    ): Promise<CsvExportResult> => {
+      if (!entries || entries.length === 0) {
+        return { success: false, errorMessage: 'Không có phiếu Thu/Chi nào để xuất CSV.' }
+      }
+      const fallbackName = defaultFilename ?? `hw-chi-va-thu-${toVnDateInputString()}.csv`
+      return saveCsvDialog({
+        title: 'Xuất Sổ Chi và thu ra file CSV',
+        defaultPath: fallbackName,
+        content: buildCashflowCsvContent(entries, dailyNetMap ?? {}),
+        rowCount: entries.length,
+        getMainWindow,
+        logger
+      })
+    }
+  )
+
+  ipcMain.handle(
+    'cashflow:preview-csv-import',
+    async (_event, request: CashflowCsvPreviewRequest) => {
+      const check = requireAdmin()
+      if (!check.ok) return { success: false, errorMessage: check.errorMessage }
+      try {
+        const preview = previewCashflowCsvImport(request)
+        return { success: true, data: preview }
+      } catch (err) {
+        const msg = err instanceof Error ? err.message : String(err)
+        logger.warn('CashflowCsvImporter', `Lỗi xem trước CSV Chi & Thu: ${msg}`)
+        return { success: false, errorMessage: msg }
+      }
+    }
+  )
+
+  ipcMain.handle(
+    'cashflow:commit-csv-import',
+    async (
+      _event,
+      entries: ParsedCashflowCsvEntry[],
+      options?: { skipDuplicates?: boolean }
+    ) => {
+      const check = requireAdmin()
+      if (!check.ok) {
+        return {
+          success: false,
+          importedCount: 0,
+          skippedDuplicates: 0,
+          warnings: [],
+          errorMessage: check.errorMessage
+        }
+      }
+
+      const client = supabaseClientManager.getClientOrNull()
+      if (!client) {
+        return {
+          success: false,
+          importedCount: 0,
+          skippedDuplicates: 0,
+          warnings: [],
+          errorMessage: 'Chưa cấu hình máy chủ Supabase.'
+        }
+      }
+
+      const net = await checkInternetConnectivity({ timeoutMs: 2500 })
+      if (!net.online) {
+        return {
+          success: false,
+          importedCount: 0,
+          skippedDuplicates: 0,
+          warnings: [],
+          errorMessage: net.errorMessage ?? 'Không có kết nối Internet.'
+        }
+      }
+
+      try {
+        const result = await commitCashflowCsvImport(
+          client,
+          entries,
+          authService.getCurrentUser(),
+          options
+        )
+        if (result.success) {
+          logger.info(
+            'CashflowCsvImporter',
+            `Đã nhập ${result.importedCount} phiếu Thu/Chi từ CSV (bỏ qua ${result.skippedDuplicates} dòng trùng).`
+          )
+        }
+        return result
+      } catch (err) {
+        return {
+          success: false,
+          importedCount: 0,
+          skippedDuplicates: 0,
+          warnings: [],
+          errorMessage: err instanceof Error ? err.message : String(err)
+        }
+      }
+    }
+  )
+
   return () => {
     unsubscribeLogger()
     unsubscribeSupabaseStatus()
     unsubscribeRealtimeUpdate()
+    unsubscribeCashflowRealtimeUpdate()
     activeScanController?.abort()
   }
 }

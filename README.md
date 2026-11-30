@@ -1,8 +1,14 @@
-# HW Manager (v1.4.0)
+# HW Manager (v1.5.0)
 
-Ứng dụng Desktop (**Windows 10/11 x64**) hỗ trợ quản lý vận hành phòng tập Kickboxing với giao diện **Enterprise Bright Dashboard (`v1.4.0`)**, đồng bộ đám mây **thời gian thực (Supabase Realtime)** và **phân quyền vai trò (RBAC)** giữa máy tính **Quản lý (`admin`)** và máy tính **Lễ tân (`receptionist`)**.
+Ứng dụng Desktop (**Windows 10/11 x64**) hỗ trợ quản lý vận hành phòng tập Kickboxing với giao diện **Enterprise Bright Dashboard (`v1.5.0`)**, đồng bộ đám mây **thời gian thực (Supabase Realtime)** và **phân quyền vai trò (RBAC)** giữa máy tính **Quản lý (`admin`)** và máy tính **Lễ tân (`receptionist`)**.
 
-## Tính năng nổi bật (v1.4.0)
+## Tính năng nổi bật (v1.5.0)
+- **Chi và thu — Sổ quỹ Thu / Chi (`v1.5.0` — thay thế hoàn toàn Google Sheets `Phiếu chi — Tháng 6..11`):**
+  - **Tổng quan tháng & Nhập nhanh 1 chạm:** Điều hướng tháng/năm (`Tháng trước`, `Tháng sau`, `Tháng này`), 3 thẻ KPI (`TỔNG THU`, `TỔNG CHI`, `DOANH THU THUẦN` kèm tỷ lệ Chi/Thu), thanh nhập nhanh với 6 nút mẫu (`Doanh thu`, `Giặt khăn`, `3 bình nước`, `Hoàn tiền thử thách`, `Camera / Cloud`, `Tiền nhà`), tự động gợi ý danh mục theo nội dung, tự format dấu chấm hàng nghìn khi gõ (`Ctrl+Enter` lưu nhanh).
+  - **2 Tab phân tích chuyên sâu:**
+    - *Sổ Thu - Chi tháng:* Lọc theo tìm kiếm / Thu-Chi / Danh mục / Nguồn tiền, cột `Doanh thu theo ngày` nhóm trực quan theo từng ngày, thanh tổng chân bảng, xuất CSV UTF-8 BOM.
+    - *Cơ cấu Chi & Theo ngày:* Biểu đồ thanh ngang xếp hạng cơ cấu khoản Chi & Thu theo danh mục + bảng tổng hợp dòng tiền theo từng ngày phát sinh.
+  - **Bảo mật & Nhập CSV cũ (Admin):** Phân quyền RLS & RBAC chặt chẽ (Quản lý sửa/xóa mọi dòng; Lễ tân chỉ sửa/xóa phiếu tự tạo trong hôm nay/hôm qua), đồng bộ Realtime tức thì giữa 2 máy, và trình **Nhập CSV cũ** hỗ trợ cả định dạng gộp (`Tháng 9–11`) lẫn bảng 2 cột trái-phải cũ (`Tháng 6–8` với tùy chọn `×1.000` và kế thừa ngày trống).
 - **Học viên & Gói tập (`v1.4.0` — thay thế hoàn toàn `TTKH`, `THEO_DÕI_HẾT_HẠN` & `NHẬP_LIỆU`):**
   - **Danh sách học viên:** 4 thẻ KPI lọc nhanh 1 chạm (`Tổng học viên`, `Đang hoạt động`, `Sắp hết hạn / buổi`, `Challenge đang theo dõi`), bảng gọn 1 dòng/Mã KH duy nhất (không bao giờ báo nhầm hết hạn khi học viên đã nâng cấp gói), xuất CSV chuẩn UTF-8 BOM.
   - **Theo dõi hết hạn & Gia hạn:** 3 phân nhóm hành động (`Cần gia hạn gấp`, `Challenge cần chuyển đổi`, `Đã hết hạn / Hết buổi`) với nút copy SĐT & nút **Gia hạn / Nâng cấp** 1 chạm.
@@ -57,5 +63,5 @@ npm.cmd run build:win
 ```
 
 Kết quả xuất ra tại thư mục `dist/`:
-1. `HW-Manager-Setup-1.4.0-x64.exe` — Bộ cài đặt **NSIS** chuẩn người dùng thường (`perMachine: false`, không cần quyền Admin).
-2. `HW-Manager-Portable-1.4.0-x64.exe` — Bản **Portable** chạy ngay không cần cài đặt.
+1. `HW-Manager-Setup-1.5.0-x64.exe` — Bộ cài đặt **NSIS** chuẩn người dùng thường (`perMachine: false`, không cần quyền Admin).
+2. `HW-Manager-Portable-1.5.0-x64.exe` — Bản **Portable** chạy ngay không cần cài đặt.

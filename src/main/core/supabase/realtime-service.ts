@@ -1,16 +1,20 @@
 import type { RealtimeChannel } from '@supabase/supabase-js'
-import type { CheckinRealtimeEvent, SupabaseConnectionStatus } from '@shared/types'
+import type {
+  CashflowRealtimeEvent,
+  CheckinRealtimeEvent,
+  SupabaseConnectionStatus
+} from '@shared/types'
 import type { RollingLogger } from '../logger'
 import type { SupabaseClientManager } from './client-manager'
 
-const WATCHED_TABLES = [
+const WATCHED_CHECKIN_TABLES = [
   'member_checkins',
   'trial_checkins',
   'members',
   'member_packages'
 ] as const
 
-type WatchedTable = (typeof WATCHED_TABLES)[number]
+type WatchedCheckinTable = (typeof WATCHED_CHECKIN_TABLES)[number]
 
 export class SupabaseRealtimeService {
   private readonly clientManager: SupabaseClientManager
@@ -19,9 +23,12 @@ export class SupabaseRealtimeService {
   private status: SupabaseConnectionStatus = 'disconnected'
   private debounceTimer: NodeJS.Timeout | null = null
   private pendingEvent: CheckinRealtimeEvent | null = null
+  private cashflowDebounceTimer: NodeJS.Timeout | null = null
+  private pendingCashflowEvent: CashflowRealtimeEvent | null = null
 
   private readonly onStatusListeners = new Set<(status: SupabaseConnectionStatus) => void>()
   private readonly onUpdateListeners = new Set<(event: CheckinRealtimeEvent) => void>()
+  private readonly onCashflowUpdateListeners = new Set<(event: CashflowRealtimeEvent) => void>()
 
   constructor(clientManager: SupabaseClientManager, logger: RollingLogger) {
     this.clientManager = clientManager
@@ -42,6 +49,11 @@ export class SupabaseRealtimeService {
     return () => this.onUpdateListeners.delete(callback)
   }
 
+  onCashflowUpdate(callback: (event: CashflowRealtimeEvent) => void): () => void {
+    this.onCashflowUpdateListeners.add(callback)
+    return () => this.onCashflowUpdateListeners.delete(callback)
+  }
+
   private setStatus(next: SupabaseConnectionStatus): void {
     if (this.status === next) return
     this.status = next
@@ -54,7 +66,7 @@ export class SupabaseRealtimeService {
     }
   }
 
-  private scheduleEmit(table: WatchedTable, eventType: string): void {
+  private scheduleEmit(table: WatchedCheckinTable, eventType: string): void {
     this.pendingEvent = {
       table,
       eventType,
@@ -80,6 +92,32 @@ export class SupabaseRealtimeService {
     }, 300)
   }
 
+  private scheduleCashflowEmit(eventType: string): void {
+    this.pendingCashflowEvent = {
+      table: 'cashflow_entries',
+      eventType,
+      timestamp: new Date().toISOString()
+    }
+
+    if (this.cashflowDebounceTimer) {
+      clearTimeout(this.cashflowDebounceTimer)
+    }
+
+    this.cashflowDebounceTimer = setTimeout(() => {
+      const payload = this.pendingCashflowEvent
+      this.pendingCashflowEvent = null
+      this.cashflowDebounceTimer = null
+      if (!payload) return
+      for (const cb of this.onCashflowUpdateListeners) {
+        try {
+          cb(payload)
+        } catch {
+          // Ignore subscriber error
+        }
+      }
+    }, 300)
+  }
+
   async start(): Promise<void> {
     await this.stop()
 
@@ -92,7 +130,7 @@ export class SupabaseRealtimeService {
     this.setStatus('reconnecting')
 
     const channel = client.channel('hw-manager-checkin-sync')
-    for (const table of WATCHED_TABLES) {
+    for (const table of WATCHED_CHECKIN_TABLES) {
       channel.on(
         'postgres_changes',
         { event: '*', schema: 'public', table },
@@ -101,6 +139,14 @@ export class SupabaseRealtimeService {
         }
       )
     }
+
+    channel.on(
+      'postgres_changes',
+      { event: '*', schema: 'public', table: 'cashflow_entries' },
+      (payload) => {
+        this.scheduleCashflowEmit(payload.eventType ?? 'UPDATE')
+      }
+    )
 
     channel.subscribe((subscribeStatus, err) => {
       if (subscribeStatus === 'SUBSCRIBED') {
@@ -126,6 +172,12 @@ export class SupabaseRealtimeService {
       this.debounceTimer = null
     }
     this.pendingEvent = null
+
+    if (this.cashflowDebounceTimer) {
+      clearTimeout(this.cashflowDebounceTimer)
+      this.cashflowDebounceTimer = null
+    }
+    this.pendingCashflowEvent = null
 
     if (this.channel) {
       const client = this.clientManager.getClientOrNull()

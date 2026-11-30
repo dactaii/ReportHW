@@ -80,3 +80,13 @@ WHERE email = 'letan@hwgym.vn';
 1. Đăng nhập bằng tài khoản **Quản lý (`admin`)**.
 2. Vào mục **Check-in học viên** → tab **Lịch sử & Trial** → nhấn nút **Nhập dữ liệu CSV cũ** (hoặc trong **Cài đặt & Kết nối** → mục **Supabase & Di chuyển dữ liệu**).
 3. Xuất 3 tab Google Sheets cũ (`TTKH`, `CHECK_IN`, `TRIAL`) dưới dạng `.csv` (UTF-8) và kéo thả vào ứng dụng để xem trước (Dry-run) trước khi xác nhận nhập lên Supabase.
+
+---
+
+## Nâng cấp v1.5.0: Kích hoạt Sổ quỹ "Chi và thu" (`cashflow_entries`)
+Nếu bạn đã cài đặt Supabase từ phiên bản trước (`v1.3.0` / `v1.4.0`), chỉ cần chạy thêm migration cho bảng `cashflow_entries`:
+1. Trong Supabase Project, chọn **SQL Editor** → **New query**.
+2. Mở file [`supabase/migration_v1.5.0_cashflow.sql`](./supabase/migration_v1.5.0_cashflow.sql), sao chép toàn bộ nội dung và dán vào SQL Editor.
+3. Nhấn **Run** (hoặc `Ctrl + Enter`). Kết quả `Success. No rows returned` là hoàn tất tạo bảng `cashflow_entries`, phân quyền RLS (Quản lý sửa/xóa mọi dòng; Lễ tân chỉ sửa/xóa phiếu do mình tạo trong hôm nay hoặc hôm qua) và kích hoạt đồng bộ Realtime.
+
+> **Lưu ý:** Nếu bạn cài mới hoàn toàn từ `v1.5.0`, file [`supabase/schema.sql`](./supabase/schema.sql) đã bao gồm sẵn bảng `cashflow_entries`.

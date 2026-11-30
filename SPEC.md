@@ -1,13 +1,13 @@
-# HW Manager — Specification (`SPEC.md` · v1.4.0)
+# HW Manager — Specification (`SPEC.md` · v1.5.0)
 
 **Product:** HW Manager — Kickboxing Gym Operations Desktop App  
 **Target Platform:** Windows 10 / 11 (x64), Multi-PC Cloud Sync via Supabase  
-**Version:** `1.4.0`  
+**Version:** `1.5.0`  
 **Privileges:** Standard User Only (`perMachine: false`, zero UAC elevation, storage strictly in `%AppData%\hw-manager\`)
 
 ---
 
-## 1. Scope, Architecture & Modules (v1.4.0)
+## 1. Scope, Architecture & Modules (v1.5.0)
 
 ### Cloud Sync, Auth & Role-Based Access Control (`v1.3.0`)
 - **Supabase Backend (`supabase/schema.sql`, `SUPABASE_SETUP.md`):**
@@ -23,7 +23,12 @@
   - `receptionist` (Lễ tân): `QUẢN TRỊ (ADMIN)` hidden in `Sidebar` & `TopHeader` with route guards; sensitive API keys & CSV Importer hidden in `SettingsView` and write-protected in `hw:save-config`.
 
 ### Active Modules
-1. **Học viên & Gói tập (`members-packages` — NEW in v1.4.0)**
+1. **Chi và thu (`finance-ledger` — NEW in v1.5.0)**
+   - **Supabase Schema (`supabase/migration_v1.5.0_cashflow.sql` & `supabase/schema.sql`):** `public.cashflow_entries` table (exact integer VND `BIGINT > 0`, `entry_type IN ('Thu', 'Chi')`, `category`, `payment_source`, audit fields), indexes on `(entry_date DESC, created_at DESC)` and `(entry_type, entry_date)`, `updated_at` trigger, `supabase_realtime` publication, and RLS (all active users `SELECT`/`INSERT`; `UPDATE`/`DELETE` for Admin or active owner within today/yesterday).
+   - **Shared Domain Engine & CSV Importer (`src/shared/cashflow-helpers.ts`, `src/main/core/supabase/cashflow-csv-importer.ts`):** Gym-tailored Thu/Chi categories, 6 quick-fill presets, `computeDailyNetMap`, `computeCashflowSummary`, `inferCategoryFromDescription`, `formatVnd`/`parseVndInput` (supports thousand separators and scientific notation), plus dual-format legacy CSV parser (Format A unified T9–T11 / App export + Format B side-by-side T6–T8 with inherited blank dates, fallback Month/Year, `×1.000` detection & duplicate flagging).
+   - **Main Service, IPC & Realtime (`src/main/core/supabase/cashflow-service.ts`, `realtime-service.ts`):** `cashflow:list-month`, `cashflow:create`, `cashflow:update`, `cashflow:delete`, `cashflow:export-csv`, Admin-only `cashflow:preview-csv-import` & `cashflow:commit-csv-import`, and 300ms-debounced `cashflow:realtime-update`.
+   - **UI (`src/renderer/src/modules/cashflow/`):** Month/Year navigator, 3 KPI cards (`TỔNG THU`, `TỔNG CHI`, `DOANH THU THUẦN`), `QuickCashflowForm` (presets, live VND formatting, `Ctrl+Enter`), `CashflowLedgerTab` (filters, grouped daily net column, sticky summary footer, role-aware edit/delete), `CashflowBreakdownTab` (ranked category progress bars + daily cashflow table), `EditCashflowModal`, and Admin-only `CashflowCsvImportModal`.
+2. **Học viên & Gói tập (`members-packages` — v1.4.0)**
    - **Shared Domain Engine (`src/shared/member-helpers.ts`):** Deterministic `resolvePrimaryPackage` (prefers valid active/paused package, falls back to newest historical), `computeMemberStatus` (`Đang hoạt động` | `Sắp hết hạn` | `Bảo lưu` | `Hết buổi` | `Hết hạn` | `Chưa có gói`, `isChallengeConversionCandidate`), and UTC+7-safe date math (`calculatePackageEndDate`, `calculateRenewalStartDate`, `calculatePausedEndDate`).
    - **Main Service & IPC (`src/main/core/supabase/member-service.ts`):** Zero manual DB migrations — operates strictly on existing `members`, `member_packages`, `member_checkins`, `coaches`, `next_member_code` RPC, and `supabase_realtime`. Enforces Admin-only RBAC on package edit/delete and member deletion (with friendly FK protection message).
    - **UI (`src/renderer/src/modules/members/`):** `Danh sách học viên` (4 quick-filter KPI cards, search/status/package filters, 1 row per unique `Mã KH`, UTF-8 BOM CSV export), `Theo dõi hết hạn & Gia hạn` (3 actionable sales segments: `Cần gia hạn gấp`, `Challenge cần chuyển đổi`, `Đã hết hạn / Hết buổi`), slide-over `MemberDetailDrawer` (profile inline edit, current package highlight, package timeline, 30 recent check-ins), and 3 focused modals (`RegisterMemberModal`, `RenewPackageModal`, `PausePackageModal`). Strictly uses the 7 official `MEMBER` packages (no `PT 1:1` creation) and excludes `HLV Thắng` from coach dropdowns.
@@ -39,7 +44,6 @@
    - Backward-compatible `config.json` extended with `supabaseUrl` and `supabaseAnonKey` (masked in logs), plus RBAC-aware view for Admin vs Receptionist.
 
 ### Upcoming Placeholders (`Coming Soon`)
-5. **Chi và thu (`finance-ledger`)**
 6. **Kiểm kê nước (`water-inventory`)**
 7. **Bảng chấm công (`admin-attendance`)** — *Admin only*
 8. **Doanh thu (`admin-revenue`)** — *Admin only*

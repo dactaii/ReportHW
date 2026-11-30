@@ -15,6 +15,7 @@ import type { AppConfig } from '@shared/types'
 import { ConfigStore } from './core/config-store'
 import { RollingLogger } from './core/logger'
 import { SupabaseAuthService } from './core/supabase/auth-service'
+import { CashflowService } from './core/supabase/cashflow-service'
 import { CheckinService } from './core/supabase/checkin-service'
 import { SupabaseClientManager } from './core/supabase/client-manager'
 import { MemberService } from './core/supabase/member-service'
@@ -241,6 +242,11 @@ if (!gotLock) {
       authService,
       logger
     })
+    const cashflowService = new CashflowService({
+      clientManager: supabaseClientManager,
+      authService,
+      logger
+    })
 
     const offAuthState = authService.onAuthStateChanged((state) => {
       if (state.authenticated) {
@@ -258,6 +264,7 @@ if (!gotLock) {
       realtimeService,
       checkinService,
       memberService,
+      cashflowService,
       getMainWindow: () => mainWindow,
       onConfigUpdated: (updated) => {
         currentConfig = updated

@@ -1,8 +1,12 @@
 import { contextBridge, ipcRenderer, webUtils } from 'electron'
 import type {
   AppConfig,
+  CashflowCsvPreviewRequest,
+  CashflowEntryRecord,
+  CashflowRealtimeEvent,
   CheckinHistoryFilters,
   CheckinRealtimeEvent,
+  CreateCashflowEntryPayload,
   CreateMemberCheckinPayload,
   CreateMemberWithPackagePayload,
   CreateTrialCheckinPayload,
@@ -14,6 +18,7 @@ import type {
   MemberSummaryItem,
   ModuleId,
   MonthlyAttendanceMatrix,
+  ParsedCashflowCsvEntry,
   PauseOrResumePackagePayload,
   QuickCreateMemberPayload,
   RenewOrUpgradePackagePayload,
@@ -21,6 +26,7 @@ import type {
   ScanRequest,
   SupabaseConnectionStatus,
   UnifiedCheckinHistoryItem,
+  UpdateCashflowEntryPayload,
   UpdateMemberCheckinPayload,
   UpdateMemberProfilePayload,
   UpdatePackageAdminPayload,
@@ -177,7 +183,39 @@ const hwApi: HwDesktopApi & { getPathForFile: (file: File) => string } = {
   deleteMemberAdmin: (memberId: string) =>
     ipcRenderer.invoke('hw:members-delete-member-admin', memberId),
   exportMembersCsv: (rows: MemberSummaryItem[], defaultFilename?: string) =>
-    ipcRenderer.invoke('hw:members-export-csv', rows, defaultFilename)
+    ipcRenderer.invoke('hw:members-export-csv', rows, defaultFilename),
+
+  // Cashbook / Expenses & Income Module ("Chi và thu", v1.5.0)
+  onCashflowRealtimeUpdate: (callback: (event: CashflowRealtimeEvent) => void) => {
+    const handler = (
+      _event: Electron.IpcRendererEvent,
+      payload: CashflowRealtimeEvent
+    ): void => {
+      callback(payload)
+    }
+    ipcRenderer.on('cashflow:realtime-update', handler)
+    return () => {
+      ipcRenderer.removeListener('cashflow:realtime-update', handler)
+    }
+  },
+  listCashflowMonth: (params: { year: number; month: number; sortOrder?: 'desc' | 'asc' }) =>
+    ipcRenderer.invoke('cashflow:list-month', params),
+  createCashflowEntry: (payload: CreateCashflowEntryPayload) =>
+    ipcRenderer.invoke('cashflow:create', payload),
+  updateCashflowEntry: (id: string, patch: UpdateCashflowEntryPayload) =>
+    ipcRenderer.invoke('cashflow:update', id, patch),
+  deleteCashflowEntry: (id: string) => ipcRenderer.invoke('cashflow:delete', id),
+  exportCashflowCsv: (
+    entries: CashflowEntryRecord[],
+    dailyNetMap: Record<string, number>,
+    defaultFilename?: string
+  ) => ipcRenderer.invoke('cashflow:export-csv', entries, dailyNetMap, defaultFilename),
+  previewCashflowCsvImport: (request: CashflowCsvPreviewRequest) =>
+    ipcRenderer.invoke('cashflow:preview-csv-import', request),
+  commitCashflowCsvImport: (
+    entries: ParsedCashflowCsvEntry[],
+    options?: { skipDuplicates?: boolean }
+  ) => ipcRenderer.invoke('cashflow:commit-csv-import', entries, options)
 }
 
 contextBridge.exposeInMainWorld('hwApi', hwApi)

@@ -100,7 +100,6 @@ export function Sidebar({
               icon={Wallet}
               label="Chi và thu"
               active={activeModule === 'finance-ledger'}
-              soon
               collapsed={collapsed}
               onClick={() => onSelectModule('finance-ledger')}
             />

@@ -1,4 +1,9 @@
 import type {
+  CashflowEntryType,
+  CashflowSummary,
+  PaymentSource
+} from './cashflow-helpers'
+import type {
   MemberCheckinStatus,
   PackageStatus,
   ServiceType,
@@ -402,6 +407,114 @@ export interface CheckinRealtimeEvent {
   timestamp: string
 }
 
+export interface CashflowRealtimeEvent {
+  table: 'cashflow_entries'
+  eventType: string
+  timestamp: string
+}
+
+export interface CashflowEntryRecord {
+  id: string
+  entryDate: string // YYYY-MM-DD
+  entryType: CashflowEntryType
+  description: string
+  category: string
+  amount: number // exact integer VND > 0
+  paymentSource: PaymentSource | string
+  notes: string | null
+  createdBy: string | null
+  createdByName: string | null
+  updatedAt: string
+  createdAt: string
+}
+
+export interface CashflowMonthResult {
+  year: number
+  month: number
+  entries: CashflowEntryRecord[]
+  summary: CashflowSummary
+  dailyNetMap: Record<string, number>
+}
+
+export interface CreateCashflowEntryPayload {
+  entryDate: string
+  entryType: CashflowEntryType
+  description: string
+  category?: string
+  amount: number
+  paymentSource?: PaymentSource | string
+  notes?: string | null
+}
+
+export interface UpdateCashflowEntryPayload {
+  entryDate?: string
+  entryType?: CashflowEntryType
+  description?: string
+  category?: string
+  amount?: number
+  paymentSource?: PaymentSource | string
+  notes?: string | null
+}
+
+export interface CashflowCsvImportFile {
+  fileName: string
+  content: string
+}
+
+export interface CashflowCsvPreviewRequest {
+  files: CashflowCsvImportFile[]
+  fallbackYear?: number
+  fallbackMonth?: number
+  multiplyBy1000?: boolean
+}
+
+export interface ParsedCashflowCsvEntry {
+  entryDate: string
+  entryType: CashflowEntryType
+  description: string
+  category: string
+  amount: number
+  paymentSource: string
+  notes: string | null
+  sourceFile: string
+  isDuplicate: boolean
+}
+
+export interface CashflowCsvFileReport {
+  fileName: string
+  detectedFormat: 'unified' | 'side-by-side' | 'unknown'
+  rowCount: number
+  incomeCount: number
+  expenseCount: number
+  suggestMultiplyBy1000: boolean
+  needsFallbackMonthYear: boolean
+  inferredMonth?: number
+  inferredYear?: number
+}
+
+export interface CashflowCsvPreviewResult {
+  entries: ParsedCashflowCsvEntry[]
+  fileReports: CashflowCsvFileReport[]
+  totalIncome: number
+  totalExpense: number
+  netCashflow: number
+  incomeCount: number
+  expenseCount: number
+  duplicateCount: number
+  suggestMultiplyBy1000: boolean
+  appliedMultiplyBy1000: boolean
+  needsFallbackMonthYear: boolean
+  warnings: string[]
+}
+
+export interface CashflowCsvCommitResult {
+  success: boolean
+  importedCount: number
+  skippedDuplicates: number
+  warnings: string[]
+  errorMessage?: string
+}
+
 export interface LegacyCsvFilesPayload {
   ttkhCsv?: string
   checkinCsv?: string
@@ -723,4 +836,32 @@ export interface HwDesktopApi {
   deletePackageAdmin(packageId: string): Promise<ServiceActionResult>
   deleteMemberAdmin(memberId: string): Promise<ServiceActionResult>
   exportMembersCsv(rows: MemberSummaryItem[], defaultFilename?: string): Promise<CsvExportResult>
+
+  // Cashbook / Expenses & Income Module ("Chi và thu", v1.5.0)
+  onCashflowRealtimeUpdate(callback: (event: CashflowRealtimeEvent) => void): () => void
+  listCashflowMonth(params: {
+    year: number
+    month: number
+    sortOrder?: 'desc' | 'asc'
+  }): Promise<ServiceActionResult<CashflowMonthResult>>
+  createCashflowEntry(
+    payload: CreateCashflowEntryPayload
+  ): Promise<ServiceActionResult<CashflowEntryRecord>>
+  updateCashflowEntry(
+    id: string,
+    patch: UpdateCashflowEntryPayload
+  ): Promise<ServiceActionResult<CashflowEntryRecord>>
+  deleteCashflowEntry(id: string): Promise<ServiceActionResult>
+  exportCashflowCsv(
+    entries: CashflowEntryRecord[],
+    dailyNetMap: Record<string, number>,
+    defaultFilename?: string
+  ): Promise<CsvExportResult>
+  previewCashflowCsvImport(
+    request: CashflowCsvPreviewRequest
+  ): Promise<ServiceActionResult<CashflowCsvPreviewResult>>
+  commitCashflowCsvImport(
+    entries: ParsedCashflowCsvEntry[],
+    options?: { skipDuplicates?: boolean }
+  ): Promise<CashflowCsvCommitResult>
 }
