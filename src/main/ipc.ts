@@ -16,6 +16,8 @@ import type {
   CreateInventoryTransactionPayload,
   CreateMemberCheckinPayload,
   CreateMemberWithPackagePayload,
+  CreateRefundVoucherPayload,
+  CreateRevenueOrderPayload,
   CreateTrialCheckinPayload,
   CredentialsImportResult,
   CsvExportResult,
@@ -26,6 +28,7 @@ import type {
   LeadRow,
   LegacyCsvFilesPayload,
   LegacyCsvPreviewResult,
+  MarkRefundPaidPayload,
   MemberSummaryItem,
   MonthlyAttendanceMatrix,
   ParsedCashflowCsvEntry,
@@ -35,6 +38,9 @@ import type {
   PayrollExportScope,
   QuickCreateMemberPayload,
   RenewOrUpgradePackagePayload,
+  RevenueCsvImportFilesPayload,
+  RevenueCsvPreviewResult,
+  RevenueExportScope,
   ScanRequest,
   SettingsSnapshot,
   UnifiedCheckinHistoryItem,
@@ -46,10 +52,14 @@ import type {
   UpdateMemberCheckinPayload,
   UpdateMemberProfilePayload,
   UpdatePackageAdminPayload,
+  UpdatePackagePricePayload,
+  UpdateRefundVoucherPayload,
+  UpdateRevenueOrderPayload,
   UpdateTrialCheckinPayload,
   UpsertAttendanceCellPayload,
   UpsertPayrollAdjustmentPayload,
   UpsertPayrollMonthConfigPayload,
+  UpsertRevenueFunnelPayload,
   WeeklyScheduleFilters
 } from '@shared/types'
 import type { ConfigStore } from './core/config-store'
@@ -98,6 +108,14 @@ import {
   type PayrollService
 } from './core/supabase/payroll-service'
 import type { SupabaseRealtimeService } from './core/supabase/realtime-service'
+import {
+  commitRevenueCsvImport,
+  previewRevenueCsvImport
+} from './core/supabase/revenue-csv-importer'
+import {
+  buildRevenueCsvContent,
+  type RevenueService
+} from './core/supabase/revenue-service'
 
 export interface RegisterIpcOptions {
   configStore: ConfigStore
@@ -110,6 +128,7 @@ export interface RegisterIpcOptions {
   cashflowService: CashflowService
   inventoryService: InventoryService
   payrollService: PayrollService
+  revenueService: RevenueService
   getMainWindow: () => BrowserWindow | null
   onConfigUpdated: (config: AppConfig) => void
 }
@@ -126,6 +145,7 @@ export function registerIpcHandlers(options: RegisterIpcOptions): () => void {
     cashflowService,
     inventoryService,
     payrollService,
+    revenueService,
     getMainWindow,
     onConfigUpdated
   } = options
@@ -187,6 +207,15 @@ export function registerIpcHandlers(options: RegisterIpcOptions): () => void {
     const win = getMainWindow()
     if (win && !win.isDestroyed()) {
       win.webContents.send('payroll:realtime-update', event)
+    }
+  })
+
+  const unsubscribeRevenueRealtimeUpdate = realtimeService.onRevenueUpdate((event) => {
+    const user = authService.getCurrentUser()
+    if (!user || !isAdminRole(user.role)) return
+    const win = getMainWindow()
+    if (win && !win.isDestroyed()) {
+      win.webContents.send('revenue:realtime-update', event)
     }
   })
 
@@ -1309,6 +1338,217 @@ export function registerIpcHandlers(options: RegisterIpcOptions): () => void {
     }
   )
 
+  // --------------------------------------------------------------------------
+  // v1.8.0 Revenue, Tuition Orders, Challenge Refunds & Funnel ("Doanh thu")
+  // STRICTLY ADMIN-ONLY: Every single handler enforces requireAdmin()
+  // --------------------------------------------------------------------------
+
+  ipcMain.handle('revenue:get-overview', async (_event, params: { yearMonth: string }) => {
+    const check = requireAdmin()
+    if (!check.ok) return { success: false, errorMessage: check.errorMessage }
+    return revenueService.getOverview(params.yearMonth)
+  })
+
+  ipcMain.handle('revenue:create-order', async (_event, payload: CreateRevenueOrderPayload) => {
+    const check = requireAdmin()
+    if (!check.ok) return { success: false, errorMessage: check.errorMessage }
+    return revenueService.createOrder(payload)
+  })
+
+  ipcMain.handle(
+    'revenue:update-order',
+    async (_event, id: string, patch: UpdateRevenueOrderPayload) => {
+      const check = requireAdmin()
+      if (!check.ok) return { success: false, errorMessage: check.errorMessage }
+      return revenueService.updateOrder(id, patch)
+    }
+  )
+
+  ipcMain.handle('revenue:delete-order', async (_event, id: string) => {
+    const check = requireAdmin()
+    if (!check.ok) return { success: false, errorMessage: check.errorMessage }
+    return revenueService.deleteOrder(id)
+  })
+
+  ipcMain.handle(
+    'revenue:mark-installment2-paid',
+    async (_event, params: { orderId: string; paidDate: string }) => {
+      const check = requireAdmin()
+      if (!check.ok) return { success: false, errorMessage: check.errorMessage }
+      return revenueService.markInstallment2Paid(params.orderId, params.paidDate)
+    }
+  )
+
+  ipcMain.handle(
+    'revenue:create-refund-voucher',
+    async (_event, payload: CreateRefundVoucherPayload) => {
+      const check = requireAdmin()
+      if (!check.ok) return { success: false, errorMessage: check.errorMessage }
+      return revenueService.createRefundVoucher(payload)
+    }
+  )
+
+  ipcMain.handle(
+    'revenue:update-refund-voucher',
+    async (_event, id: string, patch: UpdateRefundVoucherPayload) => {
+      const check = requireAdmin()
+      if (!check.ok) return { success: false, errorMessage: check.errorMessage }
+      return revenueService.updateRefundVoucher(id, patch)
+    }
+  )
+
+  ipcMain.handle('revenue:delete-refund-voucher', async (_event, id: string) => {
+    const check = requireAdmin()
+    if (!check.ok) return { success: false, errorMessage: check.errorMessage }
+    return revenueService.deleteRefundVoucher(id)
+  })
+
+  ipcMain.handle('revenue:mark-refund-paid', async (_event, payload: MarkRefundPaidPayload) => {
+    const check = requireAdmin()
+    if (!check.ok) return { success: false, errorMessage: check.errorMessage }
+    return revenueService.markRefundPaid(payload)
+  })
+
+  ipcMain.handle(
+    'revenue:update-package-price',
+    async (_event, payload: UpdatePackagePricePayload) => {
+      const check = requireAdmin()
+      if (!check.ok) return { success: false, errorMessage: check.errorMessage }
+      return revenueService.updatePackagePrice(payload)
+    }
+  )
+
+  ipcMain.handle(
+    'revenue:upsert-funnel-stats',
+    async (_event, payload: UpsertRevenueFunnelPayload) => {
+      const check = requireAdmin()
+      if (!check.ok) return { success: false, errorMessage: check.errorMessage }
+      return revenueService.upsertFunnelStats(payload)
+    }
+  )
+
+  ipcMain.handle(
+    'revenue:export-csv',
+    async (
+      _event,
+      params: { yearMonth: string; scope: RevenueExportScope; defaultFilename?: string }
+    ): Promise<CsvExportResult> => {
+      const check = requireAdmin()
+      if (!check.ok) return { success: false, errorMessage: check.errorMessage }
+
+      const overviewRes = await revenueService.getOverview(params.yearMonth)
+      if (!overviewRes.success || !overviewRes.data) {
+        return {
+          success: false,
+          errorMessage: overviewRes.errorMessage ?? 'Không thể tải dữ liệu Doanh thu để xuất CSV.'
+        }
+      }
+
+      const { content, rowCount } = buildRevenueCsvContent(params.scope, overviewRes.data)
+      if (rowCount === 0) {
+        return { success: false, errorMessage: 'Chưa có dữ liệu để xuất CSV.' }
+      }
+
+      const scopeNames: Record<RevenueExportScope, string> = {
+        monthly_summary: 'tong-hop-doanh-thu',
+        orders: 'so-don-hoc-vien',
+        refunds: 'phieu-chi-hoan-tien'
+      }
+      const fallbackName =
+        params.defaultFilename ?? `hw-${scopeNames[params.scope]}-${params.yearMonth}.csv`
+
+      return saveCsvDialog({
+        title: 'Xuất báo cáo Doanh thu ra file CSV',
+        defaultPath: fallbackName,
+        content,
+        rowCount,
+        getMainWindow,
+        logger
+      })
+    }
+  )
+
+  ipcMain.handle(
+    'revenue:preview-csv-import',
+    async (_event, files: RevenueCsvImportFilesPayload) => {
+      const check = requireAdmin()
+      if (!check.ok) return { success: false, errorMessage: check.errorMessage }
+      try {
+        const preview = previewRevenueCsvImport(files)
+        return { success: true, data: preview }
+      } catch (err) {
+        const msg = err instanceof Error ? err.message : String(err)
+        logger.warn('RevenueCsvImporter', `Lỗi xem trước CSV Doanh thu: ${msg}`)
+        return { success: false, errorMessage: msg }
+      }
+    }
+  )
+
+  ipcMain.handle(
+    'revenue:commit-csv-import',
+    async (_event, preview: RevenueCsvPreviewResult) => {
+      const check = requireAdmin()
+      if (!check.ok) {
+        return {
+          success: false,
+          importedOrders: 0,
+          importedRefunds: 0,
+          linkedMembers: 0,
+          warnings: [],
+          errorMessage: check.errorMessage
+        }
+      }
+
+      const client = supabaseClientManager.getClientOrNull()
+      if (!client) {
+        return {
+          success: false,
+          importedOrders: 0,
+          importedRefunds: 0,
+          linkedMembers: 0,
+          warnings: [],
+          errorMessage: 'Chưa cấu hình máy chủ Supabase.'
+        }
+      }
+
+      const net = await checkInternetConnectivity({ timeoutMs: 2500 })
+      if (!net.online) {
+        return {
+          success: false,
+          importedOrders: 0,
+          importedRefunds: 0,
+          linkedMembers: 0,
+          warnings: [],
+          errorMessage: net.errorMessage ?? 'Không có kết nối Internet.'
+        }
+      }
+
+      try {
+        const result = await commitRevenueCsvImport(
+          client,
+          preview,
+          authService.getCurrentUser()
+        )
+        if (result.success) {
+          logger.info(
+            'RevenueCsvImporter',
+            `Đã nhập CSV Doanh thu: ${result.importedOrders} đơn (${result.linkedMembers} liên kết HV), ${result.importedRefunds} phiếu chi hoàn tiền.`
+          )
+        }
+        return result
+      } catch (err) {
+        return {
+          success: false,
+          importedOrders: 0,
+          importedRefunds: 0,
+          linkedMembers: 0,
+          warnings: [],
+          errorMessage: err instanceof Error ? err.message : String(err)
+        }
+      }
+    }
+  )
+
   return () => {
     unsubscribeLogger()
     unsubscribeSupabaseStatus()
@@ -1316,6 +1556,7 @@ export function registerIpcHandlers(options: RegisterIpcOptions): () => void {
     unsubscribeCashflowRealtimeUpdate()
     unsubscribeInventoryRealtimeUpdate()
     unsubscribePayrollRealtimeUpdate()
+    unsubscribeRevenueRealtimeUpdate()
     activeScanController?.abort()
   }
 }

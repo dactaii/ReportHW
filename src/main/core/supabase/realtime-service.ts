@@ -6,6 +6,8 @@ import type {
   InventoryRealtimeTable,
   PayrollRealtimeEvent,
   PayrollRealtimeTable,
+  RevenueRealtimeEvent,
+  RevenueRealtimeTable,
   SupabaseConnectionStatus
 } from '@shared/types'
 import type { RollingLogger } from '../logger'
@@ -33,6 +35,13 @@ const WATCHED_PAYROLL_TABLES: readonly PayrollRealtimeTable[] = [
   'payroll_adjustments'
 ] as const
 
+const WATCHED_REVENUE_TABLES: readonly RevenueRealtimeTable[] = [
+  'package_prices',
+  'revenue_orders',
+  'refund_vouchers',
+  'revenue_funnel_stats'
+] as const
+
 type WatchedCheckinTable = (typeof WATCHED_CHECKIN_TABLES)[number]
 
 export class SupabaseRealtimeService {
@@ -48,12 +57,15 @@ export class SupabaseRealtimeService {
   private pendingInventoryEvent: InventoryRealtimeEvent | null = null
   private payrollDebounceTimer: NodeJS.Timeout | null = null
   private pendingPayrollEvent: PayrollRealtimeEvent | null = null
+  private revenueDebounceTimer: NodeJS.Timeout | null = null
+  private pendingRevenueEvent: RevenueRealtimeEvent | null = null
 
   private readonly onStatusListeners = new Set<(status: SupabaseConnectionStatus) => void>()
   private readonly onUpdateListeners = new Set<(event: CheckinRealtimeEvent) => void>()
   private readonly onCashflowUpdateListeners = new Set<(event: CashflowRealtimeEvent) => void>()
   private readonly onInventoryUpdateListeners = new Set<(event: InventoryRealtimeEvent) => void>()
   private readonly onPayrollUpdateListeners = new Set<(event: PayrollRealtimeEvent) => void>()
+  private readonly onRevenueUpdateListeners = new Set<(event: RevenueRealtimeEvent) => void>()
 
   constructor(clientManager: SupabaseClientManager, logger: RollingLogger) {
     this.clientManager = clientManager
@@ -87,6 +99,11 @@ export class SupabaseRealtimeService {
   onPayrollUpdate(callback: (event: PayrollRealtimeEvent) => void): () => void {
     this.onPayrollUpdateListeners.add(callback)
     return () => this.onPayrollUpdateListeners.delete(callback)
+  }
+
+  onRevenueUpdate(callback: (event: RevenueRealtimeEvent) => void): () => void {
+    this.onRevenueUpdateListeners.add(callback)
+    return () => this.onRevenueUpdateListeners.delete(callback)
   }
 
   private setStatus(next: SupabaseConnectionStatus): void {
@@ -205,6 +222,32 @@ export class SupabaseRealtimeService {
     }, 300)
   }
 
+  private scheduleRevenueEmit(table: RevenueRealtimeTable, eventType: string): void {
+    this.pendingRevenueEvent = {
+      table,
+      eventType,
+      timestamp: new Date().toISOString()
+    }
+
+    if (this.revenueDebounceTimer) {
+      clearTimeout(this.revenueDebounceTimer)
+    }
+
+    this.revenueDebounceTimer = setTimeout(() => {
+      const payload = this.pendingRevenueEvent
+      this.pendingRevenueEvent = null
+      this.revenueDebounceTimer = null
+      if (!payload) return
+      for (const cb of this.onRevenueUpdateListeners) {
+        try {
+          cb(payload)
+        } catch {
+          // Ignore subscriber error
+        }
+      }
+    }, 300)
+  }
+
   async start(options?: { isAdmin?: boolean }): Promise<void> {
     await this.stop()
 
@@ -245,7 +288,7 @@ export class SupabaseRealtimeService {
       )
     }
 
-    // Strictly Admin-Only payroll & HR realtime subscriptions
+    // Strictly Admin-Only payroll & revenue realtime subscriptions
     if (options?.isAdmin) {
       for (const table of WATCHED_PAYROLL_TABLES) {
         channel.on(
@@ -253,6 +296,15 @@ export class SupabaseRealtimeService {
           { event: '*', schema: 'public', table },
           (payload) => {
             this.schedulePayrollEmit(table, payload.eventType ?? 'UPDATE')
+          }
+        )
+      }
+      for (const table of WATCHED_REVENUE_TABLES) {
+        channel.on(
+          'postgres_changes',
+          { event: '*', schema: 'public', table },
+          (payload) => {
+            this.scheduleRevenueEmit(table, payload.eventType ?? 'UPDATE')
           }
         )
       }
@@ -300,6 +352,12 @@ export class SupabaseRealtimeService {
       this.payrollDebounceTimer = null
     }
     this.pendingPayrollEvent = null
+
+    if (this.revenueDebounceTimer) {
+      clearTimeout(this.revenueDebounceTimer)
+      this.revenueDebounceTimer = null
+    }
+    this.pendingRevenueEvent = null
 
     if (this.channel) {
       const client = this.clientManager.getClientOrNull()

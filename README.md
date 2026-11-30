@@ -1,9 +1,16 @@
-# HW Manager (v1.7.0)
+# HW Manager (v1.8.0)
 
-Ứng dụng Desktop (**Windows 10/11 x64**) hỗ trợ quản lý vận hành phòng tập Kickboxing với giao diện **Enterprise Bright Dashboard (`v1.7.0`)**, đồng bộ đám mây **thời gian thực (Supabase Realtime)** và **phân quyền vai trò (RBAC)** giữa máy tính **Quản lý (`admin`)** và máy tính **Lễ tân (`receptionist`)**.
+Ứng dụng Desktop (**Windows 10/11 x64**) hỗ trợ quản lý vận hành phòng tập Kickboxing với giao diện **Enterprise Bright Dashboard (`v1.8.0`)**, đồng bộ đám mây **thời gian thực (Supabase Realtime)** và **phân quyền vai trò (RBAC)** giữa máy tính **Quản lý (`admin`)** và máy tính **Lễ tân (`receptionist`)**.
 
-## Tính năng nổi bật (v1.7.0)
-- **Bảng chấm công, Tính lương & Danh bạ nhân sự (`v1.7.0` — Chỉ dành riêng cho Quản lý `admin`, thay thế 14 tab Google Sheets `HW Bảng chấm công`):**
+## Tính năng nổi bật (v1.8.0)
+- **Doanh thu, Sổ đơn học viên, Hoàn tiền Challenge & Phễu chuyển đổi (`v1.8.0` — Chỉ dành riêng cho Quản lý `admin`, thay thế 6 tab Google Sheets `HW Doanh thu`):**
+  - **Bảo mật tuyệt đối 3 lớp (UI + IPC `requireAdmin()` + Supabase RLS `public.is_admin()`):** Toàn bộ doanh thu, hoa hồng, công nợ 2 đợt, voucher và phiếu chi hoàn tiền hoàn toàn ẩn và bị khóa khỏi tài khoản Lễ tân.
+  - **3 Tab tài chính chuyên sâu đồng bộ Realtime:**
+    - *Báo cáo Doanh thu:* 6 thẻ KPI (`DT Hoa hồng`, `Chi phí hoàn tiền`, `DT Thực nhận`, `Số đơn`, `Voucher`, `DT TB/Đơn`), thanh cảnh báo công nợ Đợt 2 & phiếu chờ chi 1 chạm, bảng tổng hợp đa tháng (nhấn chọn nhanh từng tháng) và biểu đồ **Phễu chuyển đổi 4 bước** (`Mess → Trial → Challenge → Lên gói chính thức`, tự đếm Trial từ Check-in).
+    - *Sổ đơn & Công nợ:* Bộ lọc đa tiêu chí (`Tháng đang chọn` / `Tất cả`, `Chỉ Challenge`, `Còn nợ Đợt 2`, `Đã Pass`, `Có Voucher`, theo gói), nút **Thu Đợt 2** 1 chạm, hỗ trợ đồng bộ 1 chạm tạo hồ sơ & gói tập vào mục *Học viên & Gói tập* khi ghi nhận đơn mới.
+    - *Phiếu chi hoàn tiền:* Tự động sinh mã `PC-xxx` an toàn (RPC `next_refund_voucher_code`), nút **Xác nhận đã chi** 1 chạm kèm tùy chọn đồng bộ tự động tạo phiếu Chi sang sổ *Chi và thu*, và bảng tổng hợp hoàn tiền theo tháng.
+  - **Bảng giá 7 gói chính thức (`MEMBER`), Xuất CSV & Nhập CSV cũ:** Chỉnh sửa trực tiếp bảng giá 7 gói `MEMBER`, xuất CSV UTF-8 BOM, và nhập dữ liệu cũ từ `TTKH_TongHop.csv` & `PhieuChi_HoanTien.csv` (tự động sửa ngày serial Excel `46325`/`46350`, bỏ dòng trống `FALSE`, upsert mã `PC-xxx` không trùng lặp).
+- **Bảng chấm công, Tính lương & Danh bạ nhân sự (`v1.7.0` / `v1.7.1` — Chỉ dành riêng cho Quản lý `admin`, thay thế 14 tab Google Sheets `HW Bảng chấm công`):**
   - **Bảo mật tuyệt đối 3 lớp (UI + IPC `requireAdmin()` + Supabase RLS `public.is_admin()`):** Tài khoản Lễ tân hoàn toàn không thấy và không thể truy vấn/ghi dữ liệu lương, số tài khoản ngân hàng hay bảng chấm công.
   - **3 Tab chuyên sâu đồng bộ Realtime:**
     - *Bảng chấm công tháng:* Ma trận cố định cột trái (`STT`, `Mã NV`, `Họ và Tên`, `Chức vụ`) × ngày 1..31 (tô nổi Chủ Nhật & Hôm nay) × cột tổng hợp sống bên phải (`Tổng x`, `N`, `OT1`, `TC1`, `Lễ`, `Công quy đổi`). Hỗ trợ 2 chế độ nhập siêu nhanh (`Cọ tô nhanh` 1 chạm + `Chọn từng ô` / chuột phải), nút `Điền OFF Chủ Nhật` 1 chạm, lọc nhân sự đã nghỉ và `Khóa tháng`.
@@ -77,5 +84,5 @@ npm.cmd run build:win
 ```
 
 Kết quả xuất ra tại thư mục `dist/`:
-1. `HW-Manager-Setup-1.7.0-x64.exe` — Bộ cài đặt **NSIS** chuẩn người dùng thường (`perMachine: false`, không cần quyền Admin).
-2. `HW-Manager-Portable-1.7.0-x64.exe` — Bản **Portable** chạy ngay không cần cài đặt.
+1. `HW-Manager-Setup-1.8.0-x64.exe` — Bộ cài đặt **NSIS** chuẩn người dùng thường (`perMachine: false`, không cần quyền Admin).
+2. `HW-Manager-Portable-1.8.0-x64.exe` — Bản **Portable** chạy ngay không cần cài đặt.

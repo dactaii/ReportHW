@@ -15,6 +15,8 @@ import type {
   CreateInventoryTransactionPayload,
   CreateMemberCheckinPayload,
   CreateMemberWithPackagePayload,
+  CreateRefundVoucherPayload,
+  CreateRevenueOrderPayload,
   CreateTrialCheckinPayload,
   HwDesktopApi,
   InventoryCsvImportFilesPayload,
@@ -26,6 +28,7 @@ import type {
   LegacyCsvFilesPayload,
   LegacyCsvPreviewResult,
   LogEntry,
+  MarkRefundPaidPayload,
   MemberSummaryItem,
   ModuleId,
   MonthlyAttendanceMatrix,
@@ -37,6 +40,10 @@ import type {
   PayrollRealtimeEvent,
   QuickCreateMemberPayload,
   RenewOrUpgradePackagePayload,
+  RevenueCsvImportFilesPayload,
+  RevenueCsvPreviewResult,
+  RevenueExportScope,
+  RevenueRealtimeEvent,
   ScanProgressEvent,
   ScanRequest,
   SupabaseConnectionStatus,
@@ -49,10 +56,14 @@ import type {
   UpdateMemberCheckinPayload,
   UpdateMemberProfilePayload,
   UpdatePackageAdminPayload,
+  UpdatePackagePricePayload,
+  UpdateRefundVoucherPayload,
+  UpdateRevenueOrderPayload,
   UpdateTrialCheckinPayload,
   UpsertAttendanceCellPayload,
   UpsertPayrollAdjustmentPayload,
   UpsertPayrollMonthConfigPayload,
+  UpsertRevenueFunnelPayload,
   WeeklyScheduleFilters
 } from '@shared/types'
 
@@ -325,7 +336,50 @@ const hwApi: HwDesktopApi & { getPathForFile: (file: File) => string } = {
   previewPayrollCsvImport: (files: PayrollCsvImportFilesPayload) =>
     ipcRenderer.invoke('payroll:preview-csv-import', files),
   commitPayrollCsvImport: (preview: PayrollCsvPreviewResult) =>
-    ipcRenderer.invoke('payroll:commit-csv-import', preview)
+    ipcRenderer.invoke('payroll:commit-csv-import', preview),
+
+  // Revenue, Tuition Orders, Challenge Refunds & Funnel ("Doanh thu", v1.8.0 — Admin-Only)
+  onRevenueRealtimeUpdate: (callback: (event: RevenueRealtimeEvent) => void) => {
+    const handler = (
+      _event: Electron.IpcRendererEvent,
+      payload: RevenueRealtimeEvent
+    ): void => {
+      callback(payload)
+    }
+    ipcRenderer.on('revenue:realtime-update', handler)
+    return () => {
+      ipcRenderer.removeListener('revenue:realtime-update', handler)
+    }
+  },
+  getRevenueOverview: (params: { yearMonth: string }) =>
+    ipcRenderer.invoke('revenue:get-overview', params),
+  createRevenueOrder: (payload: CreateRevenueOrderPayload) =>
+    ipcRenderer.invoke('revenue:create-order', payload),
+  updateRevenueOrder: (id: string, patch: UpdateRevenueOrderPayload) =>
+    ipcRenderer.invoke('revenue:update-order', id, patch),
+  deleteRevenueOrder: (id: string) => ipcRenderer.invoke('revenue:delete-order', id),
+  markInstallment2Paid: (params: { orderId: string; paidDate: string }) =>
+    ipcRenderer.invoke('revenue:mark-installment2-paid', params),
+  createRefundVoucher: (payload: CreateRefundVoucherPayload) =>
+    ipcRenderer.invoke('revenue:create-refund-voucher', payload),
+  updateRefundVoucher: (id: string, patch: UpdateRefundVoucherPayload) =>
+    ipcRenderer.invoke('revenue:update-refund-voucher', id, patch),
+  deleteRefundVoucher: (id: string) => ipcRenderer.invoke('revenue:delete-refund-voucher', id),
+  markRefundPaid: (payload: MarkRefundPaidPayload) =>
+    ipcRenderer.invoke('revenue:mark-refund-paid', payload),
+  updatePackagePrice: (payload: UpdatePackagePricePayload) =>
+    ipcRenderer.invoke('revenue:update-package-price', payload),
+  upsertRevenueFunnelStats: (payload: UpsertRevenueFunnelPayload) =>
+    ipcRenderer.invoke('revenue:upsert-funnel-stats', payload),
+  exportRevenueCsv: (params: {
+    yearMonth: string
+    scope: RevenueExportScope
+    defaultFilename?: string
+  }) => ipcRenderer.invoke('revenue:export-csv', params),
+  previewRevenueCsvImport: (files: RevenueCsvImportFilesPayload) =>
+    ipcRenderer.invoke('revenue:preview-csv-import', files),
+  commitRevenueCsvImport: (preview: RevenueCsvPreviewResult) =>
+    ipcRenderer.invoke('revenue:commit-csv-import', preview)
 }
 
 contextBridge.exposeInMainWorld('hwApi', hwApi)

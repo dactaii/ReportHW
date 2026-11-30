@@ -7,6 +7,19 @@ import type {
   PayrollPaymentStatus
 } from './payroll-helpers'
 import type {
+  ChallengePerformanceMetrics,
+  ComputedFunnelStats,
+  Installment2Status,
+  InstallmentDebtSummary,
+  MonthlyRevenueStat,
+  RefundMethod,
+  RefundPayoutStatus,
+  RefundRewardType,
+  RevenuePaymentMethod,
+  RevenuePaymentPlan,
+  RevenueTotalsStat
+} from './revenue-helpers'
+import type {
   CashflowEntryType,
   CashflowSummary,
   PaymentSource
@@ -874,6 +887,295 @@ export interface PayrollCsvCommitResult {
   errorMessage?: string
 }
 
+// ---------------------------------------------------------------------------
+// Revenue, Tuition Orders, Challenge Refunds & Conversion Funnel ("Doanh thu", v1.8.0 — Admin-Only)
+// ---------------------------------------------------------------------------
+
+export type RevenueRealtimeTable =
+  | 'package_prices'
+  | 'revenue_orders'
+  | 'refund_vouchers'
+  | 'revenue_funnel_stats'
+
+export interface RevenueRealtimeEvent {
+  table: RevenueRealtimeTable
+  eventType: string
+  timestamp: string
+}
+
+export interface PackagePriceRecord {
+  id: string
+  packageType: string
+  serviceType: string
+  listedPrice: number
+  totalSessions: number | null
+  defaultDurationDays: number | null
+  isActive: boolean
+  displayOrder: number
+  updatedAt: string
+}
+
+export interface RevenueOrderRecord {
+  id: string
+  orderSeq: number | null
+  memberId: string | null
+  memberCode: string
+  memberName: string
+  dob: string | null
+  phone: string | null
+  serviceType: ServiceType
+  packageType: string
+  isChallenge: boolean
+  listedPrice: number
+  voucherAmount: number
+  finalAmount: number
+  paymentDate: string | null
+  dataMonth: string // YYYY-MM
+  startDate: string | null
+  endDate: string | null
+  pauseDays: number
+  paymentMethod: RevenuePaymentMethod
+  paymentPlan: RevenuePaymentPlan
+  installment1Amount: number
+  installment2Amount: number
+  installment2DueDate: string | null
+  installment2PaidDate: string | null
+  installment2Status: Installment2Status
+  challengePassed: boolean
+  challengeBack: boolean
+  refundRewardType: RefundRewardType
+  coachName: string | null
+  notes: string | null
+  linkedPackageId: string | null
+  createdBy: string | null
+  updatedAt: string
+  createdAt: string
+}
+
+export interface RefundVoucherRecord {
+  id: string
+  voucherCode: string
+  revenueOrderId: string | null
+  enrollmentMonth: string // YYYY-MM
+  memberCode: string
+  memberName: string
+  phone: string | null
+  serviceType: string
+  refundAmount: number
+  refundMethod: RefundMethod
+  payoutStatus: RefundPayoutStatus
+  refundDate: string | null
+  refundMonth: string | null // YYYY-MM
+  notes: string | null
+  linkedCashflowId: string | null
+  createdBy: string | null
+  updatedAt: string
+  createdAt: string
+}
+
+export interface RevenueFunnelRecord {
+  yearMonth: string
+  messLeadsCount: number
+  trialOverride: number | null
+  autoTrialCount: number
+  notes: string | null
+  updatedAt: string | null
+  computed: ComputedFunnelStats
+}
+
+export interface RevenueOverviewResult {
+  yearMonth: string
+  prices: PackagePriceRecord[]
+  orders: RevenueOrderRecord[]
+  refunds: RefundVoucherRecord[]
+  monthlyStats: MonthlyRevenueStat[]
+  allTimeTotals: RevenueTotalsStat
+  selectedMonthStats: MonthlyRevenueStat
+  installmentDebt: InstallmentDebtSummary
+  installmentDebtOrders: RevenueOrderRecord[]
+  challengeMetrics: ChallengePerformanceMetrics
+  selectedMonthChallengeMetrics: ChallengePerformanceMetrics
+  funnelStats: RevenueFunnelRecord
+  coaches: CoachRecord[]
+}
+
+export interface CreateRevenueOrderPayload {
+  memberId?: string | null
+  memberCode?: string
+  memberName: string
+  dob?: string | null
+  phone?: string | null
+  packageType: string
+  listedPrice: number
+  voucherAmount: number
+  finalAmount: number
+  paymentDate?: string | null
+  dataMonth: string
+  startDate?: string | null
+  endDate?: string | null
+  pauseDays?: number
+  paymentMethod: RevenuePaymentMethod
+  paymentPlan: RevenuePaymentPlan
+  installment1Amount?: number
+  installment2Amount?: number
+  installment2DueDate?: string | null
+  installment2PaidDate?: string | null
+  installment2Status?: Installment2Status
+  challengePassed?: boolean
+  challengeBack?: boolean
+  refundRewardType?: RefundRewardType
+  coachName?: string | null
+  notes?: string | null
+  syncToMembersPackage?: boolean
+}
+
+export interface UpdateRevenueOrderPayload {
+  memberId?: string | null
+  memberCode?: string
+  memberName?: string
+  dob?: string | null
+  phone?: string | null
+  packageType?: string
+  listedPrice?: number
+  voucherAmount?: number
+  finalAmount?: number
+  paymentDate?: string | null
+  dataMonth?: string
+  startDate?: string | null
+  endDate?: string | null
+  pauseDays?: number
+  paymentMethod?: RevenuePaymentMethod
+  paymentPlan?: RevenuePaymentPlan
+  installment1Amount?: number
+  installment2Amount?: number
+  installment2DueDate?: string | null
+  installment2PaidDate?: string | null
+  installment2Status?: Installment2Status
+  challengePassed?: boolean
+  challengeBack?: boolean
+  refundRewardType?: RefundRewardType
+  coachName?: string | null
+  notes?: string | null
+}
+
+export interface CreateRefundVoucherPayload {
+  voucherCode?: string
+  revenueOrderId?: string | null
+  enrollmentMonth: string
+  memberCode: string
+  memberName: string
+  phone?: string | null
+  serviceType?: string
+  refundAmount: number
+  refundMethod: RefundMethod
+  payoutStatus?: RefundPayoutStatus
+  refundDate?: string | null
+  refundMonth?: string | null
+  notes?: string | null
+}
+
+export interface UpdateRefundVoucherPayload {
+  enrollmentMonth?: string
+  memberCode?: string
+  memberName?: string
+  phone?: string | null
+  refundAmount?: number
+  refundMethod?: RefundMethod
+  payoutStatus?: RefundPayoutStatus
+  refundDate?: string | null
+  refundMonth?: string | null
+  notes?: string | null
+}
+
+export interface MarkRefundPaidPayload {
+  voucherId: string
+  refundDate: string
+  notes?: string | null
+  syncToCashflow?: boolean
+}
+
+export interface UpdatePackagePricePayload {
+  id: string
+  listedPrice: number
+  totalSessions: number | null
+  defaultDurationDays: number | null
+}
+
+export interface UpsertRevenueFunnelPayload {
+  yearMonth: string
+  messLeadsCount: number
+  trialOverride: number | null
+  notes?: string | null
+}
+
+export type RevenueExportScope = 'monthly_summary' | 'orders' | 'refunds'
+
+export interface RevenueCsvImportFilesPayload {
+  ordersCsv?: string
+  refundsCsv?: string
+}
+
+export interface ParsedRevenueOrderCsvRow {
+  orderSeq: number | null
+  memberCode: string
+  memberName: string
+  dob: string | null
+  phone: string | null
+  serviceType: ServiceType
+  packageType: string
+  isChallenge: boolean
+  listedPrice: number
+  voucherAmount: number
+  finalAmount: number
+  paymentDate: string | null
+  dataMonth: string
+  startDate: string | null
+  endDate: string | null
+  pauseDays: number
+  paymentMethod: RevenuePaymentMethod
+  paymentPlan: RevenuePaymentPlan
+  installment1Amount: number
+  installment2Amount: number
+  installment2DueDate: string | null
+  installment2PaidDate: string | null
+  installment2Status: Installment2Status
+  challengePassed: boolean
+  challengeBack: boolean
+  refundRewardType: RefundRewardType
+  coachName: string | null
+  notes: string | null
+}
+
+export interface ParsedRefundVoucherCsvRow {
+  voucherCode: string
+  enrollmentMonth: string
+  memberCode: string
+  memberName: string
+  phone: string | null
+  serviceType: string
+  refundAmount: number
+  refundMethod: RefundMethod
+  payoutStatus: RefundPayoutStatus
+  refundDate: string | null
+  refundMonth: string | null
+  notes: string | null
+}
+
+export interface RevenueCsvPreviewResult {
+  orders: ParsedRevenueOrderCsvRow[]
+  refunds: ParsedRefundVoucherCsvRow[]
+  warnings: string[]
+}
+
+export interface RevenueCsvCommitResult {
+  success: boolean
+  importedOrders: number
+  importedRefunds: number
+  linkedMembers: number
+  warnings: string[]
+  errorMessage?: string
+}
+
 export interface CashflowEntryRecord {
   id: string
   entryDate: string // YYYY-MM-DD
@@ -1410,4 +1712,48 @@ export interface HwDesktopApi {
     files: PayrollCsvImportFilesPayload
   ): Promise<ServiceActionResult<PayrollCsvPreviewResult>>
   commitPayrollCsvImport(preview: PayrollCsvPreviewResult): Promise<PayrollCsvCommitResult>
+
+  // Revenue, Tuition Orders, Challenge Refunds & Funnel ("Doanh thu", v1.8.0 — Admin-Only)
+  onRevenueRealtimeUpdate(callback: (event: RevenueRealtimeEvent) => void): () => void
+  getRevenueOverview(params: {
+    yearMonth: string
+  }): Promise<ServiceActionResult<RevenueOverviewResult>>
+  createRevenueOrder(
+    payload: CreateRevenueOrderPayload
+  ): Promise<ServiceActionResult<{ order: RevenueOrderRecord; createdVoucher?: RefundVoucherRecord }>>
+  updateRevenueOrder(
+    id: string,
+    patch: UpdateRevenueOrderPayload
+  ): Promise<ServiceActionResult<{ order: RevenueOrderRecord; createdVoucher?: RefundVoucherRecord }>>
+  deleteRevenueOrder(id: string): Promise<ServiceActionResult>
+  markInstallment2Paid(params: {
+    orderId: string
+    paidDate: string
+  }): Promise<ServiceActionResult<RevenueOrderRecord>>
+  createRefundVoucher(
+    payload: CreateRefundVoucherPayload
+  ): Promise<ServiceActionResult<RefundVoucherRecord>>
+  updateRefundVoucher(
+    id: string,
+    patch: UpdateRefundVoucherPayload
+  ): Promise<ServiceActionResult<RefundVoucherRecord>>
+  deleteRefundVoucher(id: string): Promise<ServiceActionResult>
+  markRefundPaid(
+    payload: MarkRefundPaidPayload
+  ): Promise<ServiceActionResult<RefundVoucherRecord>>
+  updatePackagePrice(
+    payload: UpdatePackagePricePayload
+  ): Promise<ServiceActionResult<PackagePriceRecord>>
+  upsertRevenueFunnelStats(
+    payload: UpsertRevenueFunnelPayload
+  ): Promise<ServiceActionResult<RevenueFunnelRecord>>
+  exportRevenueCsv(params: {
+    yearMonth: string
+    scope: RevenueExportScope
+    defaultFilename?: string
+  }): Promise<CsvExportResult>
+  previewRevenueCsvImport(
+    files: RevenueCsvImportFilesPayload
+  ): Promise<ServiceActionResult<RevenueCsvPreviewResult>>
+  commitRevenueCsvImport(preview: RevenueCsvPreviewResult): Promise<RevenueCsvCommitResult>
 }

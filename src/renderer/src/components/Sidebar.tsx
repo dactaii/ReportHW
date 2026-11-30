@@ -137,7 +137,6 @@ export function Sidebar({
                 icon={TrendingUp}
                 label="Doanh thu"
                 active={activeModule === 'admin-revenue'}
-                soon
                 collapsed={collapsed}
                 onClick={() => onSelectModule('admin-revenue')}
               />

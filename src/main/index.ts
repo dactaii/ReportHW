@@ -22,6 +22,7 @@ import { InventoryService } from './core/supabase/inventory-service'
 import { MemberService } from './core/supabase/member-service'
 import { PayrollService } from './core/supabase/payroll-service'
 import { SupabaseRealtimeService } from './core/supabase/realtime-service'
+import { RevenueService } from './core/supabase/revenue-service'
 import { registerIpcHandlers } from './ipc'
 import { configureAutoUpdater } from './updater'
 
@@ -259,6 +260,11 @@ if (!gotLock) {
       authService,
       logger
     })
+    const revenueService = new RevenueService({
+      clientManager: supabaseClientManager,
+      authService,
+      logger
+    })
 
     const offAuthState = authService.onAuthStateChanged((state) => {
       if (state.authenticated) {
@@ -279,6 +285,7 @@ if (!gotLock) {
       cashflowService,
       inventoryService,
       payrollService,
+      revenueService,
       getMainWindow: () => mainWindow,
       onConfigUpdated: (updated) => {
         currentConfig = updated

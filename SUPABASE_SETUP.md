@@ -122,3 +122,15 @@ Nếu bạn đã cài đặt Supabase từ phiên bản trước (`v1.3.0` – `
 
 > **Lưu ý bảo mật:** Tài khoản Lễ tân (`receptionist`) hoàn toàn không thể đọc hay ghi dữ liệu lương, số tài khoản ngân hàng hoặc bảng chấm công ở cả giao diện, tiến trình chính (IPC) và cơ sở dữ liệu Supabase (RLS).
 > Nếu bạn cài mới hoàn toàn từ `v1.7.0`, file [`supabase/schema.sql`](./supabase/schema.sql) đã bao gồm đầy đủ toàn bộ bảng từ v1.3.0 đến v1.7.0.
+
+
+---
+
+## Nâng cấp v1.8.0: Kích hoạt Báo cáo Doanh thu, Sổ đơn & Hoàn tiền Challenge ("Doanh thu" — Chỉ dành cho Quản lý — Admin)
+Nếu bạn đã cài đặt Supabase từ phiên bản trước (`v1.3.0` – `v1.7.1`), hãy chạy thêm migration cho 4 bảng tài chính bảo mật mới (`package_prices`, `revenue_orders`, `refund_vouchers`, `revenue_funnel_stats`) và hàm sinh mã `next_refund_voucher_code()`:
+1. Trong Supabase Project, chọn **SQL Editor** → **New query**.
+2. Mở file [`supabase/migration_v1.8.0_revenue.sql`](./supabase/migration_v1.8.0_revenue.sql), sao chép toàn bộ nội dung và dán vào SQL Editor.
+3. Nhấn **Run** (hoặc `Ctrl + Enter`). Kết quả `Success. No rows returned` là hoàn tất tạo 4 bảng, seed sẵn bảng giá 7 gói `MEMBER` chính thức, kích hoạt **bảo mật RLS chỉ dành riêng cho Quản lý (`public.is_admin()`)** trên toàn bộ thao tác `SELECT / INSERT / UPDATE / DELETE` và bật đồng bộ Realtime.
+
+> **Lưu ý bảo mật:** Tài khoản Lễ tân (`receptionist`) hoàn toàn không thể xem hay thao tác với doanh thu, công nợ 2 đợt, voucher giảm giá hoặc phiếu chi hoàn tiền ở cả giao diện, tiến trình chính (IPC) và cơ sở dữ liệu Supabase (RLS).
+> Nếu bạn cài mới hoàn toàn từ `v1.8.0`, file [`supabase/schema.sql`](./supabase/schema.sql) đã bao gồm đầy đủ toàn bộ bảng từ v1.3.0 đến v1.8.0.

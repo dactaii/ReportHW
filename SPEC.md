@@ -1,13 +1,13 @@
-# HW Manager — Specification (`SPEC.md` · v1.7.0)
+# HW Manager — Specification (`SPEC.md` · v1.8.0)
 
 **Product:** HW Manager — Kickboxing Gym Operations Desktop App  
 **Target Platform:** Windows 10 / 11 (x64), Multi-PC Cloud Sync via Supabase  
-**Version:** `1.7.0`  
+**Version:** `1.8.0`  
 **Privileges:** Standard User Only (`perMachine: false`, zero UAC elevation, storage strictly in `%AppData%\hw-manager\`)
 
 ---
 
-## 1. Scope, Architecture & Modules (v1.7.0)
+## 1. Scope, Architecture & Modules (v1.8.0)
 
 ### Cloud Sync, Auth & Role-Based Access Control (`v1.3.0`)
 - **Supabase Backend (`supabase/schema.sql`, `SUPABASE_SETUP.md`):**
@@ -23,7 +23,12 @@
   - `receptionist` (Lễ tân): `QUẢN TRỊ (ADMIN)` hidden in `Sidebar` & `TopHeader` with route guards; sensitive API keys & CSV Importer hidden in `SettingsView` and write-protected in `hw:save-config`.
 
 ### Active Modules
-1. **Bảng chấm công (`admin-attendance` — v1.7.0 · Strictly Admin-Only)**
+1. **Doanh thu (`admin-revenue` — v1.8.0 · Strictly Admin-Only)**
+   - **3-Layer Admin Security:** Hidden from `receptionist` in UI (`Sidebar`, `TopHeader`, `App` route guard), enforced via `requireAdmin()` on every `revenue:*` IPC handler (plus service-level role check & Admin-only Realtime subscription), and locked via Supabase RLS (`public.is_admin()`) on `SELECT/INSERT/UPDATE/DELETE` across all 4 tables.
+   - **Supabase Schema (`supabase/migration_v1.8.0_revenue.sql` & `supabase/schema.sql`):** 4 tables (`package_prices` seeded with 7 official `MEMBER` packages, `revenue_orders`, `refund_vouchers`, `revenue_funnel_stats`), indexes, `updated_at` triggers, advisory-locked `next_refund_voucher_code()` RPC, Admin-only RLS, and `supabase_realtime` publication.
+   - **Shared Revenue Engine & Legacy CSV Importer (`src/shared/revenue-helpers.ts`, `src/main/core/supabase/revenue-csv-importer.ts`):** Canonical month & package normalization, Excel serial date conversion (`46325` → `2026-10-30`, `46350` → `2026-11-24`), exact cash-basis monthly revenue analytics (`DT Hoa hồng`, `Chi phí hoàn tiền`, `DT Thực nhận`, `DT TB / Đơn`, `Tỷ lệ %`, 2-installment debt, Challenge metrics, 4-stage Conversion Funnel), plus CSV importer for `TTKH_TongHop.csv` and `PhieuChi_HoanTien.csv` (upsert by `voucher_code`).
+   - **UI (`src/renderer/src/modules/revenue/`):** Month/Year navigator + 3 sub-tabs (`Báo cáo Doanh thu` with 6 KPI cards, actionable debt/refund alerts, clickable multi-month comparison table & interactive Conversion Funnel; `Sổ đơn & Công nợ` with filters, 1-click `Thu Đợt 2`, sticky totals footer; `Phiếu chi hoàn tiền` with 4 KPI cards, 1-click `Xác nhận đã chi` + optional `Chi và thu` sync, monthly breakdown) + `RevenueOrderModal` (7 `MEMBER` packages, optional 1-click sync to `Học viên & Gói tập`, auto-created `PC-xxx` refund voucher), `RefundVoucherModal`, `ConfirmRefundPayoutModal`, `PackagePriceModal`, and `RevenueCsvImportModal`.
+2. **Bảng chấm công (`admin-attendance` — v1.7.0 / v1.7.1 · Strictly Admin-Only)**
    - **3-Layer Admin Security:** Hidden from `receptionist` in UI (`Sidebar`, `TopHeader`, `App` route guard), enforced via `requireAdmin()` on every `payroll:*` IPC handler (plus service-level role check & Admin-only Realtime subscription), and locked via Supabase RLS (`public.is_admin()`) on `SELECT/INSERT/UPDATE/DELETE` across all 4 tables.
    - **Supabase Schema (`supabase/migration_v1.7.0_payroll.sql` & `supabase/schema.sql`):** 4 tables (`employees`, `attendance_records`, `payroll_month_configs`, `payroll_adjustments`), indexes, `updated_at` triggers, advisory-locked `next_employee_code()` RPC, Admin-only RLS, and `supabase_realtime` publication.
    - **Shared Payroll Engine & Legacy CSV Importer (`src/shared/payroll-helpers.ts`, `src/main/core/supabase/payroll-csv-importer.ts`):** Exact gym rules (`x`/`OT1` = 1.0 workday, `N`/`OT` = 0.5 workday, `OT1` = +50k, `TC1` = +80k, `TC2` = +160k, `Lễ` = 300% daily wage, rounded VND with zero floating-point residue), plus CSV importer supporting `Thông_tin_nhân_sự.csv` (Vietnam phone cleaning & scientific notation), horizontal (`Tháng 7..11`) & transposed (`Tháng 6`) attendance grids, and `BLT7..10.csv` adjustments.
@@ -55,5 +60,4 @@
 3. **Cài đặt & Kết nối (`settings`)**
    - Backward-compatible `config.json` extended with `supabaseUrl` and `supabaseAnonKey` (masked in logs), plus RBAC-aware view for Admin vs Receptionist.
 
-### Upcoming Placeholders (`Coming Soon`)
-8. **Doanh thu (`admin-revenue`)** — *Admin only*
+*(All planned operational & admin modules are now active in v1.8.0.)*
