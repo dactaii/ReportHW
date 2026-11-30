@@ -6,7 +6,6 @@ import {
   ClipboardCheck,
   Droplets,
   Plus,
-  Settings,
   ShieldCheck,
   TrendingUp,
   UserCheck,
@@ -254,32 +253,6 @@ export function HomeView({
             </div>
           </section>
         )}
-
-        {/* 4. Compact Bottom Utility Bar */}
-        <section className="hw-card flex flex-col items-start justify-between gap-3 px-5 py-3.5 sm:flex-row sm:items-center">
-          <div className="flex items-center gap-3">
-            <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-[#EEF5FF] text-[#0D6EFD] dark:bg-sky-950/70 dark:text-sky-400">
-              <Settings className="h-5 w-5" />
-            </div>
-            <div>
-              <h3 className="text-sm font-bold text-[#1E293B] dark:text-slate-100">
-                Cài đặt &amp; Kết nối
-              </h3>
-              <p className="text-xs text-[#64748B] dark:text-slate-400">
-                Cấu hình máy chủ Supabase, giao diện Sáng/Tối &amp; Nhật ký hệ thống
-              </p>
-            </div>
-          </div>
-
-          <button
-            type="button"
-            onClick={() => onNavigate('settings')}
-            className="hw-btn-secondary shrink-0 text-xs font-semibold"
-          >
-            <span>Mở cài đặt</span>
-            <ArrowRight className="h-3.5 w-3.5 text-[#1677FF] dark:text-sky-400" />
-          </button>
-        </section>
       </div>
     </div>
   )
@@ -298,7 +271,7 @@ function HomeModuleCard({
     <button
       type="button"
       onClick={() => onSelect(card.id)}
-      className={`group flex min-h-[210px] flex-col overflow-hidden rounded-2xl border border-[#E2EAF4] bg-white text-left shadow-[0_4px_16px_rgba(15,23,42,0.05)] transition-all duration-200 hover:-translate-y-1 focus:outline-none focus-visible:ring-2 focus-visible:ring-[#1677FF] dark:border-slate-800 dark:bg-[#111827] dark:shadow-[0_6px_22px_rgba(0,0,0,0.32)] ${card.hoverBorderClass}`}
+      className={`group flex w-full min-h-[210px] flex-col items-stretch overflow-hidden rounded-2xl border border-[#E2EAF4] bg-white text-left shadow-[0_4px_16px_rgba(15,23,42,0.05)] transition-all duration-200 hover:-translate-y-1 focus:outline-none focus-visible:ring-2 focus-visible:ring-[#1677FF] dark:border-slate-800 dark:bg-[#111827] dark:shadow-[0_6px_22px_rgba(0,0,0,0.32)] ${card.hoverBorderClass}`}
     >
       {/* Top Artwork Header Band */}
       <div className={`relative h-24 w-full shrink-0 overflow-hidden ${card.gradientClass}`}>
@@ -321,7 +294,7 @@ function HomeModuleCard({
       </div>
 
       {/* Overlapping Floating Icon Badge */}
-      <div className="relative z-10 -mt-7 ml-5">
+      <div className="relative z-10 -mt-7 ml-5 self-start">
         <div
           className={`flex h-12 w-12 items-center justify-center rounded-2xl border-2 border-white text-white shadow-[0_8px_18px_rgba(15,23,42,0.2)] transition-transform duration-200 group-hover:scale-105 dark:border-[#111827] ${card.badgeGradientClass}`}
         >
@@ -330,22 +303,22 @@ function HomeModuleCard({
       </div>
 
       {/* Card Body */}
-      <div className="flex flex-1 flex-col px-5 pt-2.5 pb-4">
+      <div className="flex w-full flex-1 flex-col p-5 pt-2.5">
         <h3 className="text-lg font-bold tracking-tight text-[#0F172A] dark:text-slate-50">
           {card.title}
         </h3>
-        <p className="mt-1 line-clamp-2 flex-1 text-xs leading-relaxed text-[#475569] dark:text-slate-400">
+        <p className="mt-1 mb-3 line-clamp-2 text-xs leading-relaxed text-[#475569] dark:text-slate-400">
           {card.description}
         </p>
 
         {/* Bottom Action Bar */}
-        <div className="mt-3.5 flex items-center justify-between gap-2 border-t border-[#F1F5F9] pt-2.5 dark:border-slate-800/80">
+        <div className="mt-auto flex w-full items-center justify-between gap-3 border-t border-[#F1F5F9] pt-4 dark:border-slate-800/80">
           <span className="truncate rounded-md bg-slate-100 px-2 py-0.5 text-[11px] font-medium text-slate-600 dark:bg-slate-800 dark:text-slate-300">
             {card.hintTag}
           </span>
 
           <span
-            className={`inline-flex shrink-0 items-center gap-1 text-xs font-bold transition-transform duration-150 group-hover:translate-x-0.5 ${card.actionTextClass}`}
+            className={`inline-flex shrink-0 items-center gap-1 whitespace-nowrap text-xs font-bold transition-transform duration-150 group-hover:translate-x-0.5 ${card.actionTextClass}`}
           >
             <span>Mở chức năng</span>
             <ArrowRight className="h-3.5 w-3.5" />

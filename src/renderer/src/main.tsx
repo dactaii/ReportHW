@@ -4,6 +4,9 @@ import { App } from './App'
 import { ErrorBoundary } from './components/ErrorBoundary'
 import './styles/globals.css'
 
+document.documentElement.classList.add('dark')
+document.documentElement.classList.remove('light')
+
 ReactDOM.createRoot(document.getElementById('root') as HTMLElement).render(
   <React.StrictMode>
     <ErrorBoundary>

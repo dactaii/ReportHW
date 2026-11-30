@@ -1,11 +1,11 @@
-# HW Manager (v1.8.1)
+# HW Manager (v1.8.2)
 
-Ứng dụng Desktop (**Windows 10/11 x64**) hỗ trợ quản lý vận hành **Happy Warriors (Kickboxing & Operations)** với giao diện **Enterprise Bright Dashboard (`v1.8.1`)**, đồng bộ đám mây **thời gian thực (Supabase Realtime)** và **phân quyền vai trò (RBAC)** giữa máy tính **Quản lý (`admin`)** và máy tính **Lễ tân (`receptionist`)**.
+Ứng dụng Desktop (**Windows 10/11 x64**) hỗ trợ quản lý vận hành **Happy Warriors (Kickboxing & Operations)** với giao diện **Dark Mode toàn hệ thống (`v1.8.2`)**, khởi động tối đa hóa cửa sổ mặc định, đồng bộ đám mây **thời gian thực (Supabase Realtime)** và **phân quyền vai trò (RBAC)** giữa máy tính **Quản lý (`admin`)** và máy tính **Lễ tân (`receptionist`)**.
 
-## Tính năng nổi bật (v1.8.1)
-- **Thương hiệu Happy Warriors & Trang chủ Visual Home Hub (`v1.8.1`):**
-  - **Đồng bộ nhận diện Happy Warriors trên toàn ứng dụng & Windows:** Logo chính thức (`icon.png`, `hw-logo-transparent.png`, `icon.ico` đa độ phân giải 16–256px) hiển thị sắc nét trên Header, Login, Taskbar, Titlebar, System Tray, Desktop shortcut và bộ cài NSIS.
-  - **Trang chủ trung tâm điều hướng trực quan (`Trang chủ`):** Màn hình khởi động mặc định sau khi đăng nhập gồm Hero Banner chào mừng theo tên & vai trò, ngày chuẩn Việt Nam (`UTC+7`), nút tác vụ nhanh (`+ Check-in nhanh`, `+ Bán nước nhanh`), lưới thẻ vận hành (`Check-in học viên`, `Học viên & Gói tập`, `Chi và thu`, `Kiểm kê nước`, `Báo cáo Ads`), khu vực **Quản trị hệ thống (Admin)** riêng biệt (`Bảng chấm công`, `Doanh thu` — ẩn hoàn toàn với Lễ tân) và thanh truy cập nhanh *Cài đặt & Kết nối*.
+## Tính năng nổi bật (v1.8.2)
+- **Thương hiệu Happy Warriors & Trang chủ Visual Home Hub (`v1.8.1` → `v1.8.2`):**
+  - **Đồng bộ nhận diện Happy Warriors trên toàn ứng dụng & Windows:** Logo chính thức (`icon.png`, `hw-logo-transparent.png`, `icon.ico` đa độ phân giải 16–256px) hiển thị sắc nét trên Header, Login, Taskbar, Titlebar, System Tray, Desktop shortcut và bộ cài NSIS; cửa sổ mở tối đa hóa mặc định và khóa vĩnh viễn giao diện Dark Mode.
+  - **Trang chủ trung tâm điều hướng trực quan (`Trang chủ`):** Màn hình khởi động mặc định sau khi đăng nhập gồm Hero Banner chào mừng theo tên & vai trò, ngày chuẩn Việt Nam (`UTC+7`), nút tác vụ nhanh (`+ Check-in nhanh`, `+ Bán nước nhanh`), lưới thẻ vận hành (`Check-in học viên`, `Học viên & Gói tập`, `Chi và thu`, `Kiểm kê nước`, `Báo cáo Ads`) và khu vực **Quản trị hệ thống (Admin)** riêng biệt (`Bảng chấm công`, `Doanh thu` — ẩn hoàn toàn với Lễ tân).
 - **Doanh thu, Sổ đơn học viên, Hoàn tiền Challenge & Phễu chuyển đổi (`v1.8.0` — Chỉ dành riêng cho Quản lý `admin`, thay thế 6 tab Google Sheets `HW Doanh thu`):**
   - **Bảo mật tuyệt đối 3 lớp (UI + IPC `requireAdmin()` + Supabase RLS `public.is_admin()`):** Toàn bộ doanh thu, hoa hồng, công nợ 2 đợt, voucher và phiếu chi hoàn tiền hoàn toàn ẩn và bị khóa khỏi tài khoản Lễ tân.
   - **3 Tab tài chính chuyên sâu đồng bộ Realtime:**
@@ -87,5 +87,5 @@ npm.cmd run build:win
 ```
 
 Kết quả xuất ra tại thư mục `dist/`:
-1. `HW-Manager-Setup-1.8.1-x64.exe` — Bộ cài đặt **NSIS** chuẩn người dùng thường (`perMachine: false`, không cần quyền Admin).
-2. `HW-Manager-Portable-1.8.1-x64.exe` — Bản **Portable** chạy ngay không cần cài đặt.
+1. `HW-Manager-Setup-1.8.2-x64.exe` — Bộ cài đặt **NSIS** chuẩn người dùng thường (`perMachine: false`, không cần quyền Admin).
+2. `HW-Manager-Portable-1.8.2-x64.exe` — Bản **Portable** chạy ngay không cần cài đặt.

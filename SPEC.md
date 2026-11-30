@@ -1,13 +1,13 @@
-# HW Manager — Specification (`SPEC.md` · v1.8.1)
+# HW Manager — Specification (`SPEC.md` · v1.8.2)
 
 **Product:** HW Manager — Happy Warriors Operations Desktop App (Kickboxing & Operations)  
 **Target Platform:** Windows 10 / 11 (x64), Multi-PC Cloud Sync via Supabase  
-**Version:** `1.8.1`  
+**Version:** `1.8.2`  
 **Privileges:** Standard User Only (`perMachine: false`, zero UAC elevation, storage strictly in `%AppData%\hw-manager\`)
 
 ---
 
-## 1. Scope, Architecture & Modules (v1.8.1)
+## 1. Scope, Architecture & Modules (v1.8.2)
 
 ### Cloud Sync, Auth & Role-Based Access Control (`v1.3.0`)
 - **Supabase Backend (`supabase/schema.sql`, `SUPABASE_SETUP.md`):**
@@ -23,9 +23,9 @@
   - `receptionist` (Lễ tân): `QUẢN TRỊ (ADMIN)` hidden in `Sidebar` & `TopHeader` with route guards; sensitive API keys & CSV Importer hidden in `SettingsView` and write-protected in `hw:save-config`.
 
 ### Active Modules
-0. **Happy Warriors Branding & Visual Home Hub (`home` — v1.8.1)**
-   - **Official Branding & Windows OS Integration:** High-resolution `build/icon.png` (512×512), `build/hw-logo-transparent.png`, and 7-frame multi-resolution `build/icon.ico` (16–256px) verified non-destructively by `scripts/generate-icon.mjs`, bundled into `src/renderer/src/assets/`, `extraResources`, `BrowserWindow`, `Tray`, and NSIS installer/uninstaller/header icons (`HW Manager — Quản lý vận hành Happy Warriors`).
-   - **Visual Home Hub (`src/renderer/src/modules/home/`):** Default post-login landing view (`'home'`) accessible to both `admin` and `receptionist`, featuring the Happy Warriors Hero Banner (UTC+7 date, Realtime sync indicator, `+ Check-in nhanh` & `+ Bán nước nhanh` shortcuts), `Vận hành hàng ngày` visual gradient launcher grid (5 modules), strictly Admin-gated `Quản trị hệ thống (Admin)` executive 2-column grid (`Bảng chấm công`, `Doanh thu`), and bottom `Cài đặt & Kết nối` utility strip.
+0. **Happy Warriors Branding & Visual Home Hub (`home` — v1.8.1 / v1.8.2)**
+   - **Official Branding, Maximized Startup & Permanent Dark Mode (`v1.8.2`):** High-resolution `build/icon.png` (512×512), `build/hw-logo-transparent.png`, and 7-frame multi-resolution `build/icon.ico` (16–256px) verified non-destructively by `scripts/generate-icon.mjs`, bundled into `src/renderer/src/assets/`, `extraResources`, `BrowserWindow` (launches maximized with dark `#060B14` backdrop and preserves maximized restore state), `Tray`, and NSIS installer/uninstaller/header icons (`HW Manager — Quản lý vận hành Happy Warriors`), with Dark Mode permanently locked across HTML, CSS, React, Sidebar, and Settings while keeping legacy `config.json` backward-compatible.
+   - **Visual Home Hub (`src/renderer/src/modules/home/`):** Default post-login landing view (`'home'`) accessible to both `admin` and `receptionist`, featuring the Happy Warriors Hero Banner (UTC+7 date, Realtime sync indicator, `+ Check-in nhanh` & `+ Bán nước nhanh` shortcuts), `Vận hành hàng ngày` visual gradient launcher grid (5 modules), and strictly Admin-gated `Quản trị hệ thống (Admin)` executive 2-column grid (`Bảng chấm công`, `Doanh thu`) with full-width stretched card footers.
 1. **Doanh thu (`admin-revenue` — v1.8.0 · Strictly Admin-Only)**
    - **3-Layer Admin Security:** Hidden from `receptionist` in UI (`Sidebar`, `TopHeader`, `App` route guard), enforced via `requireAdmin()` on every `revenue:*` IPC handler (plus service-level role check & Admin-only Realtime subscription), and locked via Supabase RLS (`public.is_admin()`) on `SELECT/INSERT/UPDATE/DELETE` across all 4 tables.
    - **Supabase Schema (`supabase/migration_v1.8.0_revenue.sql` & `supabase/schema.sql`):** 4 tables (`package_prices` seeded with 7 official `MEMBER` packages, `revenue_orders`, `refund_vouchers`, `revenue_funnel_stats`), indexes, `updated_at` triggers, advisory-locked `next_refund_voucher_code()` RPC, Admin-only RLS, and `supabase_realtime` publication.
@@ -63,4 +63,4 @@
 3. **Cài đặt & Kết nối (`settings`)**
    - Backward-compatible `config.json` extended with `supabaseUrl` and `supabaseAnonKey` (masked in logs), plus RBAC-aware view for Admin vs Receptionist.
 
-*(All planned operational & admin modules plus Happy Warriors Branding & Visual Home Hub are active in v1.8.1.)*
+*(All planned operational & admin modules plus Happy Warriors Branding, Visual Home Hub, Maximized Startup & Permanent Dark Mode are active in v1.8.2.)*

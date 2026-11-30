@@ -5,42 +5,32 @@ import {
   ClipboardCheck,
   Droplets,
   Home,
-  Monitor,
-  Moon,
   Settings,
   ShieldCheck,
-  Sun,
   TrendingUp,
   UserCheck,
   Users,
   Wallet
 } from 'lucide-react'
-import type { ModuleId, ThemePreference, UserRole } from '@shared/types'
+import type { ModuleId, UserRole } from '@shared/types'
 import { isAdminRole } from '@shared/rbac'
 
 export function Sidebar({
   activeModule,
   collapsed,
-  theme,
   appVersion,
   userRole,
   onSelectModule,
-  onToggleCollapse,
-  onCycleTheme
+  onToggleCollapse
 }: {
   activeModule: ModuleId
   collapsed: boolean
-  theme: ThemePreference
   appVersion: string
   userRole: UserRole
   onSelectModule: (id: ModuleId) => void
   onToggleCollapse: () => void
-  onCycleTheme: () => void
 }): JSX.Element {
   const showAdminSection = isAdminRole(userRole)
-  const ThemeIcon = theme === 'dark' ? Moon : theme === 'light' ? Sun : Monitor
-  const themeLabel =
-    theme === 'dark' ? 'Giao diện Tối' : theme === 'light' ? 'Giao diện Sáng' : 'Theo hệ thống'
 
   return (
     <aside
@@ -174,26 +164,23 @@ export function Sidebar({
         </div>
       </div>
 
-      {/* Footer Theme & Version */}
-      <div className="border-t border-[#EEF2F7] p-2.5 dark:border-slate-800">
-        <button
-          type="button"
-          onClick={onCycleTheme}
-          title={`Đổi giao diện (${themeLabel})`}
-          className={`flex w-full items-center gap-2.5 rounded-xl px-2.5 py-1.5 text-xs font-medium text-[#64748B] transition-colors duration-150 hover:bg-[#F3F6FA] hover:text-[#1E293B] dark:text-slate-400 dark:hover:bg-slate-800 dark:hover:text-slate-100 ${
-            collapsed ? 'justify-center px-0' : ''
-          }`}
-        >
-          <ThemeIcon className="h-4 w-4 shrink-0 text-[#1677FF] dark:text-sky-400" />
-          {!collapsed && (
-            <div className="flex flex-1 items-center justify-between">
-              <span className="truncate">{themeLabel}</span>
-              <span className="font-mono text-xs text-slate-400 dark:text-slate-500">
-                v{appVersion}
-              </span>
-            </div>
-          )}
-        </button>
+      {/* Footer Brand & Version */}
+      <div className="border-t border-[#EEF2F7] px-3 py-2.5 dark:border-slate-800">
+        {collapsed ? (
+          <div
+            title={`Happy Warriors · v${appVersion}`}
+            className="text-center font-mono text-xs text-slate-400 dark:text-slate-500"
+          >
+            v{appVersion}
+          </div>
+        ) : (
+          <div className="flex items-center justify-between text-xs text-slate-400 dark:text-slate-500">
+            <span className="truncate font-semibold text-slate-500 dark:text-slate-400">
+              Happy Warriors
+            </span>
+            <span className="font-mono">v{appVersion}</span>
+          </div>
+        )}
       </div>
     </aside>
   )

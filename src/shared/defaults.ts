@@ -44,7 +44,7 @@ export const DEFAULT_APP_CONFIG: AppConfig = {
   customerSegmentHint: DEFAULT_CUSTOMER_SEGMENT_HINT,
   supabaseUrl: '',
   supabaseAnonKey: '',
-  theme: 'light',
+  theme: 'dark',
   minimizeToTray: true,
   enableAutoUpdate: false
 }

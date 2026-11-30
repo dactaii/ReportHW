@@ -35,6 +35,7 @@ if (typeof globalThis.WebSocket === 'undefined') {
 let mainWindow: BrowserWindow | null = null
 let tray: Tray | null = null
 let isQuitting = false
+let wasMaximizedBeforeHide = true
 let currentConfig: AppConfig = { ...DEFAULT_APP_CONFIG }
 let logger: RollingLogger | null = null
 let cleanupIpc: (() => void) | null = null
@@ -82,6 +83,9 @@ function showAndFocusWindow(): void {
     mainWindow.restore()
   }
   mainWindow.show()
+  if (wasMaximizedBeforeHide && !mainWindow.isMaximized()) {
+    mainWindow.maximize()
+  }
   mainWindow.focus()
 }
 
@@ -141,13 +145,13 @@ function createMainWindow(): void {
   mainWindow = new BrowserWindow({
     width: 1380,
     height: 860,
-    minWidth: 1080,
-    minHeight: 700,
+    minWidth: 1200,
+    minHeight: 720,
     show: false,
     autoHideMenuBar: true,
     title: 'HW Manager — Quản lý vận hành Happy Warriors',
     icon: windowIcon,
-    backgroundColor: '#F3F6FA',
+    backgroundColor: '#060B14',
     webPreferences: {
       preload: join(__dirname, '../preload/index.js'),
       contextIsolation: true,
@@ -157,7 +161,16 @@ function createMainWindow(): void {
     }
   })
 
-  mainWindow.on('ready-to-show', () => {
+  mainWindow.on('maximize', () => {
+    wasMaximizedBeforeHide = true
+  })
+
+  mainWindow.on('unmaximize', () => {
+    wasMaximizedBeforeHide = false
+  })
+
+  mainWindow.once('ready-to-show', () => {
+    mainWindow?.maximize()
     mainWindow?.show()
   })
 

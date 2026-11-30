@@ -99,7 +99,6 @@ export function SettingsView({
         await onSaveConfig(form)
       } else {
         await onSaveConfig({
-          theme: form.theme,
           minimizeToTray: form.minimizeToTray
         })
       }
@@ -117,12 +116,12 @@ export function SettingsView({
       <header className="hw-card flex shrink-0 flex-wrap items-center justify-between gap-3 px-5 py-3.5">
         <div>
           <h1 className="text-[15px] font-bold text-[#1E293B] dark:text-slate-100">
-            {canSeeSensitive ? 'Cài đặt & Kết nối hệ thống' : 'Tùy chọn giao diện & Tài khoản'}
+            {canSeeSensitive ? 'Cài đặt & Kết nối hệ thống' : 'Tùy chọn vận hành & Tài khoản'}
           </h1>
           <p className="text-xs text-[#64748B] dark:text-slate-400">
             {canSeeSensitive
               ? 'Cấu hình Meta Graph API, quy tắc Icon Ads, Gemini AI, Google Sheets, Supabase và tùy chọn vận hành.'
-              : 'Quản lý giao diện hiển thị, khay hệ thống và mật khẩu tài khoản của bạn.'}
+              : 'Quản lý khay hệ thống, nhật ký và mật khẩu tài khoản của bạn.'}
           </p>
         </div>
         <button type="submit" disabled={saving} className="hw-btn-primary">
@@ -505,35 +504,12 @@ export function SettingsView({
             </span>
             <h2 className="mt-1 text-sm font-bold text-[#1E293B] dark:text-slate-100">
               {canSeeSensitive
-                ? '6. Tùy chọn Giao diện & Chẩn đoán hệ thống'
-                : 'Tùy chọn Giao diện & Vận hành'}
+                ? '6. Tùy chọn Vận hành & Chẩn đoán hệ thống'
+                : 'Tùy chọn Vận hành'}
             </h2>
 
             <div className="mt-4 space-y-3 text-xs">
-              <div className="flex items-center justify-between">
-                <div>
-                  <p className="font-semibold text-[#1E293B] dark:text-slate-200">
-                    Giao diện hiển thị
-                  </p>
-                  <p className="text-[#64748B] dark:text-slate-400">
-                    Mặc định giao diện Sáng (Enterprise Bright); có thể chuyển sang Tối hoặc Theo hệ
-                    thống.
-                  </p>
-                </div>
-                <select
-                  value={form.theme}
-                  onChange={(e) =>
-                    updateField('theme', e.target.value as AppConfig['theme'])
-                  }
-                  className="hw-input w-44 text-xs"
-                >
-                  <option value="light">Sáng (Enterprise Light)</option>
-                  <option value="dark">Tối (Dark)</option>
-                  <option value="system">Theo hệ thống Windows</option>
-                </select>
-              </div>
-
-              <label className="flex cursor-pointer items-center justify-between border-t border-[#EEF2F7] pt-3 dark:border-slate-800">
+              <label className="flex cursor-pointer items-center justify-between">
                 <div>
                   <p className="font-semibold text-[#1E293B] dark:text-slate-200">
                     Thu nhỏ xuống khay hệ thống (System Tray) khi bấm nút Đóng (X)

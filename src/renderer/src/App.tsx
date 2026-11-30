@@ -12,7 +12,6 @@ import type {
   ServiceAccountInfo,
   SettingsSnapshot,
   SupabaseConnectionStatus,
-  ThemePreference,
   UserRole
 } from '@shared/types'
 import { Sidebar } from './components/Sidebar'
@@ -118,21 +117,11 @@ export function App(): JSX.Element {
     }
   }, [activeModule, currentUser])
 
-  // Apply Light-First / Dark / System theme cleanly to document root
+  // Lock application permanently to Dark Mode (ignoring any legacy light theme setting)
   useEffect(() => {
-    const theme: ThemePreference = settings?.config.theme ?? 'light'
-    const mediaQuery = window.matchMedia('(prefers-color-scheme: dark)')
-
-    const applyTheme = (): void => {
-      const shouldUseDark =
-        theme === 'dark' || (theme === 'system' && mediaQuery.matches)
-      document.documentElement.classList.toggle('dark', shouldUseDark)
-    }
-
-    applyTheme()
-    mediaQuery.addEventListener('change', applyTheme)
-    return () => mediaQuery.removeEventListener('change', applyTheme)
-  }, [settings?.config.theme])
+    document.documentElement.classList.add('dark')
+    document.documentElement.classList.remove('light')
+  }, [])
 
   // Initial settings, auth session, logs, and IPC event subscriptions
   useEffect(() => {
@@ -353,14 +342,6 @@ export function App(): JSX.Element {
     )
   }
 
-  const handleCycleTheme = async (): Promise<void> => {
-    const current = settings?.config.theme ?? 'light'
-    const next: ThemePreference =
-      current === 'light' ? 'dark' : current === 'dark' ? 'system' : 'light'
-    const updated = await window.hwApi.saveConfig({ theme: next })
-    setSettings(updated)
-  }
-
   const handleCheckConnection = async (): Promise<void> => {
     const res = await window.hwApi.checkConnectivity()
     setIsOffline(!res.online)
@@ -417,9 +398,9 @@ export function App(): JSX.Element {
   // Initial Auth Session Loading Screen
   if (authLoading) {
     return (
-      <div className="flex h-screen w-screen flex-col items-center justify-center bg-[#F3F6FA] text-[#1E293B] dark:bg-slate-950 dark:text-slate-100">
+      <div className="flex h-screen w-screen flex-col items-center justify-center bg-slate-950 text-slate-100">
         <Loader2 className="h-7 w-7 animate-spin text-[#1677FF]" />
-        <p className="mt-3 text-xs font-medium text-[#64748B] dark:text-slate-400">
+        <p className="mt-3 text-xs font-medium text-slate-400">
           Đang khởi động HW Manager &amp; kiểm tra phiên đăng nhập...
         </p>
       </div>
@@ -437,7 +418,7 @@ export function App(): JSX.Element {
             authSession.configured ||
             Boolean(settings?.config.supabaseUrl && settings?.config.supabaseAnonKey)
           }
-          appVersion={settings?.appVersion ?? '1.8.1'}
+          appVersion={settings?.appVersion ?? '1.8.2'}
           onLoginSuccess={(session) => {
             setAuthSession(session)
             setActiveModule('home')
@@ -546,12 +527,10 @@ export function App(): JSX.Element {
         <Sidebar
           activeModule={activeModule}
           collapsed={sidebarCollapsed}
-          theme={settings?.config.theme ?? 'light'}
-          appVersion={settings?.appVersion ?? '1.8.1'}
+          appVersion={settings?.appVersion ?? '1.8.2'}
           userRole={currentUser.role}
           onSelectModule={navigateModule}
           onToggleCollapse={() => setSidebarCollapsed((c) => !c)}
-          onCycleTheme={() => void handleCycleTheme()}
         />
 
         <main className="min-w-0 flex-1 overflow-hidden">
