@@ -193,7 +193,6 @@ export function TopHeader({
         <TopNavButton
           label="KIỂM KÊ NƯỚC"
           active={activeModule === 'water-inventory'}
-          soon
           onClick={() => onSelectModule('water-inventory')}
         />
 

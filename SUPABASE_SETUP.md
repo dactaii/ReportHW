@@ -90,3 +90,14 @@ Nếu bạn đã cài đặt Supabase từ phiên bản trước (`v1.3.0` / `v1
 3. Nhấn **Run** (hoặc `Ctrl + Enter`). Kết quả `Success. No rows returned` là hoàn tất tạo bảng `cashflow_entries`, phân quyền RLS (Quản lý sửa/xóa mọi dòng; Lễ tân chỉ sửa/xóa phiếu do mình tạo trong hôm nay hoặc hôm qua) và kích hoạt đồng bộ Realtime.
 
 > **Lưu ý:** Nếu bạn cài mới hoàn toàn từ `v1.5.0`, file [`supabase/schema.sql`](./supabase/schema.sql) đã bao gồm sẵn bảng `cashflow_entries`.
+
+
+---
+
+## Nâng cấp v1.6.0: Kích hoạt Kho nước, Phụ kiện & Kiểm kê tiền mặt ("Kiểm kê nước")
+Nếu bạn đã cài đặt Supabase từ phiên bản trước (`v1.3.0` – `v1.5.0`), chỉ cần chạy thêm migration cho 5 bảng mới (`inventory_products`, `inventory_transactions`, `water_stocktakes`, `cash_drawer_entries`, `inventory_settings`):
+1. Trong Supabase Project, chọn **SQL Editor** → **New query**.
+2. Mở file [`supabase/migration_v1.6.0_inventory.sql`](./supabase/migration_v1.6.0_inventory.sql), sao chép toàn bộ nội dung và dán vào SQL Editor.
+3. Nhấn **Run** (hoặc `Ctrl + Enter`). Kết quả `Success. No rows returned` là hoàn tất tạo 5 bảng, seed sẵn 4 loại nước uống (`Nước suối`, `Revive chanh muối`, `Pocari`, `Revive trắng`) và 4 phụ kiện (`Găng Fighter`, `Găng BN`, `Băng đa Everlast`, `Băng đa Fighter`), cấu hình phân quyền RLS và kích hoạt đồng bộ Realtime.
+
+> **Lưu ý:** Nếu bạn cài mới hoàn toàn từ `v1.6.0`, file [`supabase/schema.sql`](./supabase/schema.sql) đã bao gồm đầy đủ toàn bộ bảng từ v1.3.0 đến v1.6.0.

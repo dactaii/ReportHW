@@ -18,6 +18,7 @@ import { SupabaseAuthService } from './core/supabase/auth-service'
 import { CashflowService } from './core/supabase/cashflow-service'
 import { CheckinService } from './core/supabase/checkin-service'
 import { SupabaseClientManager } from './core/supabase/client-manager'
+import { InventoryService } from './core/supabase/inventory-service'
 import { MemberService } from './core/supabase/member-service'
 import { SupabaseRealtimeService } from './core/supabase/realtime-service'
 import { registerIpcHandlers } from './ipc'
@@ -247,6 +248,11 @@ if (!gotLock) {
       authService,
       logger
     })
+    const inventoryService = new InventoryService({
+      clientManager: supabaseClientManager,
+      authService,
+      logger
+    })
 
     const offAuthState = authService.onAuthStateChanged((state) => {
       if (state.authenticated) {
@@ -265,6 +271,7 @@ if (!gotLock) {
       checkinService,
       memberService,
       cashflowService,
+      inventoryService,
       getMainWindow: () => mainWindow,
       onConfigUpdated: (updated) => {
         currentConfig = updated

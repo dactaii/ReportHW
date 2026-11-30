@@ -1,13 +1,13 @@
-# HW Manager — Specification (`SPEC.md` · v1.5.0)
+# HW Manager — Specification (`SPEC.md` · v1.6.0)
 
 **Product:** HW Manager — Kickboxing Gym Operations Desktop App  
 **Target Platform:** Windows 10 / 11 (x64), Multi-PC Cloud Sync via Supabase  
-**Version:** `1.5.0`  
+**Version:** `1.6.0`  
 **Privileges:** Standard User Only (`perMachine: false`, zero UAC elevation, storage strictly in `%AppData%\hw-manager\`)
 
 ---
 
-## 1. Scope, Architecture & Modules (v1.5.0)
+## 1. Scope, Architecture & Modules (v1.6.0)
 
 ### Cloud Sync, Auth & Role-Based Access Control (`v1.3.0`)
 - **Supabase Backend (`supabase/schema.sql`, `SUPABASE_SETUP.md`):**
@@ -23,7 +23,12 @@
   - `receptionist` (Lễ tân): `QUẢN TRỊ (ADMIN)` hidden in `Sidebar` & `TopHeader` with route guards; sensitive API keys & CSV Importer hidden in `SettingsView` and write-protected in `hw:save-config`.
 
 ### Active Modules
-1. **Chi và thu (`finance-ledger` — NEW in v1.5.0)**
+1. **Kiểm kê nước (`water-inventory` — NEW in v1.6.0)**
+   - **Supabase Schema (`supabase/migration_v1.6.0_inventory.sql` & `supabase/schema.sql`):** 5 tables (`inventory_products` seeded with 4 water + 4 gear items, `inventory_transactions`, `water_stocktakes`, `cash_drawer_entries`, `inventory_settings` seeded with `cash_drawer_opening_balance`), indexes, `updated_at` triggers, `supabase_realtime` publication, and RLS (Admin manages catalog/settings/adjustments & edits any row; Receptionist reads/creates standard rows and edits/deletes own rows from today/yesterday only).
+   - **Shared Domain Engine & CSV Importer (`src/shared/inventory-helpers.ts`, `src/main/core/supabase/inventory-csv-importer.ts`):** `computeProductStockSummaries` (case-to-bottle ×24 imports, paid + free sales, adjustments, inventory valuation at cost, low-stock flags), `computeCategoryKpis`, `computeStocktakeStatus` & `computeStocktakeStats`, `computeCashDrawerLedger` (auto-linked water + gear cash sales, running book balance, physical count variance), and 4-file legacy CSV parser with date sanitization (`7-8/10/2026`, `226-11-09`, `1899-12-30`), `k` suffix prices, blank template row skipping, and auto-row skipping.
+   - **Main Service, IPC & Realtime (`src/main/core/supabase/inventory-service.ts`, `realtime-service.ts`):** `inventory:get-overview`, `inventory:create/update/delete-transaction`, `inventory:create-batch-stocktake` (with Admin-only auto-adjust), `inventory:delete-stocktake`, `inventory:create/update/delete-cash-drawer-entry`, Admin-only `inventory:update-product-admin` & `inventory:update-opening-cash-admin`, `inventory:export-csv`, Admin-only `inventory:preview/commit-csv-import`, and 300ms-debounced `inventory:realtime-update`.
+   - **UI (`src/renderer/src/modules/inventory/`):** 4 focused sub-tabs (`Bán & Nhập nước`, `Tổng kho & Kiểm nước`, `Găng tay & Băng đa`, `Kiểm kê tiền mặt`) + `BatchStocktakeModal`, `EditProductModal`, `EditInventoryTxModal`, `EditCashDrawerModal`, and Admin-only `InventoryCsvImportModal`.
+2. **Chi và thu (`finance-ledger` — v1.5.0)**
    - **Supabase Schema (`supabase/migration_v1.5.0_cashflow.sql` & `supabase/schema.sql`):** `public.cashflow_entries` table (exact integer VND `BIGINT > 0`, `entry_type IN ('Thu', 'Chi')`, `category`, `payment_source`, audit fields), indexes on `(entry_date DESC, created_at DESC)` and `(entry_type, entry_date)`, `updated_at` trigger, `supabase_realtime` publication, and RLS (all active users `SELECT`/`INSERT`; `UPDATE`/`DELETE` for Admin or active owner within today/yesterday).
    - **Shared Domain Engine & CSV Importer (`src/shared/cashflow-helpers.ts`, `src/main/core/supabase/cashflow-csv-importer.ts`):** Gym-tailored Thu/Chi categories, 6 quick-fill presets, `computeDailyNetMap`, `computeCashflowSummary`, `inferCategoryFromDescription`, `formatVnd`/`parseVndInput` (supports thousand separators and scientific notation), plus dual-format legacy CSV parser (Format A unified T9–T11 / App export + Format B side-by-side T6–T8 with inherited blank dates, fallback Month/Year, `×1.000` detection & duplicate flagging).
    - **Main Service, IPC & Realtime (`src/main/core/supabase/cashflow-service.ts`, `realtime-service.ts`):** `cashflow:list-month`, `cashflow:create`, `cashflow:update`, `cashflow:delete`, `cashflow:export-csv`, Admin-only `cashflow:preview-csv-import` & `cashflow:commit-csv-import`, and 300ms-debounced `cashflow:realtime-update`.
@@ -44,6 +49,5 @@
    - Backward-compatible `config.json` extended with `supabaseUrl` and `supabaseAnonKey` (masked in logs), plus RBAC-aware view for Admin vs Receptionist.
 
 ### Upcoming Placeholders (`Coming Soon`)
-6. **Kiểm kê nước (`water-inventory`)**
 7. **Bảng chấm công (`admin-attendance`)** — *Admin only*
 8. **Doanh thu (`admin-revenue`)** — *Admin only*

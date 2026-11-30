@@ -48,6 +48,33 @@ export function canImportCashflowCsv(role: UserRole | null | undefined): boolean
   return role === 'admin'
 }
 
+export function canManageInventoryCatalog(role: UserRole | null | undefined): boolean {
+  return role === 'admin'
+}
+
+export function canImportInventoryCsv(role: UserRole | null | undefined): boolean {
+  return role === 'admin'
+}
+
+/**
+ * RBAC check for editing/deleting an inventory record (transaction, stocktake, or cash drawer entry):
+ * - Admin can edit/delete any row (including 'Điều chỉnh' transactions).
+ * - Receptionist can only edit/delete rows they personally created dated today or yesterday (UTC+7),
+ *   and never 'Điều chỉnh' transactions.
+ */
+export function canEditInventoryRecord(
+  user: { id: string; role: UserRole } | null | undefined,
+  record: { createdBy: string | null; recordDate: string; txType?: string },
+  todayUtc7: string = getVnTodayDateString()
+): boolean {
+  if (!user) return false
+  if (user.role === 'admin') return true
+  if (record.txType === 'Điều chỉnh') return false
+  if (!record.createdBy || record.createdBy !== user.id) return false
+  const yesterdayUtc7 = addDaysToYmd(todayUtc7, -1)
+  return record.recordDate >= yesterdayUtc7
+}
+
 /**
  * RBAC check for editing/deleting a cashflow entry:
  * - Admin can edit/delete any row.

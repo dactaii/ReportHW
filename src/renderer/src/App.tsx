@@ -26,6 +26,7 @@ import { CashflowView } from './modules/cashflow/CashflowView'
 import { CheckinView } from './modules/checkin/CheckinView'
 import { CsvImportModal } from './modules/checkin/CsvImportModal'
 import { ComingSoonView } from './modules/coming-soon/ComingSoonView'
+import { InventoryView } from './modules/inventory/InventoryView'
 import { MembersView } from './modules/members/MembersView'
 import { SettingsView } from './modules/settings/SettingsView'
 
@@ -622,6 +623,14 @@ export function App(): JSX.Element {
             />
           )}
 
+          {activeModule === 'water-inventory' && (
+            <InventoryView
+              currentUser={currentUser}
+              supabaseStatus={supabaseStatus}
+              onNotify={pushToast}
+            />
+          )}
+
           {activeModule === 'settings' && (
             <SettingsView
               settings={settings}
@@ -647,6 +656,7 @@ export function App(): JSX.Element {
             activeModule !== 'checkin-schedule' &&
             activeModule !== 'members-packages' &&
             activeModule !== 'finance-ledger' &&
+            activeModule !== 'water-inventory' &&
             activeModule !== 'settings' && (
               <ComingSoonView
                 moduleId={activeModule}

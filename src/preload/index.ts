@@ -6,11 +6,19 @@ import type {
   CashflowRealtimeEvent,
   CheckinHistoryFilters,
   CheckinRealtimeEvent,
+  CreateBatchStocktakePayload,
+  CreateCashDrawerEntryPayload,
   CreateCashflowEntryPayload,
+  CreateInventoryTransactionPayload,
   CreateMemberCheckinPayload,
   CreateMemberWithPackagePayload,
   CreateTrialCheckinPayload,
   HwDesktopApi,
+  InventoryCsvImportFilesPayload,
+  InventoryCsvPreviewResult,
+  InventoryExportTab,
+  InventoryOverviewResult,
+  InventoryRealtimeEvent,
   LeadRow,
   LegacyCsvFilesPayload,
   LegacyCsvPreviewResult,
@@ -26,7 +34,10 @@ import type {
   ScanRequest,
   SupabaseConnectionStatus,
   UnifiedCheckinHistoryItem,
+  UpdateCashDrawerEntryPayload,
   UpdateCashflowEntryPayload,
+  UpdateInventoryProductAdminPayload,
+  UpdateInventoryTransactionPayload,
   UpdateMemberCheckinPayload,
   UpdateMemberProfilePayload,
   UpdatePackageAdminPayload,
@@ -215,7 +226,50 @@ const hwApi: HwDesktopApi & { getPathForFile: (file: File) => string } = {
   commitCashflowCsvImport: (
     entries: ParsedCashflowCsvEntry[],
     options?: { skipDuplicates?: boolean }
-  ) => ipcRenderer.invoke('cashflow:commit-csv-import', entries, options)
+  ) => ipcRenderer.invoke('cashflow:commit-csv-import', entries, options),
+
+  // Water, Gear Inventory & Cash Drawer Module ("Kiểm kê nước", v1.6.0)
+  onInventoryRealtimeUpdate: (callback: (event: InventoryRealtimeEvent) => void) => {
+    const handler = (
+      _event: Electron.IpcRendererEvent,
+      payload: InventoryRealtimeEvent
+    ): void => {
+      callback(payload)
+    }
+    ipcRenderer.on('inventory:realtime-update', handler)
+    return () => {
+      ipcRenderer.removeListener('inventory:realtime-update', handler)
+    }
+  },
+  getInventoryOverview: (params?: { dateRange?: { from?: string; to?: string } }) =>
+    ipcRenderer.invoke('inventory:get-overview', params),
+  createInventoryTransaction: (payload: CreateInventoryTransactionPayload) =>
+    ipcRenderer.invoke('inventory:create-transaction', payload),
+  updateInventoryTransaction: (id: string, patch: UpdateInventoryTransactionPayload) =>
+    ipcRenderer.invoke('inventory:update-transaction', id, patch),
+  deleteInventoryTransaction: (id: string) =>
+    ipcRenderer.invoke('inventory:delete-transaction', id),
+  createBatchStocktake: (payload: CreateBatchStocktakePayload) =>
+    ipcRenderer.invoke('inventory:create-batch-stocktake', payload),
+  deleteStocktake: (id: string) => ipcRenderer.invoke('inventory:delete-stocktake', id),
+  createCashDrawerEntry: (payload: CreateCashDrawerEntryPayload) =>
+    ipcRenderer.invoke('inventory:create-cash-drawer-entry', payload),
+  updateCashDrawerEntry: (id: string, patch: UpdateCashDrawerEntryPayload) =>
+    ipcRenderer.invoke('inventory:update-cash-drawer-entry', id, patch),
+  deleteCashDrawerEntry: (id: string) => ipcRenderer.invoke('inventory:delete-cash-drawer-entry', id),
+  updateInventoryProductAdmin: (productId: string, patch: UpdateInventoryProductAdminPayload) =>
+    ipcRenderer.invoke('inventory:update-product-admin', productId, patch),
+  updateOpeningCashAdmin: (openingBalance: number) =>
+    ipcRenderer.invoke('inventory:update-opening-cash-admin', openingBalance),
+  exportInventoryCsv: (params: {
+    tab: InventoryExportTab
+    overview: InventoryOverviewResult
+    defaultFilename?: string
+  }) => ipcRenderer.invoke('inventory:export-csv', params),
+  previewInventoryCsvImport: (files: InventoryCsvImportFilesPayload) =>
+    ipcRenderer.invoke('inventory:preview-csv-import', files),
+  commitInventoryCsvImport: (preview: InventoryCsvPreviewResult) =>
+    ipcRenderer.invoke('inventory:commit-csv-import', preview)
 }
 
 contextBridge.exposeInMainWorld('hwApi', hwApi)

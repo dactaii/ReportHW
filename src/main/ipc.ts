@@ -7,12 +7,19 @@ import type {
   CashflowCsvPreviewRequest,
   CashflowEntryRecord,
   CheckinHistoryFilters,
+  CreateBatchStocktakePayload,
+  CreateCashDrawerEntryPayload,
   CreateCashflowEntryPayload,
+  CreateInventoryTransactionPayload,
   CreateMemberCheckinPayload,
   CreateMemberWithPackagePayload,
   CreateTrialCheckinPayload,
   CredentialsImportResult,
   CsvExportResult,
+  InventoryCsvImportFilesPayload,
+  InventoryCsvPreviewResult,
+  InventoryExportTab,
+  InventoryOverviewResult,
   LeadRow,
   LegacyCsvFilesPayload,
   LegacyCsvPreviewResult,
@@ -25,7 +32,10 @@ import type {
   ScanRequest,
   SettingsSnapshot,
   UnifiedCheckinHistoryItem,
+  UpdateCashDrawerEntryPayload,
   UpdateCashflowEntryPayload,
+  UpdateInventoryProductAdminPayload,
+  UpdateInventoryTransactionPayload,
   UpdateMemberCheckinPayload,
   UpdateMemberProfilePayload,
   UpdatePackageAdminPayload,
@@ -58,6 +68,14 @@ import {
   previewLegacyCsvImport
 } from './core/supabase/csv-importer'
 import {
+  commitInventoryCsvImport,
+  previewInventoryCsvImport
+} from './core/supabase/inventory-csv-importer'
+import {
+  buildInventoryCsvContent,
+  type InventoryService
+} from './core/supabase/inventory-service'
+import {
   buildMembersCsvContent,
   type MemberService
 } from './core/supabase/member-service'
@@ -72,6 +90,7 @@ export interface RegisterIpcOptions {
   checkinService: CheckinService
   memberService: MemberService
   cashflowService: CashflowService
+  inventoryService: InventoryService
   getMainWindow: () => BrowserWindow | null
   onConfigUpdated: (config: AppConfig) => void
 }
@@ -86,6 +105,7 @@ export function registerIpcHandlers(options: RegisterIpcOptions): () => void {
     checkinService,
     memberService,
     cashflowService,
+    inventoryService,
     getMainWindow,
     onConfigUpdated
   } = options
@@ -131,6 +151,13 @@ export function registerIpcHandlers(options: RegisterIpcOptions): () => void {
     const win = getMainWindow()
     if (win && !win.isDestroyed()) {
       win.webContents.send('cashflow:realtime-update', event)
+    }
+  })
+
+  const unsubscribeInventoryRealtimeUpdate = realtimeService.onInventoryUpdate((event) => {
+    const win = getMainWindow()
+    if (win && !win.isDestroyed()) {
+      win.webContents.send('inventory:realtime-update', event)
     }
   })
 
@@ -822,11 +849,209 @@ export function registerIpcHandlers(options: RegisterIpcOptions): () => void {
     }
   )
 
+  // --------------------------------------------------------------------------
+  // v1.6.0 Water, Gear Inventory & Cash Drawer ("Kiểm kê nước") IPC Handlers
+  // --------------------------------------------------------------------------
+
+  ipcMain.handle(
+    'inventory:get-overview',
+    async (_event, params?: { dateRange?: { from?: string; to?: string } }) => {
+      return inventoryService.getOverview(params)
+    }
+  )
+
+  ipcMain.handle(
+    'inventory:create-transaction',
+    async (_event, payload: CreateInventoryTransactionPayload) => {
+      return inventoryService.createTransaction(payload)
+    }
+  )
+
+  ipcMain.handle(
+    'inventory:update-transaction',
+    async (_event, id: string, patch: UpdateInventoryTransactionPayload) => {
+      return inventoryService.updateTransaction(id, patch)
+    }
+  )
+
+  ipcMain.handle('inventory:delete-transaction', async (_event, id: string) => {
+    return inventoryService.deleteTransaction(id)
+  })
+
+  ipcMain.handle(
+    'inventory:create-batch-stocktake',
+    async (_event, payload: CreateBatchStocktakePayload) => {
+      return inventoryService.createBatchStocktake(payload)
+    }
+  )
+
+  ipcMain.handle('inventory:delete-stocktake', async (_event, id: string) => {
+    return inventoryService.deleteStocktake(id)
+  })
+
+  ipcMain.handle(
+    'inventory:create-cash-drawer-entry',
+    async (_event, payload: CreateCashDrawerEntryPayload) => {
+      return inventoryService.createCashDrawerEntry(payload)
+    }
+  )
+
+  ipcMain.handle(
+    'inventory:update-cash-drawer-entry',
+    async (_event, id: string, patch: UpdateCashDrawerEntryPayload) => {
+      return inventoryService.updateCashDrawerEntry(id, patch)
+    }
+  )
+
+  ipcMain.handle('inventory:delete-cash-drawer-entry', async (_event, id: string) => {
+    return inventoryService.deleteCashDrawerEntry(id)
+  })
+
+  ipcMain.handle(
+    'inventory:update-product-admin',
+    async (_event, productId: string, patch: UpdateInventoryProductAdminPayload) => {
+      const check = requireAdmin()
+      if (!check.ok) return { success: false, errorMessage: check.errorMessage }
+      return inventoryService.updateProductAdmin(productId, patch)
+    }
+  )
+
+  ipcMain.handle(
+    'inventory:update-opening-cash-admin',
+    async (_event, openingBalance: number) => {
+      const check = requireAdmin()
+      if (!check.ok) return { success: false, errorMessage: check.errorMessage }
+      return inventoryService.updateOpeningCashAdmin(openingBalance)
+    }
+  )
+
+  ipcMain.handle(
+    'inventory:export-csv',
+    async (
+      _event,
+      params: {
+        tab: InventoryExportTab
+        overview: InventoryOverviewResult
+        defaultFilename?: string
+      }
+    ): Promise<CsvExportResult> => {
+      if (!params?.overview) {
+        return { success: false, errorMessage: 'Không có dữ liệu để xuất CSV.' }
+      }
+      const { content, rowCount } = buildInventoryCsvContent(params.tab, params.overview)
+      if (rowCount === 0) {
+        return { success: false, errorMessage: 'Bảng hiện tại chưa có dữ liệu để xuất CSV.' }
+      }
+      const tabNames: Record<InventoryExportTab, string> = {
+        water_tx: 'giao-dich-nuoc',
+        gear_tx: 'gang-tay-bang-da',
+        stocktakes: 'lich-su-kiem-nuoc',
+        cash_drawer: 'kiem-ke-tien-mat'
+      }
+      const fallbackName =
+        params.defaultFilename ?? `hw-${tabNames[params.tab]}-${toVnDateInputString()}.csv`
+      return saveCsvDialog({
+        title: 'Xuất dữ liệu Kiểm kê nước ra file CSV',
+        defaultPath: fallbackName,
+        content,
+        rowCount,
+        getMainWindow,
+        logger
+      })
+    }
+  )
+
+  ipcMain.handle(
+    'inventory:preview-csv-import',
+    async (_event, files: InventoryCsvImportFilesPayload) => {
+      const check = requireAdmin()
+      if (!check.ok) return { success: false, errorMessage: check.errorMessage }
+      try {
+        const preview = previewInventoryCsvImport(files)
+        return { success: true, data: preview }
+      } catch (err) {
+        const msg = err instanceof Error ? err.message : String(err)
+        logger.warn('InventoryCsvImporter', `Lỗi xem trước CSV Kiểm kê nước: ${msg}`)
+        return { success: false, errorMessage: msg }
+      }
+    }
+  )
+
+  ipcMain.handle(
+    'inventory:commit-csv-import',
+    async (_event, preview: InventoryCsvPreviewResult) => {
+      const check = requireAdmin()
+      if (!check.ok) {
+        return {
+          success: false,
+          importedWaterTx: 0,
+          importedGearTx: 0,
+          importedStocktakes: 0,
+          importedCashDrawer: 0,
+          warnings: [],
+          errorMessage: check.errorMessage
+        }
+      }
+
+      const client = supabaseClientManager.getClientOrNull()
+      if (!client) {
+        return {
+          success: false,
+          importedWaterTx: 0,
+          importedGearTx: 0,
+          importedStocktakes: 0,
+          importedCashDrawer: 0,
+          warnings: [],
+          errorMessage: 'Chưa cấu hình máy chủ Supabase.'
+        }
+      }
+
+      const net = await checkInternetConnectivity({ timeoutMs: 2500 })
+      if (!net.online) {
+        return {
+          success: false,
+          importedWaterTx: 0,
+          importedGearTx: 0,
+          importedStocktakes: 0,
+          importedCashDrawer: 0,
+          warnings: [],
+          errorMessage: net.errorMessage ?? 'Không có kết nối Internet.'
+        }
+      }
+
+      try {
+        const result = await commitInventoryCsvImport(
+          client,
+          preview,
+          authService.getCurrentUser()
+        )
+        if (result.success) {
+          logger.info(
+            'InventoryCsvImporter',
+            `Đã nhập CSV Kiểm kê nước: ${result.importedWaterTx} GD nước, ${result.importedGearTx} GD phụ kiện, ${result.importedStocktakes} kiểm kho, ${result.importedCashDrawer} phiếu tiền mặt.`
+          )
+        }
+        return result
+      } catch (err) {
+        return {
+          success: false,
+          importedWaterTx: 0,
+          importedGearTx: 0,
+          importedStocktakes: 0,
+          importedCashDrawer: 0,
+          warnings: [],
+          errorMessage: err instanceof Error ? err.message : String(err)
+        }
+      }
+    }
+  )
+
   return () => {
     unsubscribeLogger()
     unsubscribeSupabaseStatus()
     unsubscribeRealtimeUpdate()
     unsubscribeCashflowRealtimeUpdate()
+    unsubscribeInventoryRealtimeUpdate()
     activeScanController?.abort()
   }
 }

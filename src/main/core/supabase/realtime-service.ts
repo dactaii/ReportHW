@@ -2,6 +2,8 @@ import type { RealtimeChannel } from '@supabase/supabase-js'
 import type {
   CashflowRealtimeEvent,
   CheckinRealtimeEvent,
+  InventoryRealtimeEvent,
+  InventoryRealtimeTable,
   SupabaseConnectionStatus
 } from '@shared/types'
 import type { RollingLogger } from '../logger'
@@ -12,6 +14,14 @@ const WATCHED_CHECKIN_TABLES = [
   'trial_checkins',
   'members',
   'member_packages'
+] as const
+
+const WATCHED_INVENTORY_TABLES: readonly InventoryRealtimeTable[] = [
+  'inventory_products',
+  'inventory_transactions',
+  'water_stocktakes',
+  'cash_drawer_entries',
+  'inventory_settings'
 ] as const
 
 type WatchedCheckinTable = (typeof WATCHED_CHECKIN_TABLES)[number]
@@ -25,10 +35,13 @@ export class SupabaseRealtimeService {
   private pendingEvent: CheckinRealtimeEvent | null = null
   private cashflowDebounceTimer: NodeJS.Timeout | null = null
   private pendingCashflowEvent: CashflowRealtimeEvent | null = null
+  private inventoryDebounceTimer: NodeJS.Timeout | null = null
+  private pendingInventoryEvent: InventoryRealtimeEvent | null = null
 
   private readonly onStatusListeners = new Set<(status: SupabaseConnectionStatus) => void>()
   private readonly onUpdateListeners = new Set<(event: CheckinRealtimeEvent) => void>()
   private readonly onCashflowUpdateListeners = new Set<(event: CashflowRealtimeEvent) => void>()
+  private readonly onInventoryUpdateListeners = new Set<(event: InventoryRealtimeEvent) => void>()
 
   constructor(clientManager: SupabaseClientManager, logger: RollingLogger) {
     this.clientManager = clientManager
@@ -52,6 +65,11 @@ export class SupabaseRealtimeService {
   onCashflowUpdate(callback: (event: CashflowRealtimeEvent) => void): () => void {
     this.onCashflowUpdateListeners.add(callback)
     return () => this.onCashflowUpdateListeners.delete(callback)
+  }
+
+  onInventoryUpdate(callback: (event: InventoryRealtimeEvent) => void): () => void {
+    this.onInventoryUpdateListeners.add(callback)
+    return () => this.onInventoryUpdateListeners.delete(callback)
   }
 
   private setStatus(next: SupabaseConnectionStatus): void {
@@ -118,6 +136,32 @@ export class SupabaseRealtimeService {
     }, 300)
   }
 
+  private scheduleInventoryEmit(table: InventoryRealtimeTable, eventType: string): void {
+    this.pendingInventoryEvent = {
+      table,
+      eventType,
+      timestamp: new Date().toISOString()
+    }
+
+    if (this.inventoryDebounceTimer) {
+      clearTimeout(this.inventoryDebounceTimer)
+    }
+
+    this.inventoryDebounceTimer = setTimeout(() => {
+      const payload = this.pendingInventoryEvent
+      this.pendingInventoryEvent = null
+      this.inventoryDebounceTimer = null
+      if (!payload) return
+      for (const cb of this.onInventoryUpdateListeners) {
+        try {
+          cb(payload)
+        } catch {
+          // Ignore subscriber error
+        }
+      }
+    }, 300)
+  }
+
   async start(): Promise<void> {
     await this.stop()
 
@@ -147,6 +191,16 @@ export class SupabaseRealtimeService {
         this.scheduleCashflowEmit(payload.eventType ?? 'UPDATE')
       }
     )
+
+    for (const table of WATCHED_INVENTORY_TABLES) {
+      channel.on(
+        'postgres_changes',
+        { event: '*', schema: 'public', table },
+        (payload) => {
+          this.scheduleInventoryEmit(table, payload.eventType ?? 'UPDATE')
+        }
+      )
+    }
 
     channel.subscribe((subscribeStatus, err) => {
       if (subscribeStatus === 'SUBSCRIBED') {
@@ -178,6 +232,12 @@ export class SupabaseRealtimeService {
       this.cashflowDebounceTimer = null
     }
     this.pendingCashflowEvent = null
+
+    if (this.inventoryDebounceTimer) {
+      clearTimeout(this.inventoryDebounceTimer)
+      this.inventoryDebounceTimer = null
+    }
+    this.pendingInventoryEvent = null
 
     if (this.channel) {
       const client = this.clientManager.getClientOrNull()

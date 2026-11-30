@@ -1,8 +1,15 @@
-# HW Manager (v1.5.0)
+# HW Manager (v1.6.0)
 
-Ứng dụng Desktop (**Windows 10/11 x64**) hỗ trợ quản lý vận hành phòng tập Kickboxing với giao diện **Enterprise Bright Dashboard (`v1.5.0`)**, đồng bộ đám mây **thời gian thực (Supabase Realtime)** và **phân quyền vai trò (RBAC)** giữa máy tính **Quản lý (`admin`)** và máy tính **Lễ tân (`receptionist`)**.
+Ứng dụng Desktop (**Windows 10/11 x64**) hỗ trợ quản lý vận hành phòng tập Kickboxing với giao diện **Enterprise Bright Dashboard (`v1.6.0`)**, đồng bộ đám mây **thời gian thực (Supabase Realtime)** và **phân quyền vai trò (RBAC)** giữa máy tính **Quản lý (`admin`)** và máy tính **Lễ tân (`receptionist`)**.
 
-## Tính năng nổi bật (v1.5.0)
+## Tính năng nổi bật (v1.6.0)
+- **Kiểm kê nước — Kho nước, Găng tay/Băng đa & Kiểm kê tiền mặt (`v1.6.0` — thay thế hoàn toàn 6 tab Google Sheets `HW - Bảng kê nước`):**
+  - **4 Tab vận hành đồng bộ thời gian thực:**
+    - *Bán & Nhập nước:* 6 thẻ KPI doanh thu/lợi nhuận/lượt bán, thanh nhập nhanh 1 chạm (chọn `Bán hàng (chai)` / `Nhập hàng (thùng ×24)`, 4 chip loại nước kèm tồn kho sống, nút `Miễn phí` tự về `0₫`, `Ctrl+Enter` lưu nhanh) & sổ giao dịch có bộ lọc đa tiêu chí.
+    - *Tổng kho & Kiểm nước:* Bảng tồn kho tự tính theo thời gian thực (tồn đầu, nhập, bán kèm số chai miễn phí, điều chỉnh, tồn sổ sách cảnh báo tồn thấp, giá trị tồn theo giá vốn), nút **+ Kiểm kho định kỳ** nhập đếm thực tế 4 loại nước cùng lúc (kèm tùy chọn Admin tự động tạo phiếu điều chỉnh tồn kho) và lịch sử kiểm kê kèm thống kê lệch kho.
+    - *Găng tay & Băng đa:* 6 thẻ KPI, bảng kho 4 sản phẩm (`Găng Fighter`, `Găng BN`, `Băng đa Everlast`, `Băng đa Fighter`), form bán/nhập có nút 1 chạm **Giá vốn** cho HLV/ưu đãi học viên.
+    - *Kiểm kê tiền mặt:* 4 thẻ KPI (`Số Dư Đầu Kỳ`, `Thu Bán Hàng (TM tự động)` liên kết trực tiếp với bán nước & phụ kiện, `Tổng Đã Chi / Rút`, `Số Dư Sổ Sách Hiện Tại`), thanh nhập phiếu kiểm quỹ/thu/chi nhanh với 5 nút mẫu, hiển thị chênh lệch thừa/thiếu trực tiếp.
+  - **Bảo mật & Nhập CSV cũ (Admin):** Phân quyền RLS & RBAC chặt chẽ (Admin cấu hình giá/tồn đầu/số dư đầu kỳ, tạo điều chỉnh kho, sửa/xóa mọi dòng; Lễ tân chỉ sửa/xóa phiếu tự tạo trong hôm nay/hôm qua), xuất CSV UTF-8 BOM cho từng tab và trình **Nhập CSV cũ** hỗ trợ 4 file (`Giao_Dịch_Nước.csv`, `Tổng_Kho_Kiểm_Nước.csv`, `Quản_lý_găng_tay.csv`, `Kiểm_Kê_Tiền_Mặt.csv`).
 - **Chi và thu — Sổ quỹ Thu / Chi (`v1.5.0` — thay thế hoàn toàn Google Sheets `Phiếu chi — Tháng 6..11`):**
   - **Tổng quan tháng & Nhập nhanh 1 chạm:** Điều hướng tháng/năm (`Tháng trước`, `Tháng sau`, `Tháng này`), 3 thẻ KPI (`TỔNG THU`, `TỔNG CHI`, `DOANH THU THUẦN` kèm tỷ lệ Chi/Thu), thanh nhập nhanh với 6 nút mẫu (`Doanh thu`, `Giặt khăn`, `3 bình nước`, `Hoàn tiền thử thách`, `Camera / Cloud`, `Tiền nhà`), tự động gợi ý danh mục theo nội dung, tự format dấu chấm hàng nghìn khi gõ (`Ctrl+Enter` lưu nhanh).
   - **2 Tab phân tích chuyên sâu:**

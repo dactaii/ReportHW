@@ -4,6 +4,16 @@ import type {
   PaymentSource
 } from './cashflow-helpers'
 import type {
+  CategoryFinancialKpis,
+  CashDrawerLedgerResult,
+  InventoryCategory,
+  InventoryPaymentMethod,
+  InventoryTxType,
+  ProductStockSummary,
+  StocktakeStats,
+  StocktakeStatus
+} from './inventory-helpers'
+import type {
   MemberCheckinStatus,
   PackageStatus,
   ServiceType,
@@ -411,6 +421,218 @@ export interface CashflowRealtimeEvent {
   table: 'cashflow_entries'
   eventType: string
   timestamp: string
+}
+
+export type InventoryRealtimeTable =
+  | 'inventory_products'
+  | 'inventory_transactions'
+  | 'water_stocktakes'
+  | 'cash_drawer_entries'
+  | 'inventory_settings'
+
+export interface InventoryRealtimeEvent {
+  table: InventoryRealtimeTable
+  eventType: string
+  timestamp: string
+}
+
+export interface InventoryProductRecord {
+  id: string
+  name: string
+  category: InventoryCategory
+  unitLabel: string
+  importUnitLabel: string
+  unitsPerCase: number
+  costPrice: number
+  sellPrice: number
+  openingStock: number
+  lowStockThreshold: number
+  isActive: boolean
+  displayOrder: number
+  updatedAt: string
+  createdAt: string
+}
+
+export interface InventoryTransactionRecord {
+  id: string
+  txDate: string // YYYY-MM-DD
+  productId: string
+  productName: string
+  productCategory: InventoryCategory
+  unitLabel: string
+  importUnitLabel: string
+  unitsPerCase: number
+  txType: InventoryTxType
+  quantity: number
+  unitDelta: number
+  unitPrice: number
+  totalAmount: number
+  paymentMethod: InventoryPaymentMethod
+  notes: string | null
+  createdBy: string | null
+  createdByName: string | null
+  updatedAt: string
+  createdAt: string
+}
+
+export interface WaterStocktakeRecord {
+  id: string
+  checkDate: string // YYYY-MM-DD
+  productId: string
+  productName: string
+  bookQty: number
+  actualQty: number
+  diffQty: number
+  status: StocktakeStatus
+  checkerName: string | null
+  notes: string | null
+  reconciledTxId: string | null
+  createdBy: string | null
+  createdByName: string | null
+  createdAt: string
+}
+
+export interface CashDrawerEntryRecord {
+  id: string
+  entryDate: string // YYYY-MM-DD
+  description: string
+  cashIn: number
+  cashOut: number
+  countedCash: number | null
+  notes: string | null
+  createdBy: string | null
+  createdByName: string | null
+  updatedAt: string
+  createdAt: string
+}
+
+export interface InventoryOverviewResult {
+  products: ProductStockSummary<InventoryProductRecord>[]
+  waterTransactions: InventoryTransactionRecord[]
+  gearTransactions: InventoryTransactionRecord[]
+  waterKpis: CategoryFinancialKpis
+  gearKpis: CategoryFinancialKpis
+  stocktakes: WaterStocktakeRecord[]
+  stocktakeStats: StocktakeStats
+  cashDrawer: CashDrawerLedgerResult<CashDrawerEntryRecord>
+}
+
+export interface CreateInventoryTransactionPayload {
+  txDate: string
+  productId: string
+  txType: InventoryTxType
+  quantity: number
+  unitPrice: number
+  paymentMethod: InventoryPaymentMethod
+  notes?: string | null
+}
+
+export interface UpdateInventoryTransactionPayload {
+  txDate?: string
+  productId?: string
+  txType?: InventoryTxType
+  quantity?: number
+  unitPrice?: number
+  paymentMethod?: InventoryPaymentMethod
+  notes?: string | null
+}
+
+export interface BatchStocktakeItemPayload {
+  productId: string
+  actualQty: number
+  notes?: string | null
+}
+
+export interface CreateBatchStocktakePayload {
+  checkDate: string
+  checkerName?: string | null
+  applyBookAdjustment?: boolean
+  items: BatchStocktakeItemPayload[]
+}
+
+export interface CreateCashDrawerEntryPayload {
+  entryDate: string
+  description: string
+  cashIn: number
+  cashOut: number
+  countedCash?: number | null
+  notes?: string | null
+}
+
+export interface UpdateCashDrawerEntryPayload {
+  entryDate?: string
+  description?: string
+  cashIn?: number
+  cashOut?: number
+  countedCash?: number | null
+  notes?: string | null
+}
+
+export interface UpdateInventoryProductAdminPayload {
+  costPrice?: number
+  sellPrice?: number
+  openingStock?: number
+  lowStockThreshold?: number
+}
+
+export type InventoryExportTab = 'water_tx' | 'gear_tx' | 'stocktakes' | 'cash_drawer'
+
+export interface InventoryCsvImportFilesPayload {
+  waterTxCsv?: string
+  waterStocktakeCsv?: string
+  gearTxCsv?: string
+  cashDrawerCsv?: string
+}
+
+export interface ParsedInventoryTxCsvRow {
+  txDate: string
+  productName: string
+  category: InventoryCategory
+  txType: InventoryTxType
+  quantity: number
+  unitDelta: number
+  unitPrice: number
+  totalAmount: number
+  paymentMethod: InventoryPaymentMethod
+  notes: string | null
+}
+
+export interface ParsedStocktakeCsvRow {
+  checkDate: string
+  productName: string
+  bookQty: number
+  actualQty: number
+  diffQty: number
+  status: StocktakeStatus
+  checkerName: string | null
+  notes: string | null
+}
+
+export interface ParsedCashDrawerCsvRow {
+  entryDate: string
+  description: string
+  cashIn: number
+  cashOut: number
+  countedCash: number | null
+  notes: string | null
+}
+
+export interface InventoryCsvPreviewResult {
+  waterTransactions: ParsedInventoryTxCsvRow[]
+  gearTransactions: ParsedInventoryTxCsvRow[]
+  stocktakes: ParsedStocktakeCsvRow[]
+  cashDrawerEntries: ParsedCashDrawerCsvRow[]
+  warnings: string[]
+}
+
+export interface InventoryCsvCommitResult {
+  success: boolean
+  importedWaterTx: number
+  importedGearTx: number
+  importedStocktakes: number
+  importedCashDrawer: number
+  warnings: string[]
+  errorMessage?: string
 }
 
 export interface CashflowEntryRecord {
@@ -864,4 +1086,44 @@ export interface HwDesktopApi {
     entries: ParsedCashflowCsvEntry[],
     options?: { skipDuplicates?: boolean }
   ): Promise<CashflowCsvCommitResult>
+
+  // Water, Gear Inventory & Cash Drawer Module ("Kiểm kê nước", v1.6.0)
+  onInventoryRealtimeUpdate(callback: (event: InventoryRealtimeEvent) => void): () => void
+  getInventoryOverview(params?: {
+    dateRange?: { from?: string; to?: string }
+  }): Promise<ServiceActionResult<InventoryOverviewResult>>
+  createInventoryTransaction(
+    payload: CreateInventoryTransactionPayload
+  ): Promise<ServiceActionResult<InventoryTransactionRecord>>
+  updateInventoryTransaction(
+    id: string,
+    patch: UpdateInventoryTransactionPayload
+  ): Promise<ServiceActionResult<InventoryTransactionRecord>>
+  deleteInventoryTransaction(id: string): Promise<ServiceActionResult>
+  createBatchStocktake(
+    payload: CreateBatchStocktakePayload
+  ): Promise<ServiceActionResult<WaterStocktakeRecord[]>>
+  deleteStocktake(id: string): Promise<ServiceActionResult>
+  createCashDrawerEntry(
+    payload: CreateCashDrawerEntryPayload
+  ): Promise<ServiceActionResult<CashDrawerEntryRecord>>
+  updateCashDrawerEntry(
+    id: string,
+    patch: UpdateCashDrawerEntryPayload
+  ): Promise<ServiceActionResult<CashDrawerEntryRecord>>
+  deleteCashDrawerEntry(id: string): Promise<ServiceActionResult>
+  updateInventoryProductAdmin(
+    productId: string,
+    patch: UpdateInventoryProductAdminPayload
+  ): Promise<ServiceActionResult<InventoryProductRecord>>
+  updateOpeningCashAdmin(openingBalance: number): Promise<ServiceActionResult<number>>
+  exportInventoryCsv(params: {
+    tab: InventoryExportTab
+    overview: InventoryOverviewResult
+    defaultFilename?: string
+  }): Promise<CsvExportResult>
+  previewInventoryCsvImport(
+    files: InventoryCsvImportFilesPayload
+  ): Promise<ServiceActionResult<InventoryCsvPreviewResult>>
+  commitInventoryCsvImport(preview: InventoryCsvPreviewResult): Promise<InventoryCsvCommitResult>
 }

@@ -107,7 +107,6 @@ export function Sidebar({
               icon={Droplets}
               label="Kiểm kê nước"
               active={activeModule === 'water-inventory'}
-              soon
               collapsed={collapsed}
               onClick={() => onSelectModule('water-inventory')}
             />
