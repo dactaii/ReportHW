@@ -1359,6 +1359,7 @@ export interface ServiceActionResult<T = void> {
 }
 
 export type ModuleId =
+  | 'home'
   | 'ads-report'
   | 'checkin-schedule'
   | 'members-packages'

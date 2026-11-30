@@ -1,6 +1,6 @@
 appId: com.hwgym.manager
 productName: HW Manager
-copyright: Copyright © 2026 HW Kickboxing Gym
+copyright: Copyright © 2026 Happy Warriors
 
 directories:
   buildResources: build
@@ -18,6 +18,8 @@ files:
   - '!{tsconfig.json,tsconfig.node.json,tsconfig.web.json}'
 
 extraResources:
+  - from: build/icon.ico
+    to: icon.ico
   - from: build/icon.png
     to: icon.png
 
@@ -42,6 +44,9 @@ win:
 
 nsis:
   artifactName: HW-Manager-Setup-${version}-x64.${ext}
+  installerIcon: build/icon.ico
+  uninstallerIcon: build/icon.ico
+  installerHeaderIcon: build/icon.ico
   oneClick: false
   perMachine: false
   allowElevation: false

@@ -19,11 +19,16 @@ import {
 } from '@shared/checkin-constants'
 import {
   canAccessModule,
+  canAccessRoute,
   canDeleteMembersOrPackages,
   canImportLegacyCsv,
   canViewSensitiveSettings,
   resolveSafeModule
 } from '@shared/rbac'
+import {
+  formatVnFullDate,
+  getVisibleHomeSections
+} from '@shared/home-config'
 import { RollingLogger } from '../src/main/core/logger'
 import { SupabaseAuthService } from '../src/main/core/supabase/auth-service'
 import {
@@ -62,6 +67,32 @@ describe('RBAC Permission Helpers (Admin vs Receptionist)', () => {
     expect(canDeleteMembersOrPackages('receptionist')).toBe(false)
     expect(resolveSafeModule('receptionist', 'admin-revenue')).toBe('checkin-schedule')
     expect(resolveSafeModule('receptionist', 'admin-attendance', 'ads-report')).toBe('ads-report')
+  })
+
+  it('allows both admin and receptionist to access home hub while gating admin Home Hub cards strictly', () => {
+    expect(canAccessModule('admin', 'home')).toBe(true)
+    expect(canAccessModule('receptionist', 'home')).toBe(true)
+    expect(canAccessRoute('admin', 'home')).toBe(true)
+    expect(canAccessRoute('receptionist', 'home')).toBe(true)
+    expect(resolveSafeModule('receptionist', 'admin-attendance', 'home')).toBe('home')
+    expect(resolveSafeModule('receptionist', 'admin-revenue', 'home')).toBe('home')
+
+    const adminSections = getVisibleHomeSections('admin')
+    expect(adminSections.operationalCards).toHaveLength(5)
+    expect(adminSections.showAdminSection).toBe(true)
+    expect(adminSections.adminCards.map((c) => c.id)).toEqual([
+      'admin-attendance',
+      'admin-revenue'
+    ])
+
+    const receptionistSections = getVisibleHomeSections('receptionist')
+    expect(receptionistSections.operationalCards).toHaveLength(5)
+    expect(receptionistSections.showAdminSection).toBe(false)
+    expect(receptionistSections.adminCards).toEqual([])
+
+    expect(formatVnFullDate(new Date('2026-11-30T10:00:00Z'))).toBe('Thứ Hai, 30/11/2026')
+    // 2026-11-29 18:00 UTC == 2026-11-30 01:00 UTC+7
+    expect(formatVnFullDate(new Date('2026-11-29T18:00:00Z'))).toBe('Thứ Hai, 30/11/2026')
   })
 })
 

@@ -13,6 +13,7 @@ import {
 } from 'lucide-react'
 import { getRoleDisplayName, isAdminRole } from '@shared/rbac'
 import type { AuthUserProfile, ModuleId, SupabaseConnectionStatus } from '@shared/types'
+import hwLogoIcon from '@renderer/assets/icon.png'
 
 function getInitials(name: string): string {
   const parts = name.trim().split(/\s+/).filter(Boolean)
@@ -115,12 +116,16 @@ export function TopHeader({
 
         <button
           type="button"
-          onClick={() => onSelectModule('ads-report')}
+          onClick={() => onSelectModule('home')}
           className="flex items-center gap-2.5 text-left focus:outline-none"
         >
-          <div className="relative flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-gradient-to-br from-[#1677FF] to-[#0EA5E9] text-white shadow-[0_3px_10px_rgba(22,119,255,0.28)]">
-            <span className="text-[13px] font-extrabold tracking-tight">HW</span>
-            <span className="absolute -right-0.5 -bottom-0.5 h-2.5 w-2.5 rounded-full border-2 border-white bg-[#FFA000] dark:border-slate-900" />
+          <div className="relative flex h-9 w-9 shrink-0 items-center justify-center overflow-hidden rounded-xl border border-slate-200/90 bg-[#0B0F14] shadow-[0_3px_10px_rgba(15,23,42,0.16)] dark:border-slate-700/80 dark:shadow-[0_3px_12px_rgba(0,0,0,0.45)]">
+            <img
+              src={hwLogoIcon}
+              alt="Happy Warriors"
+              className="h-full w-full object-cover"
+              draggable={false}
+            />
           </div>
           <div className="leading-tight">
             <div className="flex items-baseline gap-1">
@@ -132,7 +137,7 @@ export function TopHeader({
               </span>
             </div>
             <p className="text-[10px] font-medium tracking-wide text-[#64748B] dark:text-slate-400">
-              Gym Lead &amp; Operations
+              Kickboxing &amp; Operations
             </p>
           </div>
         </button>
@@ -142,10 +147,10 @@ export function TopHeader({
       <nav className="hidden items-center gap-1 lg:flex" aria-label="Điều hướng chính">
         <button
           type="button"
-          onClick={() => onSelectModule('ads-report')}
-          title="Trang chủ — Báo cáo Ads"
+          onClick={() => onSelectModule('home')}
+          title="Trang chủ — Trung tâm vận hành"
           className={`flex h-9 w-9 items-center justify-center rounded-xl transition-colors duration-150 ${
-            activeModule === 'ads-report'
+            activeModule === 'home'
               ? 'bg-[#EEF5FF] text-[#1677FF] dark:bg-sky-950/60 dark:text-sky-400'
               : 'text-slate-400 hover:bg-[#F3F6FA] hover:text-slate-700 dark:hover:bg-slate-800 dark:hover:text-slate-200'
           }`}

@@ -39,21 +39,35 @@ let currentConfig: AppConfig = { ...DEFAULT_APP_CONFIG }
 let logger: RollingLogger | null = null
 let cleanupIpc: (() => void) | null = null
 
-function resolveAppIcon(): NativeImage {
-  const candidates = [
-    join(app.getAppPath(), 'build', 'icon.png'),
+function resolveAppIconPath(preferIco = process.platform === 'win32'): string | null {
+  const icoCandidates = [
+    join(process.resourcesPath, 'icon.ico'),
+    join(app.getAppPath(), 'build', 'icon.ico'),
+    join(__dirname, '../../build/icon.ico')
+  ]
+  const pngCandidates = [
     join(process.resourcesPath, 'icon.png'),
+    join(app.getAppPath(), 'build', 'icon.png'),
     join(__dirname, '../../build/icon.png')
   ]
 
+  const candidates = preferIco ? [...icoCandidates, ...pngCandidates] : pngCandidates
   for (const candidate of candidates) {
     if (existsSync(candidate)) {
-      const img = nativeImage.createFromPath(candidate)
-      if (!img.isEmpty()) return img
+      return candidate
     }
   }
+  return null
+}
 
-  // Fallback embedded 16x16 emerald/dark PNG data URL so tray icon never fails
+function resolveAppIcon(preferIco = process.platform === 'win32'): NativeImage {
+  const iconPath = resolveAppIconPath(preferIco)
+  if (iconPath) {
+    const img = nativeImage.createFromPath(iconPath)
+    if (!img.isEmpty()) return img
+  }
+
+  // Fallback embedded 16x16 dark PNG data URL so tray icon never fails
   return nativeImage.createFromDataURL(
     'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAABAAAAAQCAYAAAAf8/9hAAAAOklEQVR4nGNgYGD4z0ABYBw1gGE0DBhGw4BhNAwYRsOAYTQMGAbDgP///zNQ0wBqGkY2A0bDgGE0DAAAcrcP8b2m9ZcAAAAASUVORK5CYII='
   )
@@ -74,10 +88,13 @@ function showAndFocusWindow(): void {
 function setupSystemTray(): void {
   if (tray) return
 
-  const baseIcon = resolveAppIcon()
-  const trayIcon = baseIcon.resize({ width: 16, height: 16 })
-  tray = new Tray(trayIcon)
-  tray.setToolTip('HW Manager — Quản lý vận hành Kickboxing Gym')
+  const iconPath = resolveAppIconPath(process.platform === 'win32')
+  const trayIcon =
+    iconPath && iconPath.toLowerCase().endsWith('.ico')
+      ? nativeImage.createFromPath(iconPath)
+      : resolveAppIcon(false).resize({ width: 16, height: 16 })
+  tray = new Tray(trayIcon.isEmpty() ? resolveAppIcon(false).resize({ width: 16, height: 16 }) : trayIcon)
+  tray.setToolTip('HW Manager — Quản lý vận hành Happy Warriors')
 
   const contextMenu = Menu.buildFromTemplate([
     {
@@ -119,7 +136,7 @@ function setupSystemTray(): void {
 }
 
 function createMainWindow(): void {
-  const icon = resolveAppIcon()
+  const windowIcon = resolveAppIconPath(process.platform === 'win32') ?? resolveAppIcon(false)
 
   mainWindow = new BrowserWindow({
     width: 1380,
@@ -128,8 +145,8 @@ function createMainWindow(): void {
     minHeight: 700,
     show: false,
     autoHideMenuBar: true,
-    title: 'HW Manager',
-    icon,
+    title: 'HW Manager — Quản lý vận hành Happy Warriors',
+    icon: windowIcon,
     backgroundColor: '#F3F6FA',
     webPreferences: {
       preload: join(__dirname, '../preload/index.js'),

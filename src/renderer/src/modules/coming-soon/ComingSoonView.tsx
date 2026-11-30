@@ -11,7 +11,7 @@ import {
 } from 'lucide-react'
 import type { ModuleId } from '@shared/types'
 
-export type ComingSoonModuleId = Exclude<ModuleId, 'ads-report' | 'settings'>
+export type ComingSoonModuleId = Exclude<ModuleId, 'home' | 'ads-report' | 'settings'>
 
 interface ComingSoonMeta {
   icon: typeof UserCheck

@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 import { ChevronsRight, Loader2, RefreshCw, WifiOff } from 'lucide-react'
 import { canImportLegacyCsv, resolveSafeModule } from '@shared/rbac'
 import type {
@@ -12,7 +12,8 @@ import type {
   ServiceAccountInfo,
   SettingsSnapshot,
   SupabaseConnectionStatus,
-  ThemePreference
+  ThemePreference,
+  UserRole
 } from '@shared/types'
 import { Sidebar } from './components/Sidebar'
 import { ToastHost, type ToastItem } from './components/ToastHost'
@@ -25,6 +26,7 @@ import { CashflowView } from './modules/cashflow/CashflowView'
 import { CheckinView } from './modules/checkin/CheckinView'
 import { CsvImportModal } from './modules/checkin/CsvImportModal'
 import { ComingSoonView } from './modules/coming-soon/ComingSoonView'
+import { HomeView } from './modules/home/HomeView'
 import { InventoryView } from './modules/inventory/InventoryView'
 import { MembersView } from './modules/members/MembersView'
 import { PayrollView } from './modules/payroll/PayrollView'
@@ -32,6 +34,7 @@ import { RevenueView } from './modules/revenue/RevenueView'
 import { SettingsView } from './modules/settings/SettingsView'
 
 const BREADCRUMB_SEGMENTS: Record<ModuleId, string[]> = {
+  home: [],
   'ads-report': ['Báo cáo Ads'],
   'checkin-schedule': ['Check-in học viên'],
   'members-packages': ['Học viên & Gói tập'],
@@ -56,7 +59,7 @@ export function App(): JSX.Element {
   const [changePasswordOpen, setChangePasswordOpen] = useState(false)
   const [csvImportOpen, setCsvImportOpen] = useState(false)
 
-  const [activeModule, setActiveModule] = useState<ModuleId>('ads-report')
+  const [activeModule, setActiveModule] = useState<ModuleId>('home')
   const [sidebarCollapsed, setSidebarCollapsed] = useState(false)
 
   const [settings, setSettings] = useState<SettingsSnapshot | null>(null)
@@ -87,11 +90,13 @@ export function App(): JSX.Element {
   }, [])
 
   const currentUser = authSession.user
+  const currentUserRoleRef = useRef<UserRole | undefined>(currentUser?.role)
+  currentUserRoleRef.current = currentUser?.role
 
   // Safe RBAC navigation helper
   const navigateModule = useCallback(
     (requested: ModuleId) => {
-      const safe = resolveSafeModule(currentUser?.role, requested, 'checkin-schedule')
+      const safe = resolveSafeModule(currentUser?.role, requested, 'home')
       if (safe !== requested) {
         pushToast(
           'info',
@@ -107,7 +112,7 @@ export function App(): JSX.Element {
   // Ensure activeModule stays valid if role changes
   useEffect(() => {
     if (!currentUser) return
-    const safe = resolveSafeModule(currentUser.role, activeModule, 'checkin-schedule')
+    const safe = resolveSafeModule(currentUser.role, activeModule, 'home')
     if (safe !== activeModule) {
       setActiveModule(safe)
     }
@@ -164,7 +169,7 @@ export function App(): JSX.Element {
     })
 
     const offNav = window.hwApi.onNavigate((moduleId) => {
-      setActiveModule(moduleId)
+      setActiveModule(resolveSafeModule(currentUserRoleRef.current, moduleId, 'home'))
     })
 
     const offSupaStatus = window.hwApi.onSupabaseStatusChange((status) => {
@@ -432,10 +437,10 @@ export function App(): JSX.Element {
             authSession.configured ||
             Boolean(settings?.config.supabaseUrl && settings?.config.supabaseAnonKey)
           }
-          appVersion={settings?.appVersion ?? '1.3.0'}
+          appVersion={settings?.appVersion ?? '1.8.1'}
           onLoginSuccess={(session) => {
             setAuthSession(session)
-            setActiveModule('checkin-schedule')
+            setActiveModule('home')
             pushToast(
               'success',
               `Xin chào, ${session.user?.fullName ?? 'bạn'}!`,
@@ -503,8 +508,12 @@ export function App(): JSX.Element {
         >
           <button
             type="button"
-            onClick={() => navigateModule('ads-report')}
-            className="font-medium transition-colors duration-150 hover:text-[#0D6EFD] dark:hover:text-sky-400"
+            onClick={() => navigateModule('home')}
+            className={
+              activeModule === 'home'
+                ? 'font-semibold text-[#1E293B] dark:text-slate-100'
+                : 'font-medium transition-colors duration-150 hover:text-[#0D6EFD] dark:hover:text-sky-400'
+            }
           >
             Trang chủ
           </button>
@@ -538,7 +547,7 @@ export function App(): JSX.Element {
           activeModule={activeModule}
           collapsed={sidebarCollapsed}
           theme={settings?.config.theme ?? 'light'}
-          appVersion={settings?.appVersion ?? '1.3.0'}
+          appVersion={settings?.appVersion ?? '1.8.1'}
           userRole={currentUser.role}
           onSelectModule={navigateModule}
           onToggleCollapse={() => setSidebarCollapsed((c) => !c)}
@@ -546,6 +555,16 @@ export function App(): JSX.Element {
         />
 
         <main className="min-w-0 flex-1 overflow-hidden">
+          {activeModule === 'home' && (
+            <HomeView
+              currentUser={currentUser}
+              supabaseStatus={supabaseStatus}
+              isOffline={isOffline}
+              onNavigate={navigateModule}
+              onCheckConnection={() => void handleCheckConnection()}
+            />
+          )}
+
           {activeModule === 'ads-report' && (
             <AdsReportView
               settings={settings}
@@ -656,7 +675,8 @@ export function App(): JSX.Element {
             />
           )}
 
-          {activeModule !== 'ads-report' &&
+          {activeModule !== 'home' &&
+            activeModule !== 'ads-report' &&
             activeModule !== 'checkin-schedule' &&
             activeModule !== 'members-packages' &&
             activeModule !== 'finance-ledger' &&

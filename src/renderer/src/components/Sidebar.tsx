@@ -4,6 +4,7 @@ import {
   ChevronRight,
   ClipboardCheck,
   Droplets,
+  Home,
   Monitor,
   Moon,
   Settings,
@@ -75,6 +76,13 @@ export function Sidebar({
           </div>
 
           <div className="space-y-1">
+            <SidebarItem
+              icon={Home}
+              label="Trang chủ"
+              active={activeModule === 'home'}
+              collapsed={collapsed}
+              onClick={() => onSelectModule('home')}
+            />
             <SidebarItem
               icon={BarChart3}
               label="Báo cáo Ads"

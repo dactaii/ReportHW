@@ -60,7 +60,7 @@ export function PayslipModal({
           <div className="flex flex-wrap items-start justify-between gap-3 border-b border-[#E6ECF5] pb-4 dark:border-slate-800">
             <div>
               <p className="text-xs font-bold uppercase tracking-wider text-[#1677FF] dark:text-sky-400">
-                HW Kickboxing Gym · Phiếu Lương {monthDisplay}
+                Happy Warriors · Phiếu Lương {monthDisplay}
               </p>
               <h2 className="mt-1 text-xl font-extrabold text-[#1E293B] dark:text-slate-100">
                 {row.fullName}

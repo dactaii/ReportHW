@@ -12,6 +12,7 @@ import {
   ShieldCheck
 } from 'lucide-react'
 import type { AuthSessionState } from '@shared/types'
+import hwLogoIcon from '@renderer/assets/icon.png'
 
 export function LoginView({
   initialSupabaseUrl,
@@ -95,9 +96,13 @@ export function LoginView({
       <div className="hw-card w-full max-w-[440px] overflow-hidden p-7">
         {/* Brand Header */}
         <div className="flex flex-col items-center text-center">
-          <div className="relative flex h-12 w-12 items-center justify-center rounded-2xl bg-gradient-to-br from-[#1677FF] to-[#0EA5E9] text-white shadow-[0_6px_18px_rgba(22,119,255,0.28)]">
-            <span className="text-base font-extrabold tracking-tight">HW</span>
-            <span className="absolute -right-0.5 -bottom-0.5 h-3 w-3 rounded-full border-2 border-white bg-[#FFA000] dark:border-slate-900" />
+          <div className="relative flex h-16 w-16 items-center justify-center overflow-hidden rounded-2xl border border-slate-200/90 bg-[#0B0F14] shadow-[0_8px_22px_rgba(15,23,42,0.22)] dark:border-slate-700/80 dark:shadow-[0_8px_24px_rgba(0,0,0,0.5)]">
+            <img
+              src={hwLogoIcon}
+              alt="Happy Warriors"
+              className="h-full w-full object-cover"
+              draggable={false}
+            />
           </div>
           <div className="mt-3 flex items-baseline gap-1">
             <span className="text-xl font-extrabold tracking-tight text-[#0D6EFD] dark:text-sky-400">
@@ -106,7 +111,7 @@ export function LoginView({
             <span className="text-xl font-extrabold tracking-tight text-[#F59E0B]">Manager</span>
           </div>
           <p className="mt-1 text-xs text-[#64748B] dark:text-slate-400">
-            Hệ thống quản lý vận hành &amp; Check-in đồng bộ thời gian thực
+            Hệ thống quản lý vận hành Happy Warriors · Kickboxing &amp; Operations
           </p>
         </div>
 

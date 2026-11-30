@@ -1,8 +1,8 @@
 {
   "name": "hw-manager",
-  "version": "1.8.0",
-  "description": "HW Manager — Personal Kickboxing Gym Operations Desktop Application",
-  "author": "HW Kickboxing Gym",
+  "version": "1.8.1",
+  "description": "HW Manager — Quản lý vận hành Happy Warriors (Kickboxing & Operations)",
+  "author": "Happy Warriors",
   "license": "UNLICENSED",
   "private": true,
   "main": "./out/main/index.js",
