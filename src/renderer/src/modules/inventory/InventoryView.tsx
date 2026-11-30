@@ -15,6 +15,7 @@ import { canImportInventoryCsv, canManageInventoryCatalog } from '@shared/rbac'
 import type {
   AuthUserProfile,
   CashDrawerEntryRecord,
+  CreateBatchInventoryTxInput,
   CreateBatchStocktakePayload,
   CreateCashDrawerEntryPayload,
   CreateInventoryTransactionPayload,
@@ -177,6 +178,30 @@ export function InventoryView({
         return true
       }
       onNotify('error', 'Lưu giao dịch thất bại', res.errorMessage)
+      return false
+    } finally {
+      setCreating(false)
+    }
+  }
+
+  const handleCreateBatchTx = async (payload: CreateBatchInventoryTxInput): Promise<boolean> => {
+    setCreating(true)
+    try {
+      const res = await window.hwApi.createBatchInventoryTransactions(payload)
+      if (res.success && res.data && res.data.length > 0) {
+        const totalQty = res.data.reduce((sum, r) => sum + r.quantity, 0)
+        const grandTotal = res.data.reduce((sum, r) => sum + r.totalAmount, 0)
+        const unitLabel = payload.txType === 'Nhập hàng' ? 'thùng' : 'chai'
+        const summary = res.data.map((r) => `${r.quantity} ${r.productName}`).join(', ')
+        onNotify(
+          'success',
+          `Đã lưu ${res.data.length} loại nước (${totalQty} ${unitLabel}) — ${formatVnd(grandTotal)}`,
+          summary
+        )
+        await loadOverview()
+        return true
+      }
+      onNotify('error', 'Lưu đơn hàng thất bại', res.errorMessage)
       return false
     } finally {
       setCreating(false)
@@ -430,7 +455,7 @@ export function InventoryView({
           kpis={overview.waterKpis}
           currentUser={currentUser}
           creating={creating}
-          onCreate={handleCreateTx}
+          onCreateBatch={handleCreateBatchTx}
           onEdit={(tx) => setEditTxTarget(tx)}
           onDelete={(tx) => setDeleteTarget({ kind: 'tx', item: tx })}
         />

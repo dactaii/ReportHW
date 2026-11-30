@@ -6,6 +6,7 @@ import type {
   CashflowRealtimeEvent,
   CheckinHistoryFilters,
   CheckinRealtimeEvent,
+  CreateBatchInventoryTxInput,
   CreateBatchStocktakePayload,
   CreateCashDrawerEntryPayload,
   CreateCashflowEntryPayload,
@@ -245,6 +246,8 @@ const hwApi: HwDesktopApi & { getPathForFile: (file: File) => string } = {
     ipcRenderer.invoke('inventory:get-overview', params),
   createInventoryTransaction: (payload: CreateInventoryTransactionPayload) =>
     ipcRenderer.invoke('inventory:create-transaction', payload),
+  createBatchInventoryTransactions: (payload: CreateBatchInventoryTxInput) =>
+    ipcRenderer.invoke('inventory:create-batch-transactions', payload),
   updateInventoryTransaction: (id: string, patch: UpdateInventoryTransactionPayload) =>
     ipcRenderer.invoke('inventory:update-transaction', id, patch),
   deleteInventoryTransaction: (id: string) =>

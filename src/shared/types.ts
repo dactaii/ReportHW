@@ -527,6 +527,18 @@ export interface CreateInventoryTransactionPayload {
   notes?: string | null
 }
 
+export interface CreateBatchInventoryTxInput {
+  txDate: string
+  txType: 'Bán hàng' | 'Nhập hàng'
+  paymentMethod: InventoryPaymentMethod
+  notes?: string | null
+  items: Array<{
+    productId: string
+    quantity: number
+    unitPrice?: number
+  }>
+}
+
 export interface UpdateInventoryTransactionPayload {
   txDate?: string
   productId?: string
@@ -1095,6 +1107,9 @@ export interface HwDesktopApi {
   createInventoryTransaction(
     payload: CreateInventoryTransactionPayload
   ): Promise<ServiceActionResult<InventoryTransactionRecord>>
+  createBatchInventoryTransactions(
+    payload: CreateBatchInventoryTxInput
+  ): Promise<ServiceActionResult<InventoryTransactionRecord[]>>
   updateInventoryTransaction(
     id: string,
     patch: UpdateInventoryTransactionPayload

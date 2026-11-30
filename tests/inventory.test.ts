@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import {
+  computeBatchOrderPreview,
   computeCashDrawerLedger,
   computeCategoryKpis,
   computeProductStockSummaries,
@@ -44,6 +45,20 @@ const SAMPLE_PRODUCTS: InventoryProductLike[] = [
     lowStockThreshold: 6,
     isActive: true,
     displayOrder: 3
+  },
+  {
+    id: 'p-water-revive-trang',
+    name: 'Revive trắng',
+    category: 'water',
+    unitLabel: 'chai',
+    importUnitLabel: 'thùng',
+    unitsPerCase: 24,
+    costPrice: 170000,
+    sellPrice: 14000,
+    openingStock: 23,
+    lowStockThreshold: 6,
+    isActive: true,
+    displayOrder: 4
   },
   {
     id: 'p-gear-fighter',
@@ -442,5 +457,86 @@ describe('Inventory RBAC Helpers (v1.6.1 — Open Access for Active Users)', () 
     expect(canEditInventoryRecord(recep, { createdBy: 'admin-1', recordDate: '2026-11-30', txType: 'Bán hàng' }, today)).toBe(true)
     expect(canEditInventoryRecord(recep, { createdBy: 'admin-1', recordDate: '2026-11-30', txType: 'Điều chỉnh' }, today)).toBe(true)
     expect(canEditInventoryRecord(null, { createdBy: 'admin-1', recordDate: '2026-11-30', txType: 'Bán hàng' }, today)).toBe(false)
+  })
+})
+
+describe('Multi-Product Batch Order Helpers (v1.6.2)', () => {
+  it('computes multi-product water sale preview (1 Nước suối + 2 Pocari + 1 Revive trắng = 57.000 ₫, -4 bottles)', () => {
+    const preview = computeBatchOrderPreview(
+      [
+        { productId: 'p-water-suoi', quantity: 1 },
+        { productId: 'p-water-pocari', quantity: 2 },
+        { productId: 'p-water-revive-trang', quantity: 1 },
+        { productId: 'p-gear-fighter', quantity: 0 } // ignored
+      ],
+      'Bán hàng',
+      'Tiền mặt',
+      SAMPLE_PRODUCTS
+    )
+
+    expect(preview.totalDistinctProducts).toBe(3)
+    expect(preview.totalQuantity).toBe(4)
+    expect(preview.totalBaseUnits).toBe(4)
+    expect(preview.grandTotal).toBe(57000) // 7000 + 36000 + 14000
+    expect(preview.summaryText).toBe('1 Nước suối, 2 Pocari, 1 Revive trắng')
+    expect(preview.lines.map((l) => l.unitDelta)).toEqual([-1, -2, -1])
+  })
+
+  it('computes Miễn phí batch sale with 0 ₫ grand total while deducting stock accurately per product', () => {
+    const preview = computeBatchOrderPreview(
+      [
+        { productId: 'p-water-suoi', quantity: 2 },
+        { productId: 'p-water-pocari', quantity: 1 }
+      ],
+      'Bán hàng',
+      'Miễn phí',
+      SAMPLE_PRODUCTS
+    )
+
+    expect(preview.totalDistinctProducts).toBe(2)
+    expect(preview.totalQuantity).toBe(3)
+    expect(preview.totalBaseUnits).toBe(3)
+    expect(preview.grandTotal).toBe(0)
+    expect(preview.lines[0].unitPrice).toBe(0)
+    expect(preview.lines[0].totalAmount).toBe(0)
+    expect(preview.lines[0].unitDelta).toBe(-2)
+    expect(preview.lines[1].unitDelta).toBe(-1)
+  })
+
+  it('computes multi-product Nhập hàng batch (2 thùng Nước suối + 1 thùng Pocari = +72 bottles, 517.000 ₫)', () => {
+    const preview = computeBatchOrderPreview(
+      [
+        { productId: 'p-water-suoi', quantity: 2 },
+        { productId: 'p-water-pocari', quantity: 1 }
+      ],
+      'Nhập hàng',
+      'Chuyển khoản',
+      SAMPLE_PRODUCTS
+    )
+
+    expect(preview.totalDistinctProducts).toBe(2)
+    expect(preview.totalQuantity).toBe(3) // 3 cases
+    expect(preview.totalBaseUnits).toBe(72) // 48 + 24 bottles
+    expect(preview.grandTotal).toBe(517000) // 2*94000 + 1*329000
+    expect(preview.lines[0].unitDelta).toBe(48)
+    expect(preview.lines[1].unitDelta).toBe(24)
+    expect(preview.lines[0].unitLabel).toBe('thùng')
+  })
+
+  it('respects custom unit price override on one item in a multi-item batch', () => {
+    const preview = computeBatchOrderPreview(
+      [
+        { productId: 'p-water-suoi', quantity: 2, unitPrice: 90000 }, // discounted wholesale case price
+        { productId: 'p-water-pocari', quantity: 1 } // default 329000
+      ],
+      'Nhập hàng',
+      'Tiền mặt',
+      SAMPLE_PRODUCTS
+    )
+
+    expect(preview.lines[0].unitPrice).toBe(90000)
+    expect(preview.lines[0].totalAmount).toBe(180000)
+    expect(preview.lines[1].unitPrice).toBe(329000)
+    expect(preview.grandTotal).toBe(509000)
   })
 })

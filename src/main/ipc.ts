@@ -7,6 +7,7 @@ import type {
   CashflowCsvPreviewRequest,
   CashflowEntryRecord,
   CheckinHistoryFilters,
+  CreateBatchInventoryTxInput,
   CreateBatchStocktakePayload,
   CreateCashDrawerEntryPayload,
   CreateCashflowEntryPayload,
@@ -876,6 +877,15 @@ export function registerIpcHandlers(options: RegisterIpcOptions): () => void {
     'inventory:create-transaction',
     async (_event, payload: CreateInventoryTransactionPayload) => {
       return inventoryService.createTransaction(payload)
+    }
+  )
+
+  ipcMain.handle(
+    'inventory:create-batch-transactions',
+    async (_event, payload: CreateBatchInventoryTxInput) => {
+      const check = requireAuthenticated()
+      if (!check.ok) return { success: false, errorMessage: check.errorMessage }
+      return inventoryService.createBatchTransactions(payload)
     }
   )
 

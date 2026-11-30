@@ -1,13 +1,13 @@
-# HW Manager — Specification (`SPEC.md` · v1.6.1)
+# HW Manager — Specification (`SPEC.md` · v1.6.2)
 
 **Product:** HW Manager — Kickboxing Gym Operations Desktop App  
 **Target Platform:** Windows 10 / 11 (x64), Multi-PC Cloud Sync via Supabase  
-**Version:** `1.6.1`  
+**Version:** `1.6.2`  
 **Privileges:** Standard User Only (`perMachine: false`, zero UAC elevation, storage strictly in `%AppData%\hw-manager\`)
 
 ---
 
-## 1. Scope, Architecture & Modules (v1.6.1)
+## 1. Scope, Architecture & Modules (v1.6.2)
 
 ### Cloud Sync, Auth & Role-Based Access Control (`v1.3.0`)
 - **Supabase Backend (`supabase/schema.sql`, `SUPABASE_SETUP.md`):**
@@ -23,7 +23,8 @@
   - `receptionist` (Lễ tân): `QUẢN TRỊ (ADMIN)` hidden in `Sidebar` & `TopHeader` with route guards; sensitive API keys & CSV Importer hidden in `SettingsView` and write-protected in `hw:save-config`.
 
 ### Active Modules
-1. **Kiểm kê nước (`water-inventory` — v1.6.0 / v1.6.1)**
+1. **Kiểm kê nước (`water-inventory` — v1.6.0 → v1.6.2)**
+   - **Multi-Product POS Cart (`v1.6.2`):** `computeBatchOrderPreview` + atomic `inventory:create-batch-transactions` single-insert RPC (zero DB migration) powering a 4-card quick-tap POS grid in `Bán & Nhập nước` for recording multiple water types simultaneously (both `Bán hàng` and `Nhập hàng`, live grand total, inline editable prices, `Miễn phí` 0₫ mode, `Ctrl+Enter`).
    - **Supabase Schema (`supabase/migration_v1.6.0_inventory.sql`, `supabase/migration_v1.6.1_inventory_open_rls.sql` & `supabase/schema.sql`):** 5 tables (`inventory_products` seeded with 4 water + 4 gear items, `inventory_transactions`, `water_stocktakes`, `cash_drawer_entries`, `inventory_settings` seeded with `cash_drawer_opening_balance`), indexes, `updated_at` triggers, `supabase_realtime` publication, and open RLS (`public.is_active_user()`) granting full CRUD access inside `Kiểm kê nước` to all active authenticated users (`admin` and `receptionist`).
    - **UX & Typography (`v1.6.1`):** +1 step global typography scale (`17.5px` root + upgraded badge/label sizes), cleaner `TopHeader` (removed Log Bell & Quick Scan buttons), and on-demand `Nhật ký hệ thống` modal moved inside `Cài đặt & Kết nối` (`SettingsView.tsx`) to free full vertical workspace height.
    - **Shared Domain Engine & CSV Importer (`src/shared/inventory-helpers.ts`, `src/main/core/supabase/inventory-csv-importer.ts`):** `computeProductStockSummaries` (case-to-bottle ×24 imports, paid + free sales, adjustments, inventory valuation at cost, low-stock flags), `computeCategoryKpis`, `computeStocktakeStatus` & `computeStocktakeStats`, `computeCashDrawerLedger` (auto-linked water + gear cash sales, running book balance, physical count variance), and 4-file legacy CSV parser with date sanitization (`7-8/10/2026`, `226-11-09`, `1899-12-30`), `k` suffix prices, blank template row skipping, and auto-row skipping.

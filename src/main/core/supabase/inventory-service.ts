@@ -13,6 +13,7 @@ import {
 } from '@shared/inventory-helpers'
 import type {
   CashDrawerEntryRecord,
+  CreateBatchInventoryTxInput,
   CreateBatchStocktakePayload,
   CreateCashDrawerEntryPayload,
   CreateInventoryTransactionPayload,
@@ -636,6 +637,126 @@ export class InventoryService {
     } catch (err) {
       const msg = err instanceof Error ? err.message : String(err)
       this.logger.error('Inventory', 'Ngoại lệ khi tạo giao dịch kho', err)
+      return { success: false, errorMessage: msg }
+    }
+  }
+
+  async createBatchTransactions(
+    input: CreateBatchInventoryTxInput
+  ): Promise<ServiceActionResult<InventoryTransactionRecord[]>> {
+    const ready = await this.ensureReady()
+    if (!ready.ok) {
+      return { success: false, offline: ready.offline, errorMessage: ready.errorMessage }
+    }
+
+    const currentUser = this.authService.getCurrentUser()
+    if (!currentUser) {
+      return { success: false, errorMessage: 'Phiên đăng nhập không hợp lệ.' }
+    }
+
+    if (input.txType !== 'Bán hàng' && input.txType !== 'Nhập hàng') {
+      return { success: false, errorMessage: 'Loại giao dịch không hợp lệ.' }
+    }
+
+    // Merge duplicate productIds and keep only positive integer quantities
+    const mergedItems = new Map<string, { quantity: number; unitPrice?: number }>()
+    for (const item of input.items ?? []) {
+      const qty = Math.round(Number(item.quantity) || 0)
+      if (qty <= 0 || !item.productId) continue
+      const prev = mergedItems.get(item.productId)
+      if (prev) {
+        prev.quantity += qty
+        if (item.unitPrice !== undefined) prev.unitPrice = item.unitPrice
+      } else {
+        mergedItems.set(item.productId, { quantity: qty, unitPrice: item.unitPrice })
+      }
+    }
+
+    if (mergedItems.size === 0) {
+      return { success: false, errorMessage: 'Vui lòng chọn ít nhất 1 sản phẩm có số lượng > 0.' }
+    }
+
+    try {
+      const productIds = Array.from(mergedItems.keys())
+      const { data: prodsRaw, error: prodErr } = await ready.client
+        .from('inventory_products')
+        .select(PRODUCT_COLUMNS)
+        .in('id', productIds)
+
+      if (prodErr || !prodsRaw || prodsRaw.length === 0) {
+        return { success: false, errorMessage: 'Không tìm thấy sản phẩm tương ứng trong danh mục kho.' }
+      }
+
+      const productMap = new Map<string, InventoryProductRecord>()
+      for (const raw of prodsRaw as unknown as RawProductRow[]) {
+        const mapped = mapProductRow(raw)
+        productMap.set(mapped.id, mapped)
+      }
+
+      const txDate = input.txDate?.trim() || getVnTodayDateString()
+      const notes = input.notes?.trim() ? input.notes.trim() : null
+      const createdByName = currentUser.fullName ?? currentUser.email ?? 'Nhân sự'
+
+      const insertRows: Array<Record<string, unknown>> = []
+      for (const [productId, entry] of mergedItems.entries()) {
+        const product = productMap.get(productId)
+        if (!product) {
+          return { success: false, errorMessage: 'Một sản phẩm trong đơn không còn tồn tại trong kho.' }
+        }
+
+        const defaultPrice = input.txType === 'Nhập hàng' ? product.costPrice : product.sellPrice
+        const rawUnitPrice =
+          entry.unitPrice !== undefined && Number.isFinite(Number(entry.unitPrice))
+            ? Math.max(0, Math.round(Number(entry.unitPrice)))
+            : defaultPrice
+
+        const impact = computeTransactionImpact({
+          unitsPerCase: product.unitsPerCase,
+          txType: input.txType,
+          quantity: entry.quantity,
+          unitPrice: rawUnitPrice,
+          paymentMethod: input.paymentMethod
+        })
+
+        insertRows.push({
+          tx_date: txDate,
+          product_id: product.id,
+          tx_type: input.txType,
+          quantity: impact.quantity,
+          unit_delta: impact.unitDelta,
+          unit_price: impact.unitPrice,
+          total_amount: impact.totalAmount,
+          payment_method: impact.paymentMethod,
+          notes,
+          created_by: currentUser.id,
+          created_by_name: createdByName
+        })
+      }
+
+      // Single atomic batch insert
+      const { data, error } = await ready.client
+        .from('inventory_transactions')
+        .insert(insertRows)
+        .select(TX_COLUMNS)
+
+      if (error || !data) {
+        this.logger.error('Inventory', 'Lỗi lưu đơn nhiều sản phẩm', error)
+        return {
+          success: false,
+          errorMessage: `Không thể lưu đơn hàng: ${error?.message ?? 'Lỗi không xác định'}`
+        }
+      }
+
+      const records = (data as unknown as RawTxRow[]).map((row) => mapTxRow(row, productMap))
+      const grandTotal = records.reduce((sum, r) => sum + r.totalAmount, 0)
+      this.logger.info(
+        'Inventory',
+        `Đã lưu đơn ${input.txType} (${records.length} loại, tổng ${grandTotal}đ, ngày ${txDate}).`
+      )
+      return { success: true, data: records }
+    } catch (err) {
+      const msg = err instanceof Error ? err.message : String(err)
+      this.logger.error('Inventory', 'Ngoại lệ khi lưu đơn nhiều sản phẩm', err)
       return { success: false, errorMessage: msg }
     }
   }

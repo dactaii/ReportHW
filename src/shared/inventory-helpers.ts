@@ -131,6 +131,31 @@ export interface CashDrawerLedgerResult<T extends CashDrawerEntryLike = CashDraw
   rows: CashDrawerLedgerRow<T>[]
 }
 
+export interface BatchOrderItemInput {
+  productId: string
+  quantity: number
+  unitPrice?: number
+}
+
+export interface BatchOrderLinePreview {
+  productId: string
+  productName: string
+  quantity: number
+  unitLabel: string
+  unitPrice: number
+  totalAmount: number
+  unitDelta: number
+}
+
+export interface BatchOrderPreviewResult {
+  lines: BatchOrderLinePreview[]
+  totalDistinctProducts: number
+  totalQuantity: number
+  totalBaseUnits: number
+  grandTotal: number
+  summaryText: string
+}
+
 /**
  * Computes normalized quantity, signed base-unit stock delta, effective unit price,
  * and total VND amount for an inventory transaction.
@@ -447,5 +472,90 @@ export function computeCashDrawerLedger<T extends CashDrawerEntryLike>(
     latestVarianceStatus,
     autoRows,
     rows
+  }
+}
+
+/**
+ * Computes a live multi-product order preview for batch water sales or imports.
+ * Ignores items with quantity <= 0 and merges duplicate productIds safely.
+ */
+export function computeBatchOrderPreview(
+  items: readonly BatchOrderItemInput[],
+  txType: 'Bán hàng' | 'Nhập hàng',
+  paymentMethod: InventoryPaymentMethod,
+  products: readonly InventoryProductLike[]
+): BatchOrderPreviewResult {
+  const productMap = new Map<string, InventoryProductLike>()
+  for (const p of products) {
+    productMap.set(p.id, p)
+  }
+
+  // Merge duplicate productIds while preserving first-seen order
+  const merged = new Map<string, { quantity: number; unitPrice?: number }>()
+  for (const item of items) {
+    const qty = Math.round(Number(item.quantity) || 0)
+    if (qty <= 0) continue
+    if (!productMap.has(item.productId)) continue
+
+    const prev = merged.get(item.productId)
+    if (prev) {
+      prev.quantity += qty
+      if (item.unitPrice !== undefined) {
+        prev.unitPrice = item.unitPrice
+      }
+    } else {
+      merged.set(item.productId, {
+        quantity: qty,
+        unitPrice: item.unitPrice
+      })
+    }
+  }
+
+  const lines: BatchOrderLinePreview[] = []
+  let totalQuantity = 0
+  let totalBaseUnits = 0
+  let grandTotal = 0
+
+  for (const [productId, entry] of merged.entries()) {
+    const product = productMap.get(productId)!
+    const defaultPrice = txType === 'Nhập hàng' ? product.costPrice : product.sellPrice
+    const rawUnitPrice =
+      entry.unitPrice !== undefined && Number.isFinite(Number(entry.unitPrice))
+        ? Math.max(0, Math.round(Number(entry.unitPrice)))
+        : defaultPrice
+
+    const impact = computeTransactionImpact({
+      unitsPerCase: product.unitsPerCase,
+      txType,
+      quantity: entry.quantity,
+      unitPrice: rawUnitPrice,
+      paymentMethod
+    })
+
+    const unitLabel = txType === 'Nhập hàng' ? product.importUnitLabel : product.unitLabel
+    lines.push({
+      productId: product.id,
+      productName: product.name,
+      quantity: impact.quantity,
+      unitLabel,
+      unitPrice: impact.unitPrice,
+      totalAmount: impact.totalAmount,
+      unitDelta: impact.unitDelta
+    })
+
+    totalQuantity += impact.quantity
+    totalBaseUnits += Math.abs(impact.unitDelta)
+    grandTotal += impact.totalAmount
+  }
+
+  const summaryText = lines.map((l) => `${l.quantity} ${l.productName}`).join(', ')
+
+  return {
+    lines,
+    totalDistinctProducts: lines.length,
+    totalQuantity,
+    totalBaseUnits,
+    grandTotal,
+    summaryText
   }
 }

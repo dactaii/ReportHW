@@ -1,25 +1,29 @@
-import { useEffect, useMemo, useState } from 'react'
+import { useMemo, useState } from 'react'
 import {
+  AlertTriangle,
   CheckCircle2,
   Loader2,
   Minus,
   Pencil,
   Plus,
+  RotateCcw,
   Search,
-  Trash2
+  Trash2,
+  X
 } from 'lucide-react'
 import { formatVnd } from '@shared/cashflow-helpers'
 import { formatYmdToDmy, getVnTodayDateString } from '@shared/checkin-constants'
-import type {
-  CategoryFinancialKpis,
-  InventoryPaymentMethod,
-  InventoryTxType,
-  ProductStockSummary
+import {
+  computeBatchOrderPreview,
+  type CategoryFinancialKpis,
+  type InventoryPaymentMethod,
+  type InventoryTxType,
+  type ProductStockSummary
 } from '@shared/inventory-helpers'
 import { canEditInventoryRecord } from '@shared/rbac'
 import type {
   AuthUserProfile,
-  CreateInventoryTransactionPayload,
+  CreateBatchInventoryTxInput,
   InventoryProductRecord,
   InventoryTransactionRecord
 } from '@shared/types'
@@ -30,7 +34,7 @@ export function WaterTransactionsTab({
   kpis,
   currentUser,
   creating,
-  onCreate,
+  onCreateBatch,
   onEdit,
   onDelete
 }: {
@@ -39,88 +43,102 @@ export function WaterTransactionsTab({
   kpis: CategoryFinancialKpis
   currentUser: AuthUserProfile
   creating: boolean
-  onCreate: (payload: CreateInventoryTransactionPayload) => Promise<boolean>
+  onCreateBatch: (payload: CreateBatchInventoryTxInput) => Promise<boolean>
   onEdit: (tx: InventoryTransactionRecord) => void
   onDelete: (tx: InventoryTransactionRecord) => void
 }): JSX.Element {
   const todayStr = getVnTodayDateString()
 
-  // Quick Form State
+  // POS Multi-Select Cart State
   const [txType, setTxType] = useState<'Bán hàng' | 'Nhập hàng'>('Bán hàng')
-  const [selectedProductId, setSelectedProductId] = useState<string>('')
   const [txDate, setTxDate] = useState<string>(todayStr)
-  const [quantity, setQuantity] = useState<number>(1)
   const [paymentMethod, setPaymentMethod] = useState<InventoryPaymentMethod>('Tiền mặt')
-  const [unitPrice, setUnitPrice] = useState<number>(0)
+  const [quantities, setQuantities] = useState<Record<string, number>>({})
+  const [customPrices, setCustomPrices] = useState<Record<string, number>>({})
   const [notes, setNotes] = useState<string>('')
 
-  // Filters
+  // Ledger Filters
   const [searchQuery, setSearchQuery] = useState('')
   const [filterMonth, setFilterMonth] = useState('')
   const [filterProductId, setFilterProductId] = useState('all')
   const [filterType, setFilterType] = useState<'all' | InventoryTxType>('all')
   const [filterPayment, setFilterPayment] = useState<'all' | InventoryPaymentMethod>('all')
 
-  // Default to first water product when loaded
-  useEffect(() => {
-    if (!selectedProductId && waterSummaries.length > 0) {
-      const first = waterSummaries[0].product
-      setSelectedProductId(first.id)
-      setUnitPrice(first.sellPrice)
-    }
-  }, [selectedProductId, waterSummaries])
-
-  const selectedProduct = useMemo(
-    () => waterSummaries.find((s) => s.product.id === selectedProductId)?.product ?? null,
-    [waterSummaries, selectedProductId]
+  const waterProducts = useMemo(
+    () => waterSummaries.map((s) => s.product),
+    [waterSummaries]
   )
 
-  const handleSelectProduct = (product: InventoryProductRecord): void => {
-    setSelectedProductId(product.id)
-    if (txType === 'Nhập hàng') {
-      setUnitPrice(product.costPrice)
-    } else {
-      setUnitPrice(paymentMethod === 'Miễn phí' ? 0 : product.sellPrice)
-    }
-  }
-
   const handleSwitchType = (nextType: 'Bán hàng' | 'Nhập hàng'): void => {
+    if (nextType === txType) return
     setTxType(nextType)
-    if (selectedProduct) {
-      if (nextType === 'Nhập hàng') {
-        setUnitPrice(selectedProduct.costPrice)
-        if (paymentMethod === 'Miễn phí') setPaymentMethod('Tiền mặt')
-      } else {
-        setUnitPrice(paymentMethod === 'Miễn phí' ? 0 : selectedProduct.sellPrice)
+    // Safely reset quantities & custom prices when switching between bottles & cases
+    setQuantities({})
+    setCustomPrices({})
+    if (nextType === 'Nhập hàng' && paymentMethod === 'Miễn phí') {
+      setPaymentMethod('Tiền mặt')
+    }
+  }
+
+  const setItemQty = (productId: string, nextQty: number): void => {
+    const clean = Math.max(0, Math.round(Number(nextQty) || 0))
+    setQuantities((prev) => {
+      if (clean === 0) {
+        const copy = { ...prev }
+        delete copy[productId]
+        return copy
       }
-    }
-  }
-
-  const handleSelectPayment = (pm: InventoryPaymentMethod): void => {
-    setPaymentMethod(pm)
-    if (pm === 'Miễn phí') {
-      setUnitPrice(0)
-    } else if (selectedProduct && txType === 'Bán hàng' && unitPrice === 0) {
-      setUnitPrice(selectedProduct.sellPrice)
-    }
-  }
-
-  const effectiveUnitPrice = txType === 'Bán hàng' && paymentMethod === 'Miễn phí' ? 0 : unitPrice
-  const totalPreview = Math.max(1, quantity) * Math.max(0, effectiveUnitPrice)
-
-  const submitForm = async (): Promise<void> => {
-    if (!selectedProduct || creating) return
-    const ok = await onCreate({
-      txDate: txDate || todayStr,
-      productId: selectedProduct.id,
-      txType,
-      quantity: Math.max(1, quantity),
-      unitPrice: effectiveUnitPrice,
-      paymentMethod,
-      notes: notes.trim() || null
+      return { ...prev, [productId]: clean }
     })
+  }
+
+  const incrementItem = (productId: string, delta: number): void => {
+    setQuantities((prev) => {
+      const next = Math.max(0, (prev[productId] ?? 0) + delta)
+      if (next === 0) {
+        const copy = { ...prev }
+        delete copy[productId]
+        return copy
+      }
+      return { ...prev, [productId]: next }
+    })
+  }
+
+  const handleResetCart = (): void => {
+    setQuantities({})
+    setCustomPrices({})
+    setNotes('')
+  }
+
+  // Live Batch Order Preview
+  const orderPreview = useMemo(() => {
+    const items = waterProducts.map((p) => ({
+      productId: p.id,
+      quantity: quantities[p.id] ?? 0,
+      unitPrice: customPrices[p.id]
+    }))
+    return computeBatchOrderPreview(items, txType, paymentMethod, waterProducts)
+  }, [waterProducts, quantities, customPrices, txType, paymentMethod])
+
+  const submitBatch = async (): Promise<void> => {
+    if (creating || orderPreview.totalQuantity <= 0) return
+    const items = orderPreview.lines.map((line) => ({
+      productId: line.productId,
+      quantity: line.quantity,
+      unitPrice: customPrices[line.productId]
+    }))
+
+    const ok = await onCreateBatch({
+      txDate: txDate || todayStr,
+      txType,
+      paymentMethod,
+      notes: notes.trim() || null,
+      items
+    })
+
     if (ok) {
-      setQuantity(1)
+      setQuantities({})
+      setCustomPrices({})
       setNotes('')
     }
   }
@@ -139,6 +157,9 @@ export function WaterTransactionsTab({
       return true
     })
   }, [transactions, searchQuery, filterMonth, filterProductId, filterType, filterPayment])
+
+  const isFreeSale = txType === 'Bán hàng' && paymentMethod === 'Miễn phí'
+  const unitWord = txType === 'Nhập hàng' ? 'thùng' : 'chai'
 
   return (
     <div className="flex min-h-0 flex-1 flex-col gap-3 overflow-y-auto pr-0.5">
@@ -161,209 +182,343 @@ export function WaterTransactionsTab({
         />
       </div>
 
-      {/* 2. Ultra-Fast Quick Transaction Bar */}
+      {/* 2. POS-Style Multi-Product Quick Transaction Form */}
       <form
         onSubmit={(e) => {
           e.preventDefault()
-          void submitForm()
+          void submitBatch()
         }}
         onKeyDown={(e) => {
           if ((e.ctrlKey || e.metaKey) && e.key === 'Enter') {
             e.preventDefault()
-            void submitForm()
+            void submitBatch()
           }
         }}
         className="hw-card shrink-0 space-y-3 p-3.5"
       >
-        <div className="flex flex-wrap items-center justify-between gap-2">
-          {/* Segmented Toggle: Bán hàng (chai) | Nhập hàng (thùng) */}
-          <div className="inline-flex rounded-xl border border-[#DCE4F0] bg-[#F8FAFC] p-0.5 dark:border-slate-700 dark:bg-slate-950">
-            <button
-              type="button"
-              onClick={() => handleSwitchType('Bán hàng')}
-              className={`rounded-lg px-3 py-1 text-xs font-bold transition-all ${
-                txType === 'Bán hàng'
-                  ? 'bg-[#0D6EFD] text-white shadow-sm'
-                  : 'text-[#475569] hover:text-[#1E293B] dark:text-slate-400 dark:hover:text-slate-200'
-              }`}
-            >
-              Bán hàng (chai)
-            </button>
-            <button
-              type="button"
-              onClick={() => handleSwitchType('Nhập hàng')}
-              className={`rounded-lg px-3 py-1 text-xs font-bold transition-all ${
-                txType === 'Nhập hàng'
-                  ? 'bg-emerald-600 text-white shadow-sm'
-                  : 'text-[#475569] hover:text-[#1E293B] dark:text-slate-400 dark:hover:text-slate-200'
-              }`}
-            >
-              Nhập hàng (thùng ×24)
-            </button>
+        {/* Row 1: Mode Toggle | Date | Payment Pills */}
+        <div className="flex flex-wrap items-center justify-between gap-2.5">
+          <div className="flex flex-wrap items-center gap-2.5">
+            <div className="inline-flex rounded-xl border border-[#DCE4F0] bg-[#F8FAFC] p-0.5 dark:border-slate-700 dark:bg-slate-950">
+              <button
+                type="button"
+                onClick={() => handleSwitchType('Bán hàng')}
+                className={`rounded-lg px-3 py-1 text-xs font-bold transition-all ${
+                  txType === 'Bán hàng'
+                    ? 'bg-[#0D6EFD] text-white shadow-sm'
+                    : 'text-[#475569] hover:text-[#1E293B] dark:text-slate-400 dark:hover:text-slate-200'
+                }`}
+              >
+                Bán hàng (chai)
+              </button>
+              <button
+                type="button"
+                onClick={() => handleSwitchType('Nhập hàng')}
+                className={`rounded-lg px-3 py-1 text-xs font-bold transition-all ${
+                  txType === 'Nhập hàng'
+                    ? 'bg-indigo-600 text-white shadow-sm'
+                    : 'text-[#475569] hover:text-[#1E293B] dark:text-slate-400 dark:hover:text-slate-200'
+                }`}
+              >
+                Nhập hàng (thùng ×24)
+              </button>
+            </div>
+
+            <div className="flex items-center gap-1.5">
+              <span className="text-xs font-bold text-[#64748B] dark:text-slate-400">Ngày:</span>
+              <input
+                type="date"
+                value={txDate}
+                onChange={(e) => setTxDate(e.target.value)}
+                className="hw-input w-auto py-1 text-xs"
+              />
+            </div>
           </div>
 
-          {/* 4 Quick-Select Product Chips with live remaining stock */}
+          {/* Payment Method Pills */}
           <div className="flex flex-wrap items-center gap-1.5">
-            {waterSummaries.map((s) => {
-              const active = s.product.id === selectedProductId
-              return (
-                <button
-                  key={s.product.id}
-                  type="button"
-                  onClick={() => handleSelectProduct(s.product)}
-                  className={`inline-flex items-center gap-1.5 rounded-full border px-3 py-1 text-xs font-semibold transition-all ${
-                    active
-                      ? 'border-[#1677FF] bg-[#EEF5FF] text-[#0D6EFD] shadow-sm dark:border-sky-500 dark:bg-sky-950/70 dark:text-sky-300'
-                      : 'border-[#DCE4F0] bg-white text-[#334155] hover:border-[#94A3B8] dark:border-slate-700 dark:bg-slate-900 dark:text-slate-300'
-                  }`}
-                >
-                  <span>{s.product.name}</span>
-                  <span
-                    className={`rounded-full px-1.5 py-0 text-[12px] font-bold tabular-nums ${
-                      s.isLowStock
-                        ? 'bg-rose-100 text-rose-700 dark:bg-rose-950/70 dark:text-rose-300'
-                        : 'bg-slate-100 text-slate-600 dark:bg-slate-800 dark:text-slate-300'
-                    }`}
-                  >
-                    còn {s.bookStock}
-                  </span>
-                </button>
-              )
-            })}
+            <span className="text-xs font-bold text-[#64748B] dark:text-slate-400">Thanh toán:</span>
+            {(
+              [
+                'Tiền mặt',
+                'Chuyển khoản',
+                ...(txType === 'Bán hàng' ? ['Miễn phí'] : [])
+              ] as InventoryPaymentMethod[]
+            ).map((pm) => (
+              <button
+                key={pm}
+                type="button"
+                onClick={() => setPaymentMethod(pm)}
+                className={`rounded-lg border px-2.5 py-1 text-xs font-bold transition-colors ${
+                  paymentMethod === pm
+                    ? pm === 'Miễn phí'
+                      ? 'border-amber-400 bg-amber-50 text-amber-800 dark:border-amber-700 dark:bg-amber-950/60 dark:text-amber-300'
+                      : 'border-[#1677FF] bg-[#EEF5FF] text-[#0D6EFD] dark:border-sky-500 dark:bg-sky-950/70 dark:text-sky-300'
+                    : 'border-[#DCE4F0] bg-white text-[#475569] hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-300'
+                }`}
+              >
+                {pm}
+              </button>
+            ))}
           </div>
         </div>
 
-        {/* Row 2: Date, Quantity Stepper, Payment Pills, Unit Price, Notes, Save */}
-        <div className="grid grid-cols-1 gap-2.5 md:grid-cols-12 md:items-end">
-          <div className="md:col-span-2">
-            <label className="mb-1 block text-[12.5px] font-bold text-[#64748B] dark:text-slate-400">
-              Ngày
-            </label>
-            <input
-              type="date"
-              value={txDate}
-              onChange={(e) => setTxDate(e.target.value)}
-              className="hw-input py-1.5 text-xs"
-            />
-          </div>
+        {/* Row 2: 4-Card Multi-Product Quick-Tap Grid */}
+        <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2 xl:grid-cols-4">
+          {waterSummaries.map((s) => {
+            const qty = quantities[s.product.id] ?? 0
+            const selected = qty > 0
+            const defaultPrice = txType === 'Nhập hàng' ? s.product.costPrice : s.product.sellPrice
+            const currentPrice = isFreeSale
+              ? 0
+              : customPrices[s.product.id] !== undefined
+                ? customPrices[s.product.id]
+                : defaultPrice
+            const lineSubtotal = qty * currentPrice
+            const exceedsStock = txType === 'Bán hàng' && qty > s.bookStock
 
-          <div className="md:col-span-2">
-            <label className="mb-1 block text-[12.5px] font-bold text-[#64748B] dark:text-slate-400">
-              Số lượng ({txType === 'Nhập hàng' ? 'thùng' : 'chai'})
-            </label>
-            <div className="flex items-center overflow-hidden rounded-xl border border-[#DCE4F0] bg-white dark:border-slate-700 dark:bg-slate-950">
-              <button
-                type="button"
-                onClick={() => setQuantity((q) => Math.max(1, q - 1))}
-                className="flex h-8 w-8 items-center justify-center text-slate-500 hover:bg-slate-100 dark:hover:bg-slate-800"
-              >
-                <Minus className="h-3.5 w-3.5" />
-              </button>
-              <input
-                type="number"
-                min={1}
-                value={quantity}
-                onChange={(e) => setQuantity(Math.max(1, Math.round(Number(e.target.value) || 1)))}
-                className="w-full bg-transparent text-center font-mono text-xs font-extrabold text-[#1E293B] tabular-nums focus:outline-none dark:text-slate-100"
-              />
-              <button
-                type="button"
-                onClick={() => setQuantity((q) => q + 1)}
-                className="flex h-8 w-8 items-center justify-center text-slate-500 hover:bg-slate-100 dark:hover:bg-slate-800"
-              >
-                <Plus className="h-3.5 w-3.5" />
-              </button>
-            </div>
-          </div>
+            const activeCardClass =
+              txType === 'Bán hàng'
+                ? 'border-[#1677FF] bg-[#F0F7FF]/80 ring-1 ring-[#1677FF]/25 dark:border-sky-500 dark:bg-sky-950/35 dark:ring-sky-500/30'
+                : 'border-indigo-500 bg-indigo-50/60 ring-1 ring-indigo-500/25 dark:border-indigo-400 dark:bg-indigo-950/35 dark:ring-indigo-400/30'
 
-          <div className="md:col-span-3">
-            <label className="mb-1 block text-[12.5px] font-bold text-[#64748B] dark:text-slate-400">
-              Hình thức thanh toán
-            </label>
-            <div className="flex flex-wrap gap-1">
-              {(['Tiền mặt', 'Chuyển khoản', ...(txType === 'Bán hàng' ? ['Miễn phí'] : [])] as InventoryPaymentMethod[]).map(
-                (pm) => (
-                  <button
-                    key={pm}
-                    type="button"
-                    onClick={() => handleSelectPayment(pm)}
-                    className={`rounded-lg border px-2.5 py-1.5 text-[12.5px] font-bold transition-colors ${
-                      paymentMethod === pm
-                        ? pm === 'Miễn phí'
-                          ? 'border-amber-400 bg-amber-50 text-amber-800 dark:border-amber-700 dark:bg-amber-950/60 dark:text-amber-300'
-                          : 'border-[#1677FF] bg-[#EEF5FF] text-[#0D6EFD] dark:border-sky-500 dark:bg-sky-950/70 dark:text-sky-300'
-                        : 'border-[#DCE4F0] bg-white text-[#475569] hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-300'
+            return (
+              <div
+                key={s.product.id}
+                role="button"
+                tabIndex={0}
+                onClick={() => incrementItem(s.product.id, 1)}
+                onKeyDown={(e) => {
+                  if (e.key === 'Enter' || e.key === ' ') {
+                    e.preventDefault()
+                    incrementItem(s.product.id, 1)
+                  }
+                }}
+                title={`Nhấn vào thẻ để +1 ${unitWord} ${s.product.name}`}
+                className={`group flex cursor-pointer flex-col justify-between gap-2 rounded-xl border p-3 transition-all select-none ${
+                  selected
+                    ? activeCardClass
+                    : 'border-[#E2E8F0] bg-white hover:border-[#94A3B8] hover:bg-[#F8FAFC] dark:border-slate-800 dark:bg-slate-900 dark:hover:border-slate-700'
+                }`}
+              >
+                {/* Header: Name + Stock Badge */}
+                <div className="flex items-start justify-between gap-2">
+                  <div className="min-w-0">
+                    <div className="truncate text-sm font-extrabold text-[#1E293B] dark:text-slate-100">
+                      {s.product.name}
+                    </div>
+                    <div className="mt-0.5 text-xs font-medium text-[#64748B] dark:text-slate-400">
+                      {txType === 'Bán hàng'
+                        ? `${formatVnd(s.product.sellPrice)}/chai`
+                        : `${formatVnd(s.product.costPrice)}/thùng (${s.product.unitsPerCase} chai)`}
+                    </div>
+                  </div>
+                  <span
+                    className={`shrink-0 rounded-full px-2 py-0.5 text-xs font-bold tabular-nums ${
+                      s.bookStock <= 0
+                        ? 'bg-rose-100 text-rose-700 dark:bg-rose-950/70 dark:text-rose-300'
+                        : s.isLowStock
+                          ? 'bg-amber-100 text-amber-800 dark:bg-amber-950/70 dark:text-amber-300'
+                          : 'bg-slate-100 text-slate-600 dark:bg-slate-800 dark:text-slate-300'
                     }`}
                   >
-                    {pm}
+                    Còn {s.bookStock} chai
+                  </span>
+                </div>
+
+                {/* Stepper Row (stop propagation to avoid double increment) */}
+                <div
+                  className="flex items-center justify-between gap-2 pt-0.5"
+                  onClick={(e) => e.stopPropagation()}
+                >
+                  <div className="flex items-center overflow-hidden rounded-lg border border-[#DCE4F0] bg-white dark:border-slate-700 dark:bg-slate-950">
+                    <button
+                      type="button"
+                      disabled={qty === 0}
+                      onClick={() => incrementItem(s.product.id, -1)}
+                      aria-label={`Giảm ${s.product.name}`}
+                      className="flex h-8 w-8 items-center justify-center text-slate-600 hover:bg-slate-100 disabled:opacity-35 dark:text-slate-300 dark:hover:bg-slate-800"
+                    >
+                      <Minus className="h-3.5 w-3.5" />
+                    </button>
+                    <input
+                      type="number"
+                      min={0}
+                      value={qty}
+                      onChange={(e) => setItemQty(s.product.id, Number(e.target.value))}
+                      onFocus={(e) => e.target.select()}
+                      aria-label={`Số lượng ${s.product.name}`}
+                      className="w-12 bg-transparent text-center font-mono text-sm font-extrabold text-[#1E293B] tabular-nums focus:outline-none dark:text-slate-100"
+                    />
+                    <button
+                      type="button"
+                      onClick={() => incrementItem(s.product.id, 1)}
+                      aria-label={`Tăng ${s.product.name}`}
+                      className="flex h-8 w-8 items-center justify-center text-slate-600 hover:bg-slate-100 dark:text-slate-300 dark:hover:bg-slate-800"
+                    >
+                      <Plus className="h-3.5 w-3.5" />
+                    </button>
+                  </div>
+
+                  {selected ? (
+                    <div className="text-right">
+                      <div
+                        className={`font-mono text-xs font-extrabold tabular-nums ${
+                          isFreeSale
+                            ? 'text-amber-700 dark:text-amber-300'
+                            : txType === 'Bán hàng'
+                              ? 'text-[#0D6EFD] dark:text-sky-400'
+                              : 'text-indigo-700 dark:text-indigo-300'
+                        }`}
+                      >
+                        {isFreeSale ? 'Miễn phí (0 ₫)' : formatVnd(lineSubtotal)}
+                      </div>
+                      {txType === 'Nhập hàng' && (
+                        <div className="text-[11px] font-semibold text-emerald-600 dark:text-emerald-400">
+                          +{qty * s.product.unitsPerCase} chai
+                        </div>
+                      )}
+                    </div>
+                  ) : (
+                    <span className="text-xs text-slate-400 group-hover:text-[#0D6EFD] dark:text-slate-500 dark:group-hover:text-sky-400">
+                      +1 {unitWord}
+                    </span>
+                  )}
+                </div>
+
+                {/* Selected Extras: Inline Editable Price & Low-Stock Warning */}
+                {selected && (
+                  <div
+                    className="space-y-1.5 border-t border-[#DCE4F0]/80 pt-2 dark:border-slate-700/80"
+                    onClick={(e) => e.stopPropagation()}
+                  >
+                    {!isFreeSale && (
+                      <div className="flex items-center justify-between gap-2 text-xs">
+                        <span className="text-[#64748B] dark:text-slate-400">Đơn giá:</span>
+                        <input
+                          type="number"
+                          min={0}
+                          step={1000}
+                          value={currentPrice}
+                          onChange={(e) => {
+                            const val = Math.max(0, Math.round(Number(e.target.value) || 0))
+                            setCustomPrices((prev) => ({ ...prev, [s.product.id]: val }))
+                          }}
+                          className="w-28 rounded-lg border border-[#DCE4F0] bg-white px-2 py-0.5 text-right font-mono text-xs font-bold text-[#1E293B] tabular-nums focus:border-[#1677FF] focus:outline-none dark:border-slate-700 dark:bg-slate-950 dark:text-slate-100"
+                        />
+                      </div>
+                    )}
+                    {exceedsStock && (
+                      <div className="flex items-center gap-1 text-xs font-semibold text-amber-700 dark:text-amber-300">
+                        <AlertTriangle className="h-3.5 w-3.5 shrink-0" />
+                        <span>Vượt tồn sổ sách ({s.bookStock} chai)</span>
+                      </div>
+                    )}
+                  </div>
+                )}
+              </div>
+            )
+          })}
+        </div>
+
+        {/* Row 3: Live Order Summary Chips, Shared Notes & Submit Bar */}
+        <div className="flex flex-col gap-2.5 border-t border-[#EEF2F7] pt-3 lg:flex-row lg:items-center lg:justify-between dark:border-slate-800">
+          <div className="flex min-w-0 flex-1 flex-col gap-2">
+            {/* Selected Item Chips */}
+            <div className="flex flex-wrap items-center gap-1.5">
+              {orderPreview.lines.length === 0 ? (
+                <span className="text-xs text-[#64748B] dark:text-slate-400">
+                  Nhấn vào từng thẻ loại nước bên trên để chọn nhiều loại trong cùng 1 đơn.
+                </span>
+              ) : (
+                <>
+                  {orderPreview.lines.map((line) => (
+                    <span
+                      key={line.productId}
+                      className="inline-flex items-center gap-1.5 rounded-full border border-[#BFD6FF] bg-[#EEF5FF] px-2.5 py-0.5 text-xs font-bold text-[#0D6EFD] dark:border-sky-800 dark:bg-sky-950/60 dark:text-sky-300"
+                    >
+                      <span>
+                        {line.quantity}× {line.productName}
+                      </span>
+                      <button
+                        type="button"
+                        onClick={() => setItemQty(line.productId, 0)}
+                        className="rounded-full p-0.5 hover:bg-blue-200/70 dark:hover:bg-sky-900"
+                        aria-label={`Bỏ ${line.productName}`}
+                      >
+                        <X className="h-3 w-3" />
+                      </button>
+                    </span>
+                  ))}
+                  <button
+                    type="button"
+                    onClick={handleResetCart}
+                    className="inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-xs font-semibold text-slate-500 hover:bg-slate-100 hover:text-rose-600 dark:text-slate-400 dark:hover:bg-slate-800"
+                  >
+                    <RotateCcw className="h-3 w-3" />
+                    <span>Đặt lại</span>
                   </button>
-                )
+                </>
               )}
             </div>
-          </div>
 
-          <div className="md:col-span-2">
-            <label className="mb-1 block text-[12.5px] font-bold text-[#64748B] dark:text-slate-400">
-              Đơn giá (VNĐ)
-            </label>
-            <input
-              type="number"
-              min={0}
-              step={1000}
-              disabled={txType === 'Bán hàng' && paymentMethod === 'Miễn phí'}
-              value={effectiveUnitPrice}
-              onChange={(e) => setUnitPrice(Math.max(0, Math.round(Number(e.target.value) || 0)))}
-              className="hw-input py-1.5 font-mono text-xs font-bold tabular-nums disabled:opacity-50"
-            />
-          </div>
-
-          <div className="md:col-span-3">
-            <label className="mb-1 block text-[12.5px] font-bold text-[#64748B] dark:text-slate-400">
-              Ghi chú (VD: free - Sỹ, a Tâm, nợ 2k)
-            </label>
+            {/* Shared Notes Input */}
             <input
               type="text"
               value={notes}
               onChange={(e) => setNotes(e.target.value)}
-              placeholder="Ghi chú nhanh..."
+              placeholder="Ghi chú chung cho đơn (VD: free - Sỹ, a Tâm, Nhập kho đầu tuần...)"
               className="hw-input py-1.5 text-xs"
             />
           </div>
-        </div>
 
-        <div className="flex flex-wrap items-center justify-between gap-2 border-t border-[#EEF2F7] pt-2.5 dark:border-slate-800">
-          <div className="flex items-center gap-2 text-xs">
-            <span className="text-[#64748B] dark:text-slate-400">Thành tiền:</span>
-            <span className="font-mono text-sm font-extrabold text-[#0D6EFD] tabular-nums dark:text-sky-400">
-              {formatVnd(totalPreview)}
-            </span>
-            {txType === 'Nhập hàng' && (
-              <span className="rounded-full bg-emerald-50 px-2 py-0.5 text-[12.5px] font-semibold text-emerald-700 dark:bg-emerald-950/60 dark:text-emerald-300">
-                +{quantity * (selectedProduct?.unitsPerCase ?? 24)} chai vào kho
+          {/* Grand Total & Primary Submit Button */}
+          <div className="flex shrink-0 flex-wrap items-center justify-end gap-3 lg:pl-2">
+            <div className="text-right">
+              <div className="text-xs font-bold uppercase tracking-wider text-[#64748B] dark:text-slate-400">
+                Tổng cộng
+              </div>
+              <div className="font-mono text-lg font-extrabold text-[#0D6EFD] tabular-nums dark:text-sky-400">
+                {formatVnd(orderPreview.grandTotal)}
+              </div>
+              {txType === 'Nhập hàng' && orderPreview.totalBaseUnits > 0 && (
+                <div className="text-xs font-semibold text-emerald-600 dark:text-emerald-400">
+                  +{orderPreview.totalBaseUnits} chai vào kho
+                </div>
+              )}
+            </div>
+
+            <button
+              type="submit"
+              disabled={creating || orderPreview.totalQuantity <= 0}
+              className={
+                txType === 'Nhập hàng'
+                  ? 'hw-btn-emerald px-4 py-2 text-xs'
+                  : 'hw-btn-primary px-4 py-2 text-xs'
+              }
+            >
+              {creating ? (
+                <Loader2 className="h-4 w-4 animate-spin" />
+              ) : (
+                <CheckCircle2 className="h-4 w-4" />
+              )}
+              <span>
+                {orderPreview.totalQuantity > 0
+                  ? txType === 'Nhập hàng'
+                    ? `Lưu nhập (${orderPreview.totalQuantity} thùng) — ${formatVnd(orderPreview.grandTotal)}`
+                    : `Lưu đơn (${orderPreview.totalQuantity} chai) — ${formatVnd(orderPreview.grandTotal)}`
+                  : 'Lưu giao dịch'}
               </span>
-            )}
+              <kbd className="ml-1 hidden rounded bg-white/20 px-1.5 py-0.5 font-mono text-[11px] sm:inline">
+                Ctrl+Enter
+              </kbd>
+            </button>
           </div>
-
-          <button
-            type="submit"
-            disabled={!selectedProduct || creating}
-            className={txType === 'Nhập hàng' ? 'hw-btn-emerald py-1.5 text-xs' : 'hw-btn-primary py-1.5 text-xs'}
-          >
-            {creating ? (
-              <Loader2 className="h-3.5 w-3.5 animate-spin" />
-            ) : (
-              <CheckCircle2 className="h-3.5 w-3.5" />
-            )}
-            <span>Lưu giao dịch</span>
-            <kbd className="ml-1 hidden rounded bg-white/20 px-1 py-0.5 font-mono text-[12px] sm:inline">
-              Ctrl+Enter
-            </kbd>
-          </button>
         </div>
       </form>
 
       {/* 3. Filterable Transaction Ledger */}
-      <div className="hw-card flex min-h-[280px] flex-1 flex-col overflow-hidden">
+      <div className="hw-card flex min-h-[260px] flex-1 flex-col overflow-hidden">
         <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[#EEF2F7] px-3.5 py-2.5 dark:border-slate-800">
           <div className="flex flex-wrap items-center gap-2">
             <div className="relative">
