@@ -239,7 +239,7 @@ export function CheckinHistoryTab({
           </div>
         ) : (
           <table className="w-full min-w-[920px] border-collapse text-xs">
-            <thead className="sticky top-0 z-10 bg-[#F8FAFC] text-[11px] font-bold text-[#475569] dark:bg-slate-950 dark:text-slate-400">
+            <thead className="sticky top-0 z-10 bg-[#F8FAFC] text-[12.5px] font-bold text-[#475569] dark:bg-slate-950 dark:text-slate-400">
               <tr>
                 <th className="border-b border-[#E6ECF5] px-3 py-2.5 text-left dark:border-slate-800">
                   Mã / Loại
@@ -274,7 +274,7 @@ export function CheckinHistoryTab({
                   className="border-b border-[#EEF2F7] hover:bg-[#F8FAFF] dark:border-slate-800/70 dark:hover:bg-slate-800/40"
                 >
                   <td className="px-3 py-2 whitespace-nowrap">
-                    <div className="font-mono text-[11px] font-bold text-[#0D6EFD] dark:text-sky-400">
+                    <div className="font-mono text-[12.5px] font-bold text-[#0D6EFD] dark:text-sky-400">
                       {item.code}
                     </div>
                     <span
@@ -291,7 +291,7 @@ export function CheckinHistoryTab({
                     <div className="font-bold text-[#1E293B] dark:text-slate-100">
                       {item.customerName}
                     </div>
-                    <div className="text-[10.5px] text-[#64748B] dark:text-slate-400">
+                    <div className="text-[12px] text-[#64748B] dark:text-slate-400">
                       {item.phone || '—'}
                       {item.packageLabel ? ` · ${item.packageLabel}` : ''}
                     </div>
@@ -300,7 +300,7 @@ export function CheckinHistoryTab({
                     <div className="font-mono font-semibold text-[#1E293B] dark:text-slate-200">
                       {formatYmdToDmy(item.checkinDate)}
                     </div>
-                    <div className="text-[10.5px] text-[#64748B] dark:text-slate-400">
+                    <div className="text-[12px] text-[#64748B] dark:text-slate-400">
                       {item.timeSlot}
                       {item.arrivalTime ? ` · Đến ${item.arrivalTime}` : ''}
                     </div>
@@ -312,7 +312,7 @@ export function CheckinHistoryTab({
                     <select
                       value={item.status}
                       onChange={(e) => void handleInlineStatusChange(item, e.target.value)}
-                      className="hw-input w-32 py-1 text-[11px] font-semibold"
+                      className="hw-input w-32 py-1 text-[12.5px] font-semibold"
                     >
                       {item.kind === 'member' && item.status === 'Dời lịch' && (
                         <option value="Dời lịch" disabled>
@@ -329,10 +329,10 @@ export function CheckinHistoryTab({
                       ))}
                     </select>
                   </td>
-                  <td className="max-w-[220px] truncate px-3 py-2 text-[11px] text-[#475569] dark:text-slate-400">
+                  <td className="max-w-[220px] truncate px-3 py-2 text-[12.5px] text-[#475569] dark:text-slate-400">
                     {item.notes || '—'}
                   </td>
-                  <td className="px-3 py-2 text-[11px] whitespace-nowrap text-[#64748B] dark:text-slate-400">
+                  <td className="px-3 py-2 text-[12.5px] whitespace-nowrap text-[#64748B] dark:text-slate-400">
                     {item.createdByName || '—'}
                   </td>
                   <td className="px-2 py-2 text-center">

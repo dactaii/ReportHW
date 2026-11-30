@@ -238,7 +238,7 @@ export function AdsReportView({
               >
                 <Square className="h-3.5 w-3.5 fill-current" />
                 <span>Hủy</span>
-                <span className="rounded border border-rose-300 bg-rose-100 px-1.5 py-0.5 font-mono text-[10px] text-rose-700 dark:border-rose-800 dark:bg-rose-950 dark:text-rose-300">
+                <span className="rounded border border-rose-300 bg-rose-100 px-1.5 py-0.5 font-mono text-[12px] text-rose-700 dark:border-rose-800 dark:bg-rose-950 dark:text-rose-300">
                   Esc
                 </span>
               </button>
@@ -252,7 +252,7 @@ export function AdsReportView({
               >
                 <Play className="h-3.5 w-3.5 fill-current" />
                 <span>Quét báo cáo</span>
-                <span className="ml-0.5 rounded-md bg-white/20 px-1.5 py-0.5 font-mono text-[10px] text-white">
+                <span className="ml-0.5 rounded-md bg-white/20 px-1.5 py-0.5 font-mono text-[12px] text-white">
                   Ctrl+R
                 </span>
               </button>
@@ -269,7 +269,7 @@ export function AdsReportView({
                 {scanProgress.message}
               </span>
               {scanProgress.total > 0 && (
-                <span className="font-mono text-[11px] font-medium text-[#0D6EFD] dark:text-sky-400">
+                <span className="font-mono text-[12.5px] font-medium text-[#0D6EFD] dark:text-sky-400">
                   {scanProgress.current}/{scanProgress.total} hội thoại ({progressPercent}%)
                 </span>
               )}
@@ -309,7 +309,7 @@ export function AdsReportView({
             <button type="button" onClick={onOpenSettings} className="hw-btn-primary text-xs">
               <Settings className="h-3.5 w-3.5" />
               <span>Mở Cài đặt ngay</span>
-              <span className="rounded bg-white/20 px-1.5 py-0.5 font-mono text-[10px] text-white">
+              <span className="rounded bg-white/20 px-1.5 py-0.5 font-mono text-[12px] text-white">
                 Ctrl+,
               </span>
             </button>
@@ -343,7 +343,7 @@ export function AdsReportView({
             <h3 className="text-[14px] font-bold text-[#1E293B] dark:text-slate-100">
               Danh sách hội thoại &amp; Khách hàng tiềm năng
             </h3>
-            <p className="text-[11px] text-[#64748B] dark:text-slate-400">
+            <p className="text-[12.5px] text-[#64748B] dark:text-slate-400">
               Hiển thị <strong>{filteredRows.length}</strong>/{rows.length} hội thoại · Đã chọn đẩy
               Sheets: <strong>{approvedRowsCount}</strong> dòng
             </p>
@@ -523,7 +523,7 @@ export function AdsReportView({
                   <h2 className="text-sm font-bold text-[#1E293B] dark:text-slate-100">
                     Biểu đồ phân tích Báo cáo Ads
                   </h2>
-                  <p className="text-[11px] text-[#64748B] dark:text-slate-400">
+                  <p className="text-[12.5px] text-[#64748B] dark:text-slate-400">
                     Nhấn trực tiếp vào vùng biểu đồ hoặc cột Nguồn Ads để lọc nhanh bảng dữ liệu.
                   </p>
                 </div>
@@ -688,7 +688,7 @@ function CompactStatPill({
 }): JSX.Element {
   return (
     <div className="hw-card px-3.5 py-2.5">
-      <p className="text-[11px] font-semibold text-[#64748B] dark:text-slate-400">{label}</p>
+      <p className="text-[12.5px] font-semibold text-[#64748B] dark:text-slate-400">{label}</p>
       <p className={`mt-0.5 text-base font-extrabold tracking-tight ${accentClass}`}>{value}</p>
     </div>
   )
@@ -712,7 +712,7 @@ function SetupChecklistRow({
       )}
       <div className="min-w-0">
         <p className="text-xs font-semibold text-[#1E293B] dark:text-slate-100">{title}</p>
-        <p className="truncate text-[11px] text-[#64748B] dark:text-slate-400">{detail}</p>
+        <p className="truncate text-[12.5px] text-[#64748B] dark:text-slate-400">{detail}</p>
       </div>
     </div>
   )

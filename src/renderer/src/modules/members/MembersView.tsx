@@ -136,7 +136,7 @@ export function MembersView({
           >
             <Users className="h-3.5 w-3.5" />
             <span>Danh sách học viên</span>
-            <span className="rounded-full bg-slate-100 px-1.5 py-0.5 text-[10px] font-bold text-slate-600 dark:bg-slate-800 dark:text-slate-300">
+            <span className="rounded-full bg-slate-100 px-1.5 py-0.5 text-[12px] font-bold text-slate-600 dark:bg-slate-800 dark:text-slate-300">
               {stats.totalMembers}
             </span>
           </button>
@@ -153,7 +153,7 @@ export function MembersView({
             <BellRing className="h-3.5 w-3.5" />
             <span>Theo dõi hết hạn &amp; Gia hạn</span>
             {urgentCount > 0 && (
-              <span className="rounded-full bg-amber-100 px-1.5 py-0.5 text-[10px] font-extrabold text-amber-800 dark:bg-amber-950 dark:text-amber-300">
+              <span className="rounded-full bg-amber-100 px-1.5 py-0.5 text-[12px] font-extrabold text-amber-800 dark:bg-amber-950 dark:text-amber-300">
                 {urgentCount}
               </span>
             )}
@@ -162,7 +162,7 @@ export function MembersView({
 
         <div className="flex flex-wrap items-center gap-2">
           <span
-            className="hidden items-center gap-1.5 rounded-full border border-[#E6ECF5] bg-[#F8FAFC] px-2.5 py-1 text-[11px] font-semibold text-[#475569] xl:inline-flex dark:border-slate-700 dark:bg-slate-800 dark:text-slate-300"
+            className="hidden items-center gap-1.5 rounded-full border border-[#E6ECF5] bg-[#F8FAFC] px-2.5 py-1 text-[12.5px] font-semibold text-[#475569] xl:inline-flex dark:border-slate-700 dark:bg-slate-800 dark:text-slate-300"
             title="Tự động đồng bộ giữa máy Quản lý và máy Lễ tân qua Supabase Realtime"
           >
             <span className={`h-2 w-2 rounded-full ${syncDot}`} />

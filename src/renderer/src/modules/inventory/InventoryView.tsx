@@ -384,7 +384,7 @@ export function InventoryView({
         <div className="flex flex-wrap items-center gap-2">
           <span
             title={syncLabel}
-            className="hidden items-center gap-1.5 rounded-full border border-[#E6ECF5] bg-[#F8FAFC] px-2.5 py-1 text-[11px] font-semibold text-[#475569] 2xl:inline-flex dark:border-slate-800 dark:bg-slate-950 dark:text-slate-400"
+            className="hidden items-center gap-1.5 rounded-full border border-[#E6ECF5] bg-[#F8FAFC] px-2.5 py-1 text-[12.5px] font-semibold text-[#475569] 2xl:inline-flex dark:border-slate-800 dark:bg-slate-950 dark:text-slate-400"
           >
             <span className={`h-2 w-2 rounded-full ${syncDot}`} />
             {syncLabel}
@@ -479,7 +479,6 @@ export function InventoryView({
         open={batchStocktakeOpen}
         waterSummaries={waterSummaries}
         defaultCheckerName={currentUser.fullName}
-        isAdmin={isAdmin}
         submitting={creating}
         onClose={() => setBatchStocktakeOpen(false)}
         onSubmit={handleCreateBatchStocktake}
@@ -603,7 +602,7 @@ function SubTabButton({
       <span>{label}</span>
       {badge !== undefined && (
         <span
-          className={`rounded-full px-1.5 py-0.5 text-[10px] font-bold ${
+          className={`rounded-full px-1.5 py-0.5 text-[12px] font-bold ${
             badgeTone === 'amber'
               ? 'bg-amber-100 text-amber-800 dark:bg-amber-950/70 dark:text-amber-300'
               : 'bg-slate-100 text-slate-600 dark:bg-slate-800 dark:text-slate-300'

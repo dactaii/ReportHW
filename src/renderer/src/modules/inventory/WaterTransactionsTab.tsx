@@ -219,7 +219,7 @@ export function WaterTransactionsTab({
                 >
                   <span>{s.product.name}</span>
                   <span
-                    className={`rounded-full px-1.5 py-0 text-[10px] font-bold tabular-nums ${
+                    className={`rounded-full px-1.5 py-0 text-[12px] font-bold tabular-nums ${
                       s.isLowStock
                         ? 'bg-rose-100 text-rose-700 dark:bg-rose-950/70 dark:text-rose-300'
                         : 'bg-slate-100 text-slate-600 dark:bg-slate-800 dark:text-slate-300'
@@ -236,7 +236,7 @@ export function WaterTransactionsTab({
         {/* Row 2: Date, Quantity Stepper, Payment Pills, Unit Price, Notes, Save */}
         <div className="grid grid-cols-1 gap-2.5 md:grid-cols-12 md:items-end">
           <div className="md:col-span-2">
-            <label className="mb-1 block text-[11px] font-bold text-[#64748B] dark:text-slate-400">
+            <label className="mb-1 block text-[12.5px] font-bold text-[#64748B] dark:text-slate-400">
               Ngày
             </label>
             <input
@@ -248,7 +248,7 @@ export function WaterTransactionsTab({
           </div>
 
           <div className="md:col-span-2">
-            <label className="mb-1 block text-[11px] font-bold text-[#64748B] dark:text-slate-400">
+            <label className="mb-1 block text-[12.5px] font-bold text-[#64748B] dark:text-slate-400">
               Số lượng ({txType === 'Nhập hàng' ? 'thùng' : 'chai'})
             </label>
             <div className="flex items-center overflow-hidden rounded-xl border border-[#DCE4F0] bg-white dark:border-slate-700 dark:bg-slate-950">
@@ -277,7 +277,7 @@ export function WaterTransactionsTab({
           </div>
 
           <div className="md:col-span-3">
-            <label className="mb-1 block text-[11px] font-bold text-[#64748B] dark:text-slate-400">
+            <label className="mb-1 block text-[12.5px] font-bold text-[#64748B] dark:text-slate-400">
               Hình thức thanh toán
             </label>
             <div className="flex flex-wrap gap-1">
@@ -287,7 +287,7 @@ export function WaterTransactionsTab({
                     key={pm}
                     type="button"
                     onClick={() => handleSelectPayment(pm)}
-                    className={`rounded-lg border px-2.5 py-1.5 text-[11px] font-bold transition-colors ${
+                    className={`rounded-lg border px-2.5 py-1.5 text-[12.5px] font-bold transition-colors ${
                       paymentMethod === pm
                         ? pm === 'Miễn phí'
                           ? 'border-amber-400 bg-amber-50 text-amber-800 dark:border-amber-700 dark:bg-amber-950/60 dark:text-amber-300'
@@ -303,7 +303,7 @@ export function WaterTransactionsTab({
           </div>
 
           <div className="md:col-span-2">
-            <label className="mb-1 block text-[11px] font-bold text-[#64748B] dark:text-slate-400">
+            <label className="mb-1 block text-[12.5px] font-bold text-[#64748B] dark:text-slate-400">
               Đơn giá (VNĐ)
             </label>
             <input
@@ -318,7 +318,7 @@ export function WaterTransactionsTab({
           </div>
 
           <div className="md:col-span-3">
-            <label className="mb-1 block text-[11px] font-bold text-[#64748B] dark:text-slate-400">
+            <label className="mb-1 block text-[12.5px] font-bold text-[#64748B] dark:text-slate-400">
               Ghi chú (VD: free - Sỹ, a Tâm, nợ 2k)
             </label>
             <input
@@ -338,7 +338,7 @@ export function WaterTransactionsTab({
               {formatVnd(totalPreview)}
             </span>
             {txType === 'Nhập hàng' && (
-              <span className="rounded-full bg-emerald-50 px-2 py-0.5 text-[11px] font-semibold text-emerald-700 dark:bg-emerald-950/60 dark:text-emerald-300">
+              <span className="rounded-full bg-emerald-50 px-2 py-0.5 text-[12.5px] font-semibold text-emerald-700 dark:bg-emerald-950/60 dark:text-emerald-300">
                 +{quantity * (selectedProduct?.unitsPerCase ?? 24)} chai vào kho
               </span>
             )}
@@ -355,7 +355,7 @@ export function WaterTransactionsTab({
               <CheckCircle2 className="h-3.5 w-3.5" />
             )}
             <span>Lưu giao dịch</span>
-            <kbd className="ml-1 hidden rounded bg-white/20 px-1 py-0.5 font-mono text-[10px] sm:inline">
+            <kbd className="ml-1 hidden rounded bg-white/20 px-1 py-0.5 font-mono text-[12px] sm:inline">
               Ctrl+Enter
             </kbd>
           </button>
@@ -421,14 +421,14 @@ export function WaterTransactionsTab({
             </select>
           </div>
 
-          <span className="text-[11px] font-semibold text-[#64748B] dark:text-slate-400">
+          <span className="text-[12.5px] font-semibold text-[#64748B] dark:text-slate-400">
             Hiển thị {filteredTx.length} / {transactions.length} giao dịch
           </span>
         </div>
 
         <div className="flex-1 overflow-auto">
           <table className="w-full text-left text-xs">
-            <thead className="sticky top-0 z-10 bg-[#F8FAFC] text-[11px] font-bold uppercase tracking-wider text-[#64748B] dark:bg-slate-950 dark:text-slate-400">
+            <thead className="sticky top-0 z-10 bg-[#F8FAFC] text-[12.5px] font-bold uppercase tracking-wider text-[#64748B] dark:bg-slate-950 dark:text-slate-400">
               <tr>
                 <th className="px-3 py-2">Ngày</th>
                 <th className="px-3 py-2">Loại GD</th>
@@ -461,12 +461,12 @@ export function WaterTransactionsTab({
                       key={tx.id}
                       className="transition-colors hover:bg-[#F8FAFF] dark:hover:bg-slate-800/40"
                     >
-                      <td className="whitespace-nowrap px-3 py-2 font-mono text-[11.5px] text-[#475569] tabular-nums dark:text-slate-300">
+                      <td className="whitespace-nowrap px-3 py-2 font-mono text-[12.5px] text-[#475569] tabular-nums dark:text-slate-300">
                         {formatYmdToDmy(tx.txDate)}
                       </td>
                       <td className="whitespace-nowrap px-3 py-2">
                         <span
-                          className={`inline-flex rounded-full px-2 py-0.5 text-[10.5px] font-bold ${
+                          className={`inline-flex rounded-full px-2 py-0.5 text-[12px] font-bold ${
                             tx.txType === 'Bán hàng'
                               ? 'bg-blue-50 text-blue-700 dark:bg-blue-950/60 dark:text-blue-300'
                               : tx.txType === 'Nhập hàng'
@@ -485,7 +485,7 @@ export function WaterTransactionsTab({
                           {tx.quantity} {tx.txType === 'Nhập hàng' ? tx.importUnitLabel : tx.unitLabel}
                         </span>
                         {tx.txType === 'Nhập hàng' && (
-                          <span className="ml-1 text-[10px] font-normal text-emerald-600 dark:text-emerald-400">
+                          <span className="ml-1 text-[12px] font-normal text-emerald-600 dark:text-emerald-400">
                             (+{tx.unitDelta})
                           </span>
                         )}
@@ -498,7 +498,7 @@ export function WaterTransactionsTab({
                       </td>
                       <td className="whitespace-nowrap px-3 py-2">
                         <span
-                          className={`inline-flex rounded-md px-1.5 py-0.5 text-[10.5px] font-semibold ${
+                          className={`inline-flex rounded-md px-1.5 py-0.5 text-[12px] font-semibold ${
                             tx.paymentMethod === 'Miễn phí'
                               ? 'bg-amber-50 text-amber-700 dark:bg-amber-950/60 dark:text-amber-300'
                               : tx.paymentMethod === 'Chuyển khoản'
@@ -512,7 +512,7 @@ export function WaterTransactionsTab({
                       <td className="max-w-[180px] truncate px-3 py-2 text-[#475569] dark:text-slate-400">
                         {tx.notes ?? '—'}
                       </td>
-                      <td className="whitespace-nowrap px-3 py-2 text-[11px] text-[#64748B] dark:text-slate-400">
+                      <td className="whitespace-nowrap px-3 py-2 text-[12.5px] text-[#64748B] dark:text-slate-400">
                         {tx.createdByName ?? '—'}
                       </td>
                       <td className="whitespace-nowrap px-3 py-2 text-right">
@@ -536,7 +536,7 @@ export function WaterTransactionsTab({
                             </button>
                           </div>
                         ) : (
-                          <span className="text-[10px] text-slate-300 dark:text-slate-600">—</span>
+                          <span className="text-[12px] text-slate-300 dark:text-slate-600">—</span>
                         )}
                       </td>
                     </tr>
@@ -572,12 +572,12 @@ function KpiCard({
 
   return (
     <div className="hw-card px-3.5 py-2.5">
-      <p className="text-[10.5px] font-bold uppercase tracking-wider text-[#64748B] dark:text-slate-400">
+      <p className="text-[12px] font-bold uppercase tracking-wider text-[#64748B] dark:text-slate-400">
         {label}
       </p>
       <p className={`mt-1 font-mono text-base font-extrabold tabular-nums ${toneText}`}>{value}</p>
       {subtext && (
-        <p className="mt-0.5 truncate text-[10.5px] font-medium text-[#64748B] dark:text-slate-400">
+        <p className="mt-0.5 truncate text-[12px] font-medium text-[#64748B] dark:text-slate-400">
           {subtext}
         </p>
       )}

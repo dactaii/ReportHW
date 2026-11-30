@@ -115,7 +115,7 @@ export function CashDrawerTab({
         {/* Card 1: Số Dư Đầu Kỳ */}
         <div className="hw-card px-4 py-3">
           <div className="flex items-center justify-between">
-            <p className="text-[11px] font-bold uppercase tracking-wider text-[#64748B] dark:text-slate-400">
+            <p className="text-[12.5px] font-bold uppercase tracking-wider text-[#64748B] dark:text-slate-400">
               Số Dư Đầu Kỳ
             </p>
             {isAdmin && !editingOpening && (
@@ -125,7 +125,7 @@ export function CashDrawerTab({
                   setOpeningInput(String(ledger.openingBalance))
                   setEditingOpening(true)
                 }}
-                title="Chỉnh sửa Số dư tiền mặt đầu kỳ (Admin)"
+                title="Chỉnh sửa Số dư tiền mặt đầu kỳ"
                 className="rounded-lg p-1 text-slate-400 hover:bg-blue-50 hover:text-[#0D6EFD] dark:hover:bg-slate-800"
               >
                 <Pencil className="h-3.5 w-3.5" />
@@ -163,7 +163,7 @@ export function CashDrawerTab({
               {formatVnd(ledger.openingBalance)}
             </p>
           )}
-          <p className="mt-0.5 text-[10.5px] text-[#64748B] dark:text-slate-400">
+          <p className="mt-0.5 text-[12px] text-[#64748B] dark:text-slate-400">
             Tiền mặt trong két ban đầu
           </p>
         </div>
@@ -173,13 +173,13 @@ export function CashDrawerTab({
           className="hw-card px-4 py-3"
           title={`Nước (TM): ${formatVnd(ledger.autoWaterCashTotal)} · Găng/Băng đa (TM): ${formatVnd(ledger.autoGearCashTotal)}`}
         >
-          <p className="text-[11px] font-bold uppercase tracking-wider text-emerald-700 dark:text-emerald-400">
+          <p className="text-[12.5px] font-bold uppercase tracking-wider text-emerald-700 dark:text-emerald-400">
             Thu Bán Hàng (TM tự động)
           </p>
           <p className="mt-1 font-mono text-lg font-extrabold text-emerald-600 tabular-nums dark:text-emerald-400">
             {formatVnd(ledger.autoSalesCashTotal)}
           </p>
-          <p className="mt-0.5 truncate text-[10.5px] text-[#64748B] dark:text-slate-400">
+          <p className="mt-0.5 truncate text-[12px] text-[#64748B] dark:text-slate-400">
             Nước: {formatVnd(ledger.autoWaterCashTotal)} · Phụ kiện:{' '}
             {formatVnd(ledger.autoGearCashTotal)}
           </p>
@@ -187,13 +187,13 @@ export function CashDrawerTab({
 
         {/* Card 3: Tổng Đã Chi / Rút */}
         <div className="hw-card px-4 py-3">
-          <p className="text-[11px] font-bold uppercase tracking-wider text-rose-700 dark:text-rose-400">
+          <p className="text-[12.5px] font-bold uppercase tracking-wider text-rose-700 dark:text-rose-400">
             Tổng Đã Chi / Rút
           </p>
           <p className="mt-1 font-mono text-lg font-extrabold text-rose-600 tabular-nums dark:text-rose-400">
             {formatVnd(ledger.totalCashOut)}
           </p>
-          <p className="mt-0.5 text-[10.5px] text-[#64748B] dark:text-slate-400">
+          <p className="mt-0.5 text-[12px] text-[#64748B] dark:text-slate-400">
             Thu thủ công khác: {formatVnd(ledger.totalManualCashIn)}
           </p>
         </div>
@@ -201,12 +201,12 @@ export function CashDrawerTab({
         {/* Card 4: Số Dư Sổ Sách Hiện Tại */}
         <div className="hw-card px-4 py-3">
           <div className="flex items-center justify-between gap-1">
-            <p className="text-[11px] font-bold uppercase tracking-wider text-[#0D6EFD] dark:text-sky-400">
+            <p className="text-[12.5px] font-bold uppercase tracking-wider text-[#0D6EFD] dark:text-sky-400">
               Số Dư Sổ Sách Hiện Tại
             </p>
             {ledger.latestVariance !== null && (
               <span
-                className={`rounded-full px-2 py-0.5 text-[10px] font-bold tabular-nums ${
+                className={`rounded-full px-2 py-0.5 text-[12px] font-bold tabular-nums ${
                   ledger.latestVariance === 0
                     ? 'bg-emerald-50 text-emerald-700 dark:bg-emerald-950/60 dark:text-emerald-300'
                     : ledger.latestVariance > 0
@@ -229,7 +229,7 @@ export function CashDrawerTab({
           >
             {formatVnd(ledger.currentBookBalance)}
           </p>
-          <p className="mt-0.5 text-[10.5px] text-[#64748B] dark:text-slate-400">
+          <p className="mt-0.5 text-[12px] text-[#64748B] dark:text-slate-400">
             {ledger.latestCountedCash !== null
               ? `Đếm gần nhất: ${formatVnd(ledger.latestCountedCash)}`
               : 'Chưa có lần đếm thực tế'}
@@ -288,7 +288,7 @@ export function CashDrawerTab({
                   if (preset.mode !== 'in') setCashIn('')
                   if (preset.mode !== 'out') setCashOut('')
                 }}
-                className="rounded-full border border-[#DCE4F0] bg-[#F8FAFC] px-2.5 py-0.5 text-[11px] font-semibold text-[#475569] transition-colors hover:border-[#1677FF] hover:text-[#0D6EFD] dark:border-slate-700 dark:bg-slate-900 dark:text-slate-300"
+                className="rounded-full border border-[#DCE4F0] bg-[#F8FAFC] px-2.5 py-0.5 text-[12.5px] font-semibold text-[#475569] transition-colors hover:border-[#1677FF] hover:text-[#0D6EFD] dark:border-slate-700 dark:bg-slate-900 dark:text-slate-300"
               >
                 {preset.label}
               </button>
@@ -298,7 +298,7 @@ export function CashDrawerTab({
 
         <div className="grid grid-cols-1 gap-2.5 md:grid-cols-12 md:items-end">
           <div className="md:col-span-2">
-            <label className="mb-1 block text-[11px] font-bold text-[#64748B] dark:text-slate-400">
+            <label className="mb-1 block text-[12.5px] font-bold text-[#64748B] dark:text-slate-400">
               Ngày
             </label>
             <input
@@ -310,7 +310,7 @@ export function CashDrawerTab({
           </div>
 
           <div className="md:col-span-4">
-            <label className="mb-1 block text-[11px] font-bold text-[#64748B] dark:text-slate-400">
+            <label className="mb-1 block text-[12.5px] font-bold text-[#64748B] dark:text-slate-400">
               Nội dung giao dịch / Kiểm quỹ
             </label>
             <input
@@ -325,7 +325,7 @@ export function CashDrawerTab({
 
           {mode === 'in' && (
             <div className="md:col-span-2">
-              <label className="mb-1 block text-[11px] font-bold text-emerald-700 dark:text-emerald-400">
+              <label className="mb-1 block text-[12.5px] font-bold text-emerald-700 dark:text-emerald-400">
                 Thu TM (+)
               </label>
               <input
@@ -343,7 +343,7 @@ export function CashDrawerTab({
 
           {mode === 'out' && (
             <div className="md:col-span-2">
-              <label className="mb-1 block text-[11px] font-bold text-rose-700 dark:text-rose-400">
+              <label className="mb-1 block text-[12.5px] font-bold text-rose-700 dark:text-rose-400">
                 Chi / Rút TM (-)
               </label>
               <input
@@ -360,7 +360,7 @@ export function CashDrawerTab({
           )}
 
           <div className={mode === 'audit' ? 'md:col-span-3' : 'md:col-span-2'}>
-            <label className="mb-1 block text-[11px] font-bold text-[#0D6EFD] dark:text-sky-400">
+            <label className="mb-1 block text-[12.5px] font-bold text-[#0D6EFD] dark:text-sky-400">
               Tiền đếm thực tế {mode !== 'audit' && '(tùy chọn)'}
             </label>
             <input
@@ -418,14 +418,14 @@ export function CashDrawerTab({
           <span className="text-xs font-bold text-[#1E293B] dark:text-slate-100">
             Sổ Kiểm Kê Tiền Mặt (Liên kết tự động với bán nước &amp; phụ kiện)
           </span>
-          <span className="text-[11px] font-semibold text-[#64748B] dark:text-slate-400">
+          <span className="text-[12.5px] font-semibold text-[#64748B] dark:text-slate-400">
             {ledger.rows.length} phiếu thủ công
           </span>
         </div>
 
         <div className="flex-1 overflow-auto">
           <table className="w-full text-left text-xs">
-            <thead className="sticky top-0 z-10 bg-[#F8FAFC] text-[11px] font-bold uppercase tracking-wider text-[#64748B] dark:bg-slate-950 dark:text-slate-400">
+            <thead className="sticky top-0 z-10 bg-[#F8FAFC] text-[12.5px] font-bold uppercase tracking-wider text-[#64748B] dark:bg-slate-950 dark:text-slate-400">
               <tr>
                 <th className="px-3 py-2">Ngày</th>
                 <th className="px-3 py-2">Nội dung giao dịch / Kiểm quỹ</th>
@@ -445,7 +445,7 @@ export function CashDrawerTab({
                   key={autoRow.id}
                   className="bg-[#F0F7FF]/70 font-medium dark:bg-sky-950/25"
                 >
-                  <td className="whitespace-nowrap px-3 py-2 text-[11px] font-bold text-[#0D6EFD] dark:text-sky-400">
+                  <td className="whitespace-nowrap px-3 py-2 text-[12.5px] font-bold text-[#0D6EFD] dark:text-sky-400">
                     Tự động
                   </td>
                   <td className="px-3 py-2 font-semibold text-[#0F172A] dark:text-slate-100">
@@ -462,7 +462,7 @@ export function CashDrawerTab({
                   </td>
                   <td className="px-3 py-2 text-right text-slate-400">—</td>
                   <td className="px-3 py-2 text-right text-slate-400">—</td>
-                  <td className="whitespace-nowrap px-3 py-2 text-[11px] text-[#64748B] dark:text-slate-400">
+                  <td className="whitespace-nowrap px-3 py-2 text-[12.5px] text-[#64748B] dark:text-slate-400">
                     Hệ thống
                   </td>
                   <td className="px-3 py-2 text-right">
@@ -495,13 +495,13 @@ export function CashDrawerTab({
                       key={entry.id}
                       className="transition-colors hover:bg-[#F8FAFF] dark:hover:bg-slate-800/40"
                     >
-                      <td className="whitespace-nowrap px-3 py-2 font-mono text-[11.5px] text-[#475569] tabular-nums dark:text-slate-300">
+                      <td className="whitespace-nowrap px-3 py-2 font-mono text-[12.5px] text-[#475569] tabular-nums dark:text-slate-300">
                         {formatYmdToDmy(entry.entryDate)}
                       </td>
                       <td className="px-3 py-2 font-semibold text-[#1E293B] dark:text-slate-100">
                         <div>{entry.description}</div>
                         {entry.notes && (
-                          <div className="text-[10.5px] font-normal text-[#64748B] dark:text-slate-400">
+                          <div className="text-[12px] font-normal text-[#64748B] dark:text-slate-400">
                             {entry.notes}
                           </div>
                         )}
@@ -521,7 +521,7 @@ export function CashDrawerTab({
                       <td className="whitespace-nowrap px-3 py-2 text-right">
                         {variance !== null ? (
                           <span
-                            className={`inline-flex rounded-full px-2 py-0.5 font-mono text-[10.5px] font-bold tabular-nums ${
+                            className={`inline-flex rounded-full px-2 py-0.5 font-mono text-[12px] font-bold tabular-nums ${
                               variance >= 0
                                 ? 'bg-emerald-50 text-emerald-700 dark:bg-emerald-950/60 dark:text-emerald-300'
                                 : 'bg-rose-50 text-rose-700 dark:bg-rose-950/60 dark:text-rose-300'
@@ -536,7 +536,7 @@ export function CashDrawerTab({
                           <span className="text-slate-400">—</span>
                         )}
                       </td>
-                      <td className="whitespace-nowrap px-3 py-2 text-[11px] text-[#64748B] dark:text-slate-400">
+                      <td className="whitespace-nowrap px-3 py-2 text-[12.5px] text-[#64748B] dark:text-slate-400">
                         {entry.createdByName ?? '—'}
                       </td>
                       <td className="whitespace-nowrap px-3 py-2 text-right">
@@ -558,7 +558,7 @@ export function CashDrawerTab({
                             </button>
                           </div>
                         ) : (
-                          <span className="text-[10px] text-slate-300 dark:text-slate-600">—</span>
+                          <span className="text-[12px] text-slate-300 dark:text-slate-600">—</span>
                         )}
                       </td>
                     </tr>

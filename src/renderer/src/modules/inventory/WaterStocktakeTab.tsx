@@ -74,14 +74,14 @@ export function WaterStocktakeTab({
           <h3 className="text-xs font-bold uppercase tracking-wider text-[#1E293B] dark:text-slate-100">
             Bảng Tổng Kho Nước Hiện Tại (Tính tự động từ Sổ Giao Dịch)
           </h3>
-          <span className="text-[11px] text-[#64748B] dark:text-slate-400">
+          <span className="text-[12.5px] text-[#64748B] dark:text-slate-400">
             Giá trị tồn tính theo giá vốn đơn vị (Giá thùng ÷ 24)
           </span>
         </div>
 
         <div className="overflow-x-auto">
           <table className="w-full text-left text-xs">
-            <thead className="bg-[#F8FAFC] text-[11px] font-bold uppercase tracking-wider text-[#64748B] dark:bg-slate-950 dark:text-slate-400">
+            <thead className="bg-[#F8FAFC] text-[12.5px] font-bold uppercase tracking-wider text-[#64748B] dark:bg-slate-950 dark:text-slate-400">
               <tr>
                 <th className="px-3.5 py-2.5">Tên nước</th>
                 <th className="px-3 py-2.5 text-center">Quy cách</th>
@@ -105,7 +105,7 @@ export function WaterStocktakeTab({
                   <td className="px-3.5 py-2.5 font-bold text-[#1E293B] dark:text-slate-100">
                     {s.product.name}
                   </td>
-                  <td className="px-3 py-2.5 text-center font-mono text-[11px] text-[#64748B] dark:text-slate-400">
+                  <td className="px-3 py-2.5 text-center font-mono text-[12.5px] text-[#64748B] dark:text-slate-400">
                     {s.product.unitsPerCase} {s.product.unitLabel}/{s.product.importUnitLabel}
                   </td>
                   <td className="px-3 py-2.5 text-right font-mono text-[#475569] tabular-nums dark:text-slate-300">
@@ -128,7 +128,7 @@ export function WaterStocktakeTab({
                       {s.soldUnits}
                     </span>
                     {s.freeUnits > 0 && (
-                      <span className="ml-1 text-[10px] text-amber-600 dark:text-amber-400">
+                      <span className="ml-1 text-[12px] text-amber-600 dark:text-amber-400">
                         ({s.freeUnits} free)
                       </span>
                     )}
@@ -205,7 +205,7 @@ export function WaterStocktakeTab({
             <span>+ Kiểm kho định kỳ</span>
           </button>
 
-          <span className="text-[11px] text-[#64748B] dark:text-slate-400">
+          <span className="text-[12.5px] text-[#64748B] dark:text-slate-400">
             Đếm thực tế 4 loại nước &amp; đối chiếu chênh lệch
           </span>
         </div>
@@ -276,14 +276,14 @@ export function WaterStocktakeTab({
             </select>
           </div>
 
-          <span className="text-[11px] font-semibold text-[#64748B] dark:text-slate-400">
+          <span className="text-[12.5px] font-semibold text-[#64748B] dark:text-slate-400">
             {filteredStocktakes.length} bản ghi
           </span>
         </div>
 
         <div className="flex-1 overflow-auto">
           <table className="w-full text-left text-xs">
-            <thead className="sticky top-0 z-10 bg-[#F8FAFC] text-[11px] font-bold uppercase tracking-wider text-[#64748B] dark:bg-slate-950 dark:text-slate-400">
+            <thead className="sticky top-0 z-10 bg-[#F8FAFC] text-[12.5px] font-bold uppercase tracking-wider text-[#64748B] dark:bg-slate-950 dark:text-slate-400">
               <tr>
                 <th className="px-3 py-2">Ngày kiểm</th>
                 <th className="px-3 py-2">Tên nước</th>
@@ -315,7 +315,7 @@ export function WaterStocktakeTab({
                       key={st.id}
                       className="transition-colors hover:bg-[#F8FAFF] dark:hover:bg-slate-800/40"
                     >
-                      <td className="whitespace-nowrap px-3 py-2 font-mono text-[11.5px] text-[#475569] tabular-nums dark:text-slate-300">
+                      <td className="whitespace-nowrap px-3 py-2 font-mono text-[12.5px] text-[#475569] tabular-nums dark:text-slate-300">
                         {formatYmdToDmy(st.checkDate)}
                       </td>
                       <td className="whitespace-nowrap px-3 py-2 font-semibold text-[#1E293B] dark:text-slate-100">
@@ -340,7 +340,7 @@ export function WaterStocktakeTab({
                       </td>
                       <td className="whitespace-nowrap px-3 py-2 text-center">
                         <span
-                          className={`inline-flex rounded-full px-2 py-0.5 text-[10.5px] font-bold ${
+                          className={`inline-flex rounded-full px-2 py-0.5 text-[12px] font-bold ${
                             st.status === 'Khớp kho'
                               ? 'bg-emerald-50 text-emerald-700 dark:bg-emerald-950/60 dark:text-emerald-300'
                               : st.status === 'Thiếu hàng'
@@ -351,13 +351,13 @@ export function WaterStocktakeTab({
                           {st.status}
                         </span>
                       </td>
-                      <td className="whitespace-nowrap px-3 py-2 text-[11.5px] text-[#475569] dark:text-slate-300">
+                      <td className="whitespace-nowrap px-3 py-2 text-[12.5px] text-[#475569] dark:text-slate-300">
                         {st.checkerName ?? st.createdByName ?? '—'}
                       </td>
                       <td className="max-w-[200px] truncate px-3 py-2 text-[#64748B] dark:text-slate-400">
                         {st.notes ?? '—'}
                         {st.reconciledTxId && (
-                          <span className="ml-1.5 rounded bg-blue-50 px-1.5 py-0.5 text-[10px] font-semibold text-blue-700 dark:bg-blue-950/60 dark:text-blue-300">
+                          <span className="ml-1.5 rounded bg-blue-50 px-1.5 py-0.5 text-[12px] font-semibold text-blue-700 dark:bg-blue-950/60 dark:text-blue-300">
                             Đã điều chỉnh kho
                           </span>
                         )}
@@ -373,7 +373,7 @@ export function WaterStocktakeTab({
                             <Trash2 className="h-3.5 w-3.5" />
                           </button>
                         ) : (
-                          <span className="text-[10px] text-slate-300 dark:text-slate-600">—</span>
+                          <span className="text-[12px] text-slate-300 dark:text-slate-600">—</span>
                         )}
                       </td>
                     </tr>

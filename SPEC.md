@@ -1,13 +1,13 @@
-# HW Manager — Specification (`SPEC.md` · v1.6.0)
+# HW Manager — Specification (`SPEC.md` · v1.6.1)
 
 **Product:** HW Manager — Kickboxing Gym Operations Desktop App  
 **Target Platform:** Windows 10 / 11 (x64), Multi-PC Cloud Sync via Supabase  
-**Version:** `1.6.0`  
+**Version:** `1.6.1`  
 **Privileges:** Standard User Only (`perMachine: false`, zero UAC elevation, storage strictly in `%AppData%\hw-manager\`)
 
 ---
 
-## 1. Scope, Architecture & Modules (v1.6.0)
+## 1. Scope, Architecture & Modules (v1.6.1)
 
 ### Cloud Sync, Auth & Role-Based Access Control (`v1.3.0`)
 - **Supabase Backend (`supabase/schema.sql`, `SUPABASE_SETUP.md`):**
@@ -23,8 +23,9 @@
   - `receptionist` (Lễ tân): `QUẢN TRỊ (ADMIN)` hidden in `Sidebar` & `TopHeader` with route guards; sensitive API keys & CSV Importer hidden in `SettingsView` and write-protected in `hw:save-config`.
 
 ### Active Modules
-1. **Kiểm kê nước (`water-inventory` — NEW in v1.6.0)**
-   - **Supabase Schema (`supabase/migration_v1.6.0_inventory.sql` & `supabase/schema.sql`):** 5 tables (`inventory_products` seeded with 4 water + 4 gear items, `inventory_transactions`, `water_stocktakes`, `cash_drawer_entries`, `inventory_settings` seeded with `cash_drawer_opening_balance`), indexes, `updated_at` triggers, `supabase_realtime` publication, and RLS (Admin manages catalog/settings/adjustments & edits any row; Receptionist reads/creates standard rows and edits/deletes own rows from today/yesterday only).
+1. **Kiểm kê nước (`water-inventory` — v1.6.0 / v1.6.1)**
+   - **Supabase Schema (`supabase/migration_v1.6.0_inventory.sql`, `supabase/migration_v1.6.1_inventory_open_rls.sql` & `supabase/schema.sql`):** 5 tables (`inventory_products` seeded with 4 water + 4 gear items, `inventory_transactions`, `water_stocktakes`, `cash_drawer_entries`, `inventory_settings` seeded with `cash_drawer_opening_balance`), indexes, `updated_at` triggers, `supabase_realtime` publication, and open RLS (`public.is_active_user()`) granting full CRUD access inside `Kiểm kê nước` to all active authenticated users (`admin` and `receptionist`).
+   - **UX & Typography (`v1.6.1`):** +1 step global typography scale (`17.5px` root + upgraded badge/label sizes), cleaner `TopHeader` (removed Log Bell & Quick Scan buttons), and on-demand `Nhật ký hệ thống` modal moved inside `Cài đặt & Kết nối` (`SettingsView.tsx`) to free full vertical workspace height.
    - **Shared Domain Engine & CSV Importer (`src/shared/inventory-helpers.ts`, `src/main/core/supabase/inventory-csv-importer.ts`):** `computeProductStockSummaries` (case-to-bottle ×24 imports, paid + free sales, adjustments, inventory valuation at cost, low-stock flags), `computeCategoryKpis`, `computeStocktakeStatus` & `computeStocktakeStats`, `computeCashDrawerLedger` (auto-linked water + gear cash sales, running book balance, physical count variance), and 4-file legacy CSV parser with date sanitization (`7-8/10/2026`, `226-11-09`, `1899-12-30`), `k` suffix prices, blank template row skipping, and auto-row skipping.
    - **Main Service, IPC & Realtime (`src/main/core/supabase/inventory-service.ts`, `realtime-service.ts`):** `inventory:get-overview`, `inventory:create/update/delete-transaction`, `inventory:create-batch-stocktake` (with Admin-only auto-adjust), `inventory:delete-stocktake`, `inventory:create/update/delete-cash-drawer-entry`, Admin-only `inventory:update-product-admin` & `inventory:update-opening-cash-admin`, `inventory:export-csv`, Admin-only `inventory:preview/commit-csv-import`, and 300ms-debounced `inventory:realtime-update`.
    - **UI (`src/renderer/src/modules/inventory/`):** 4 focused sub-tabs (`Bán & Nhập nước`, `Tổng kho & Kiểm nước`, `Găng tay & Băng đa`, `Kiểm kê tiền mặt`) + `BatchStocktakeModal`, `EditProductModal`, `EditInventoryTxModal`, `EditCashDrawerModal`, and Admin-only `InventoryCsvImportModal`.

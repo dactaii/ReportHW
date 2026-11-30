@@ -101,7 +101,7 @@ export function CredentialsDropzone({
                 <p className="mt-0.5 truncate font-mono text-[#0D6EFD] select-text dark:text-sky-300">
                   {credentials.clientEmail}
                 </p>
-                <p className="mt-0.5 text-[11px] text-[#64748B] dark:text-slate-400">
+                <p className="mt-0.5 text-[12.5px] text-[#64748B] dark:text-slate-400">
                   Project: <span className="font-mono">{credentials.projectId}</span> · Hãy cấp quyền
                   Editor cho email trên vào Google Sheet của bạn.
                 </p>
@@ -138,7 +138,7 @@ export function CredentialsDropzone({
               Kéo &amp; thả file <code className="font-mono text-[#0D6EFD]">credentials.json</code>{' '}
               vào đây
             </p>
-            <p className="mt-0.5 text-[11px] text-[#64748B] dark:text-slate-400">
+            <p className="mt-0.5 text-[12.5px] text-[#64748B] dark:text-slate-400">
               Hỗ trợ đầy đủ đường dẫn tiếng Việt có dấu trên Windows
             </p>
             <button

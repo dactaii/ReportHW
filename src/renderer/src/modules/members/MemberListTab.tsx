@@ -167,7 +167,7 @@ export function MemberListTab({
                 key={pill.id}
                 type="button"
                 onClick={() => setStatusFilter(pill.id)}
-                className={`rounded-full px-2.5 py-1 text-[11px] font-bold transition-colors ${
+                className={`rounded-full px-2.5 py-1 text-[12.5px] font-bold transition-colors ${
                   statusFilter === pill.id
                     ? 'bg-[#0D6EFD] text-white shadow-sm'
                     : 'bg-[#F3F6FA] text-[#475569] hover:bg-[#E6ECF5] dark:bg-slate-800 dark:text-slate-300 dark:hover:bg-slate-700'
@@ -180,7 +180,7 @@ export function MemberListTab({
             <select
               value={packageFilter}
               onChange={(e) => setPackageFilter(e.target.value)}
-              className="hw-input w-auto py-1 text-[11px] font-semibold"
+              className="hw-input w-auto py-1 text-[12.5px] font-semibold"
             >
               <option value="all">Tất cả gói</option>
               {PACKAGE_PRESETS.map((p) => (
@@ -203,13 +203,13 @@ export function MemberListTab({
             <div className="flex h-48 flex-col items-center justify-center text-center text-xs text-[#64748B] dark:text-slate-400">
               <Users className="mb-2 h-7 w-7 text-slate-300 dark:text-slate-600" />
               <p className="font-semibold">Không tìm thấy học viên phù hợp.</p>
-              <p className="mt-0.5 text-[11px]">
+              <p className="mt-0.5 text-[12.5px]">
                 Thử xóa bộ lọc hoặc đăng ký học viên mới ở góc trên bên phải.
               </p>
             </div>
           ) : (
             <table className="w-full border-collapse text-left text-xs">
-              <thead className="sticky top-0 z-10 border-b border-[#E6ECF5] bg-[#F8FAFC] text-[10.5px] font-bold uppercase tracking-wider text-[#64748B] dark:border-slate-800 dark:bg-slate-900 dark:text-slate-400">
+              <thead className="sticky top-0 z-10 border-b border-[#E6ECF5] bg-[#F8FAFC] text-[12px] font-bold uppercase tracking-wider text-[#64748B] dark:border-slate-800 dark:bg-slate-900 dark:text-slate-400">
                 <tr>
                   <th className="px-3.5 py-2.5">Mã KH</th>
                   <th className="px-3.5 py-2.5">Họ và Tên</th>
@@ -233,7 +233,7 @@ export function MemberListTab({
                       className="cursor-pointer transition-colors hover:bg-[#F8FAFF] dark:hover:bg-slate-800/50"
                     >
                       <td className="px-3.5 py-2.5 align-middle">
-                        <span className="inline-block rounded-md bg-[#EEF5FF] px-2 py-0.5 font-mono text-[11px] font-bold text-[#0D6EFD] dark:bg-sky-950/70 dark:text-sky-300">
+                        <span className="inline-block rounded-md bg-[#EEF5FF] px-2 py-0.5 font-mono text-[12.5px] font-bold text-[#0D6EFD] dark:bg-sky-950/70 dark:text-sky-300">
                           {m.memberCode}
                         </span>
                       </td>
@@ -252,7 +252,7 @@ export function MemberListTab({
                             </span>
                           )}
                         </div>
-                        <div className="mt-0.5 flex items-center gap-1 text-[11px] text-[#64748B] dark:text-slate-400">
+                        <div className="mt-0.5 flex items-center gap-1 text-[12.5px] text-[#64748B] dark:text-slate-400">
                           <span>{m.phone || 'Chưa có SĐT'}</span>
                           {m.phone && (
                             <button
@@ -274,7 +274,7 @@ export function MemberListTab({
                         {pkg ? (
                           <div>
                             <span
-                              className={`inline-block rounded-full px-2.5 py-0.5 text-[11px] font-bold ${getMemberPackagePillClass(
+                              className={`inline-block rounded-full px-2.5 py-0.5 text-[12.5px] font-bold ${getMemberPackagePillClass(
                                 pkg.packageType,
                                 pkg.serviceType
                               )}`}
@@ -282,13 +282,13 @@ export function MemberListTab({
                               {pkg.packageType}
                             </span>
                             {pkg.coachName && (
-                              <p className="mt-0.5 text-[10.5px] text-[#64748B] dark:text-slate-400">
+                              <p className="mt-0.5 text-[12px] text-[#64748B] dark:text-slate-400">
                                 {pkg.coachName}
                               </p>
                             )}
                           </div>
                         ) : (
-                          <span className="text-[11px] text-slate-400">Chưa có gói</span>
+                          <span className="text-[12.5px] text-slate-400">Chưa có gói</span>
                         )}
                       </td>
 
@@ -298,7 +298,7 @@ export function MemberListTab({
                         </p>
                         {daysTag && (
                           <p
-                            className={`mt-0.5 text-[10.5px] font-semibold ${
+                            className={`mt-0.5 text-[12px] font-semibold ${
                               m.daysRemaining !== null && m.daysRemaining < 0
                                 ? 'text-rose-600 dark:text-rose-400'
                                 : m.effectiveStatus === 'Sắp hết hạn'
@@ -317,7 +317,7 @@ export function MemberListTab({
                         {!pkg ? (
                           <span className="text-slate-400">—</span>
                         ) : pkg.isUnlimited ? (
-                          <span className="text-[11px] font-medium text-[#475569] dark:text-slate-300">
+                          <span className="text-[12.5px] font-medium text-[#475569] dark:text-slate-300">
                             Không GH{' '}
                             <span className="text-[#64748B] dark:text-slate-400">
                               (đã đi {pkg.sessionsUsed}b)
@@ -362,7 +362,7 @@ export function MemberListTab({
 
                       <td className="px-3.5 py-2.5 align-middle">
                         <span
-                          className={`inline-block rounded-full border px-2.5 py-0.5 text-[10.5px] font-bold ${getEffectiveStatusPillClass(
+                          className={`inline-block rounded-full border px-2.5 py-0.5 text-[12px] font-bold ${getEffectiveStatusPillClass(
                             m.effectiveStatus
                           )}`}
                         >
@@ -379,7 +379,7 @@ export function MemberListTab({
                             type="button"
                             onClick={() => onOpenRenew(m)}
                             title="Gia hạn / Nâng cấp gói"
-                            className="inline-flex items-center gap-1 rounded-lg border border-emerald-200 bg-emerald-50 px-2 py-1 text-[11px] font-bold text-emerald-700 transition-colors hover:bg-emerald-100 dark:border-emerald-900/60 dark:bg-emerald-950/40 dark:text-emerald-300 dark:hover:bg-emerald-950/70"
+                            className="inline-flex items-center gap-1 rounded-lg border border-emerald-200 bg-emerald-50 px-2 py-1 text-[12.5px] font-bold text-emerald-700 transition-colors hover:bg-emerald-100 dark:border-emerald-900/60 dark:bg-emerald-950/40 dark:text-emerald-300 dark:hover:bg-emerald-950/70"
                           >
                             <ArrowUpCircle className="h-3 w-3" />
                             <span>Gia hạn</span>
@@ -390,7 +390,7 @@ export function MemberListTab({
                               type="button"
                               onClick={() => onOpenPause(m)}
                               title={isPaused ? 'Mở lại gói' : 'Bảo lưu gói'}
-                              className="inline-flex items-center gap-1 rounded-lg border border-[#DCE4F0] bg-white px-2 py-1 text-[11px] font-semibold text-[#475569] transition-colors hover:bg-[#F3F6FA] dark:border-slate-700 dark:bg-slate-900 dark:text-slate-300 dark:hover:bg-slate-800"
+                              className="inline-flex items-center gap-1 rounded-lg border border-[#DCE4F0] bg-white px-2 py-1 text-[12.5px] font-semibold text-[#475569] transition-colors hover:bg-[#F3F6FA] dark:border-slate-700 dark:bg-slate-900 dark:text-slate-300 dark:hover:bg-slate-800"
                             >
                               {isPaused ? (
                                 <>
@@ -425,7 +425,7 @@ export function MemberListTab({
         </div>
 
         {/* Footer Count */}
-        <div className="flex shrink-0 items-center justify-between border-t border-[#EEF2F7] bg-[#F8FAFC] px-4 py-1.5 text-[11px] text-[#64748B] dark:border-slate-800 dark:bg-slate-900/80 dark:text-slate-400">
+        <div className="flex shrink-0 items-center justify-between border-t border-[#EEF2F7] bg-[#F8FAFC] px-4 py-1.5 text-[12.5px] text-[#64748B] dark:border-slate-800 dark:bg-slate-900/80 dark:text-slate-400">
           <span>
             Hiển thị <strong>{filteredMembers.length}</strong> / {members.length} học viên
           </span>
@@ -484,13 +484,13 @@ function KpiCard({
         <Icon className="h-4 w-4" />
       </div>
       <div className="min-w-0">
-        <p className="truncate text-[11px] font-semibold text-[#64748B] dark:text-slate-400">
+        <p className="truncate text-[12.5px] font-semibold text-[#64748B] dark:text-slate-400">
           {label}
         </p>
         <p className="text-lg leading-tight font-extrabold text-[#1E293B] dark:text-slate-100">
           {value}
         </p>
-        <p className="truncate text-[10px] text-[#64748B] dark:text-slate-500">{subtext}</p>
+        <p className="truncate text-[12px] text-[#64748B] dark:text-slate-500">{subtext}</p>
       </div>
     </button>
   )

@@ -153,7 +153,7 @@ export function RegisterMemberModal({
               <h2 className="text-sm font-bold text-[#1E293B] dark:text-slate-100">
                 Đăng ký học viên mới
               </h2>
-              <p className="text-[11px] text-[#64748B] dark:text-slate-400">
+              <p className="text-[12.5px] text-[#64748B] dark:text-slate-400">
                 Tự động cấp Mã KH tiếp theo và khởi tạo gói tập ban đầu
               </p>
             </div>
@@ -170,7 +170,7 @@ export function RegisterMemberModal({
         <form onSubmit={(e) => void handleSubmit(e)} className="mt-4 space-y-4 text-xs">
           {/* Section 1: Thông tin cá nhân */}
           <div>
-            <p className="mb-2 text-[11px] font-bold uppercase tracking-wider text-[#64748B] dark:text-slate-400">
+            <p className="mb-2 text-[12.5px] font-bold uppercase tracking-wider text-[#64748B] dark:text-slate-400">
               1. Thông tin học viên
             </p>
             <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
@@ -215,7 +215,7 @@ export function RegisterMemberModal({
               </div>
 
               {phoneMatches.length > 0 && (
-                <div className="flex items-start gap-2 rounded-xl border border-amber-200 bg-amber-50 px-3 py-2 text-[11px] text-amber-800 sm:col-span-2 dark:border-amber-900/60 dark:bg-amber-950/40 dark:text-amber-200">
+                <div className="flex items-start gap-2 rounded-xl border border-amber-200 bg-amber-50 px-3 py-2 text-[12.5px] text-amber-800 sm:col-span-2 dark:border-amber-900/60 dark:bg-amber-950/40 dark:text-amber-200">
                   <AlertTriangle className="mt-0.5 h-3.5 w-3.5 shrink-0 text-amber-600 dark:text-amber-400" />
                   <div>
                     <p className="font-semibold">
@@ -245,7 +245,7 @@ export function RegisterMemberModal({
 
           {/* Section 2: Gói tập ban đầu */}
           <div className="border-t border-[#EEF2F7] pt-3.5 dark:border-slate-800">
-            <p className="mb-2 text-[11px] font-bold uppercase tracking-wider text-[#0D6EFD] dark:text-sky-400">
+            <p className="mb-2 text-[12.5px] font-bold uppercase tracking-wider text-[#0D6EFD] dark:text-sky-400">
               2. Gói tập ban đầu (Hội viên)
             </p>
             <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
@@ -264,7 +264,7 @@ export function RegisterMemberModal({
                     </option>
                   ))}
                 </select>
-                <p className="mt-1 text-[11px] text-[#64748B] dark:text-slate-400">
+                <p className="mt-1 text-[12.5px] text-[#64748B] dark:text-slate-400">
                   {activePreset.isUnlimited
                     ? 'Không giới hạn số buổi trong thời hạn gói.'
                     : `Gói theo buổi: ${activePreset.totalSessions} buổi${activePreset.packageType === 'Challenge' ? ' · tự động đặt hạn 14 ngày' : ' · ngày hết hạn tùy chọn'}.`}

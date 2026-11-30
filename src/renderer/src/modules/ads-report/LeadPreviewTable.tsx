@@ -18,7 +18,7 @@ interface ContextMenuState {
 function StatusBadge({ status }: { status: AppointmentStatus }): JSX.Element {
   if (status === 'Đã hẹn đến tập') {
     return (
-      <span className="inline-flex items-center gap-1 rounded-full border border-emerald-200 bg-emerald-50 px-2.5 py-0.5 text-[11px] font-semibold text-emerald-700 dark:border-emerald-800/70 dark:bg-emerald-950/60 dark:text-emerald-300">
+      <span className="inline-flex items-center gap-1 rounded-full border border-emerald-200 bg-emerald-50 px-2.5 py-0.5 text-[12.5px] font-semibold text-emerald-700 dark:border-emerald-800/70 dark:bg-emerald-950/60 dark:text-emerald-300">
         <span className="h-1.5 w-1.5 rounded-full bg-emerald-500" />
         Đã hẹn đến tập
       </span>
@@ -27,7 +27,7 @@ function StatusBadge({ status }: { status: AppointmentStatus }): JSX.Element {
 
   if (status === 'Đang cân nhắc') {
     return (
-      <span className="inline-flex items-center gap-1 rounded-full border border-amber-200 bg-amber-50 px-2.5 py-0.5 text-[11px] font-semibold text-amber-700 dark:border-amber-800/70 dark:bg-amber-950/60 dark:text-amber-300">
+      <span className="inline-flex items-center gap-1 rounded-full border border-amber-200 bg-amber-50 px-2.5 py-0.5 text-[12.5px] font-semibold text-amber-700 dark:border-amber-800/70 dark:bg-amber-950/60 dark:text-amber-300">
         <span className="h-1.5 w-1.5 rounded-full bg-amber-500" />
         Đang cân nhắc
       </span>
@@ -35,7 +35,7 @@ function StatusBadge({ status }: { status: AppointmentStatus }): JSX.Element {
   }
 
   return (
-    <span className="inline-flex items-center gap-1 rounded-full border border-slate-200 bg-slate-100 px-2.5 py-0.5 text-[11px] font-semibold text-slate-600 dark:border-slate-700 dark:bg-slate-800/80 dark:text-slate-300">
+    <span className="inline-flex items-center gap-1 rounded-full border border-slate-200 bg-slate-100 px-2.5 py-0.5 text-[12.5px] font-semibold text-slate-600 dark:border-slate-700 dark:bg-slate-800/80 dark:text-slate-300">
       <span className="h-1.5 w-1.5 rounded-full bg-slate-400" />
       Chưa hẹn
     </span>
@@ -89,7 +89,7 @@ export function LeadPreviewTable({
     <>
       <div className="relative min-h-0 flex-1 overflow-auto rounded-b-2xl">
         <table className="w-full border-collapse text-left text-xs">
-          <thead className="sticky top-0 z-10 border-y border-[#E6ECF5] bg-[#F8FAFC] text-[11px] font-bold uppercase tracking-wider text-[#64748B] dark:border-slate-800 dark:bg-slate-900 dark:text-slate-400">
+          <thead className="sticky top-0 z-10 border-y border-[#E6ECF5] bg-[#F8FAFC] text-[12.5px] font-bold uppercase tracking-wider text-[#64748B] dark:border-slate-800 dark:bg-slate-900 dark:text-slate-400">
             <tr>
               <th className="w-9 px-3 py-2.5 text-center">
                 <input
@@ -129,7 +129,7 @@ export function LeadPreviewTable({
                   />
                 </td>
 
-                <td className="px-3 py-2.5 align-top font-mono text-[11px] text-[#64748B] dark:text-slate-400">
+                <td className="px-3 py-2.5 align-top font-mono text-[12.5px] text-[#64748B] dark:text-slate-400">
                   {row.thoiGianTuongTac}
                 </td>
 
@@ -150,7 +150,7 @@ export function LeadPreviewTable({
                   {row.analysisError && (
                     <span
                       title={row.analysisError}
-                      className="mt-1 inline-flex items-center gap-1 text-[10px] font-medium text-amber-600 dark:text-amber-400"
+                      className="mt-1 inline-flex items-center gap-1 text-[12px] font-medium text-amber-600 dark:text-amber-400"
                     >
                       <AlertTriangle className="h-3 w-3 shrink-0" />
                       Cần kiểm tra lại
@@ -178,7 +178,7 @@ export function LeadPreviewTable({
                   {row.adMatchMethod === 'marker' ? (
                     <span
                       title="Nhận diện chính xác qua icon đầu tin nhắn"
-                      className="inline-flex max-w-full items-center gap-1 truncate rounded-lg border border-sky-200 bg-sky-50 px-2 py-0.5 text-[11px] font-semibold text-[#0B5ED7] dark:border-sky-800/70 dark:bg-sky-950/50 dark:text-sky-200"
+                      className="inline-flex max-w-full items-center gap-1 truncate rounded-lg border border-sky-200 bg-sky-50 px-2 py-0.5 text-[12.5px] font-semibold text-[#0B5ED7] dark:border-sky-800/70 dark:bg-sky-950/50 dark:text-sky-200"
                     >
                       {row.matchedMarker && <span className="shrink-0">{row.matchedMarker}</span>}
                       <span className="truncate">{row.nguonAds}</span>
@@ -186,7 +186,7 @@ export function LeadPreviewTable({
                   ) : (
                     <span
                       title="Phân loại bằng AI"
-                      className="inline-block max-w-full truncate rounded-lg border border-slate-200 bg-slate-100/80 px-2 py-0.5 text-[11px] font-medium text-slate-700 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-300"
+                      className="inline-block max-w-full truncate rounded-lg border border-slate-200 bg-slate-100/80 px-2 py-0.5 text-[12.5px] font-medium text-slate-700 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-300"
                     >
                       {row.nguonAds}
                     </span>
@@ -194,7 +194,7 @@ export function LeadPreviewTable({
                 </td>
 
                 <td className="px-3 py-2.5 align-top">
-                  <span className="inline-block max-w-full truncate rounded-lg border border-indigo-200/70 bg-indigo-50/70 px-2 py-0.5 text-[11px] font-medium text-indigo-700 dark:border-indigo-900/60 dark:bg-indigo-950/40 dark:text-indigo-300">
+                  <span className="inline-block max-w-full truncate rounded-lg border border-indigo-200/70 bg-indigo-50/70 px-2 py-0.5 text-[12.5px] font-medium text-indigo-700 dark:border-indigo-900/60 dark:bg-indigo-950/40 dark:text-indigo-300">
                     {row.loaiTepKhach}
                   </span>
                 </td>
@@ -233,7 +233,7 @@ export function LeadPreviewTable({
           onClick={(e) => e.stopPropagation()}
           className="fixed z-50 w-56 rounded-xl border border-[#E6ECF5] bg-white py-1.5 text-xs shadow-[0_8px_24px_rgba(15,23,42,0.12)] dark:border-slate-700 dark:bg-slate-900"
         >
-          <div className="border-b border-[#EEF2F7] px-3 py-1.5 text-[11px] font-bold text-[#1E293B] truncate dark:border-slate-800 dark:text-slate-200">
+          <div className="border-b border-[#EEF2F7] px-3 py-1.5 text-[12.5px] font-bold text-[#1E293B] truncate dark:border-slate-800 dark:text-slate-200">
             {contextMenu.row.tenKhachHang}
           </div>
           <button
@@ -316,7 +316,7 @@ export function LeadPreviewTable({
               {transcriptModalRow.transcript || 'Không có nội dung tin nhắn văn bản.'}
             </div>
             <div className="flex items-center justify-between border-t border-[#E6ECF5] px-5 py-3 dark:border-slate-800">
-              <span className="text-[11px] text-[#64748B]">Nhấn Esc để đóng</span>
+              <span className="text-[12.5px] text-[#64748B]">Nhấn Esc để đóng</span>
               <button
                 type="button"
                 onClick={() => onOpenMessengerLink(transcriptModalRow.conversationLink)}

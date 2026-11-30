@@ -153,7 +153,7 @@ export function QuickCreateMemberModal({
           </div>
 
           <div className="border-t border-[#EEF2F7] pt-3 dark:border-slate-800">
-            <p className="mb-2 text-[11px] font-bold uppercase tracking-wider text-[#0D6EFD] dark:text-sky-400">
+            <p className="mb-2 text-[12.5px] font-bold uppercase tracking-wider text-[#0D6EFD] dark:text-sky-400">
               Gói tập ban đầu (Hội viên)
             </p>
             <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
@@ -172,7 +172,7 @@ export function QuickCreateMemberModal({
                     </option>
                   ))}
                 </select>
-                <p className="mt-1 text-[11px] text-[#64748B] dark:text-slate-400">
+                <p className="mt-1 text-[12.5px] text-[#64748B] dark:text-slate-400">
                   {activePreset.isUnlimited
                     ? 'Không giới hạn số buổi trong thời hạn gói.'
                     : `Gói theo buổi: ${activePreset.totalSessions} buổi${activePreset.packageType === 'Challenge' ? ' (hạn mặc định 14 ngày)' : ''}.`}

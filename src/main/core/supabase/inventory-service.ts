@@ -11,7 +11,6 @@ import {
   type InventoryTxType,
   type StocktakeStatus
 } from '@shared/inventory-helpers'
-import { canEditInventoryRecord, isAdminRole } from '@shared/rbac'
 import type {
   CashDrawerEntryRecord,
   CreateBatchStocktakePayload,
@@ -570,13 +569,6 @@ export class InventoryService {
       return { success: false, errorMessage: 'Phiên đăng nhập không hợp lệ.' }
     }
 
-    if (payload.txType === 'Điều chỉnh' && !isAdminRole(currentUser.role)) {
-      return {
-        success: false,
-        errorMessage: 'Chỉ tài khoản Quản lý (Admin) mới có quyền tạo phiếu Điều chỉnh tồn kho.'
-      }
-    }
-
     const rawQty = Math.round(Number(payload.quantity))
     if (!Number.isFinite(rawQty) || rawQty === 0) {
       return { success: false, errorMessage: 'Số lượng giao dịch phải khác 0.' }
@@ -674,43 +666,8 @@ export class InventoryService {
       }
 
       const existingRow = existingRaw as unknown as RawTxRow
-      const todayUtc7 = getVnTodayDateString()
-      if (
-        !canEditInventoryRecord(
-          currentUser,
-          {
-            createdBy: existingRow.created_by,
-            recordDate: String(existingRow.tx_date),
-            txType: String(existingRow.tx_type)
-          },
-          todayUtc7
-        )
-      ) {
-        return {
-          success: false,
-          errorMessage:
-            'Lễ tân chỉ được sửa giao dịch do chính mình tạo trong hôm nay hoặc hôm qua. Các giao dịch lịch sử hoặc Điều chỉnh kho chỉ Quản lý (Admin) mới được sửa.'
-        }
-      }
-
       const nextTxDate = patch.txDate?.trim() || String(existingRow.tx_date)
       const nextTxType = patch.txType ?? normalizeTxType(String(existingRow.tx_type))
-      if (nextTxType === 'Điều chỉnh' && !isAdminRole(currentUser.role)) {
-        return { success: false, errorMessage: 'Chỉ Quản lý (Admin) mới được dùng loại Điều chỉnh.' }
-      }
-      if (
-        !canEditInventoryRecord(
-          currentUser,
-          { createdBy: existingRow.created_by, recordDate: nextTxDate, txType: nextTxType },
-          todayUtc7
-        )
-      ) {
-        return {
-          success: false,
-          errorMessage: 'Lễ tân không thể dời ngày giao dịch về trước hôm qua.'
-        }
-      }
-
       const nextProductId = patch.productId ?? String(existingRow.product_id)
       const { data: prodRaw, error: prodErr } = await ready.client
         .from('inventory_products')
@@ -801,25 +758,6 @@ export class InventoryService {
         return { success: false, errorMessage: 'Không tìm thấy giao dịch cần xóa.' }
       }
 
-      const existingRow = existingRaw as unknown as RawTxRow
-      if (
-        !canEditInventoryRecord(
-          currentUser,
-          {
-            createdBy: existingRow.created_by,
-            recordDate: String(existingRow.tx_date),
-            txType: String(existingRow.tx_type)
-          },
-          getVnTodayDateString()
-        )
-      ) {
-        return {
-          success: false,
-          errorMessage:
-            'Lễ tân chỉ được xóa giao dịch do chính mình tạo trong hôm nay hoặc hôm qua.'
-        }
-      }
-
       const { error } = await ready.client.from('inventory_transactions').delete().eq('id', id)
       if (error) {
         this.logger.error('Inventory', 'Lỗi xóa giao dịch kho', error)
@@ -853,12 +791,6 @@ export class InventoryService {
     }
 
     const applyAdjustment = Boolean(payload.applyBookAdjustment)
-    if (applyAdjustment && !isAdminRole(currentUser.role)) {
-      return {
-        success: false,
-        errorMessage: 'Chỉ tài khoản Quản lý (Admin) mới được tự động điều chỉnh tồn sổ sách.'
-      }
-    }
 
     try {
       // Load fresh products and transactions to snapshot accurate book_qty at check time
@@ -993,20 +925,6 @@ export class InventoryService {
         return { success: false, errorMessage: 'Không tìm thấy phiếu kiểm kê cần xóa.' }
       }
 
-      const existingRow = existingRaw as unknown as RawStocktakeRow
-      if (
-        !canEditInventoryRecord(
-          currentUser,
-          { createdBy: existingRow.created_by, recordDate: String(existingRow.check_date) },
-          getVnTodayDateString()
-        )
-      ) {
-        return {
-          success: false,
-          errorMessage: 'Lễ tân chỉ được xóa phiếu kiểm kê do chính mình tạo trong hôm nay hoặc hôm qua.'
-        }
-      }
-
       const { error } = await ready.client.from('water_stocktakes').delete().eq('id', id)
       if (error) {
         return { success: false, errorMessage: `Không thể xóa phiếu kiểm kê: ${error.message}` }
@@ -1116,34 +1034,7 @@ export class InventoryService {
       }
 
       const existing = mapCashDrawerRow(existingRaw as unknown as RawCashDrawerRow)
-      const todayUtc7 = getVnTodayDateString()
-      if (
-        !canEditInventoryRecord(
-          currentUser,
-          { createdBy: existing.createdBy, recordDate: existing.entryDate },
-          todayUtc7
-        )
-      ) {
-        return {
-          success: false,
-          errorMessage:
-            'Lễ tân chỉ được sửa phiếu tiền mặt do chính mình tạo trong hôm nay hoặc hôm qua.'
-        }
-      }
-
       const nextDate = patch.entryDate?.trim() || existing.entryDate
-      if (
-        !canEditInventoryRecord(
-          currentUser,
-          { createdBy: existing.createdBy, recordDate: nextDate },
-          todayUtc7
-        )
-      ) {
-        return {
-          success: false,
-          errorMessage: 'Lễ tân không thể dời ngày phiếu về trước hôm qua.'
-        }
-      }
 
       const updateBody: Record<string, unknown> = {}
       if (patch.entryDate !== undefined) updateBody.entry_date = nextDate
@@ -1210,21 +1101,6 @@ export class InventoryService {
 
       if (fetchErr || !existingRaw) {
         return { success: false, errorMessage: 'Không tìm thấy phiếu tiền mặt cần xóa.' }
-      }
-
-      const existing = mapCashDrawerRow(existingRaw as unknown as RawCashDrawerRow)
-      if (
-        !canEditInventoryRecord(
-          currentUser,
-          { createdBy: existing.createdBy, recordDate: existing.entryDate },
-          getVnTodayDateString()
-        )
-      ) {
-        return {
-          success: false,
-          errorMessage:
-            'Lễ tân chỉ được xóa phiếu tiền mặt do chính mình tạo trong hôm nay hoặc hôm qua.'
-        }
       }
 
       const { error } = await ready.client.from('cash_drawer_entries').delete().eq('id', id)

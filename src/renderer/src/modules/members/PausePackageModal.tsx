@@ -116,7 +116,7 @@ export function PausePackageModal({
               <h2 className="text-sm font-bold text-[#1E293B] dark:text-slate-100">
                 {isCurrentlyPaused ? 'Mở lại / Quản lý bảo lưu' : 'Bảo lưu gói tập'}
               </h2>
-              <p className="text-[11px] text-[#64748B] dark:text-slate-400">
+              <p className="text-[12.5px] text-[#64748B] dark:text-slate-400">
                 <span className="font-mono font-bold text-[#0D6EFD] dark:text-sky-400">
                   {member.memberCode}
                 </span>{' '}
@@ -136,7 +136,7 @@ export function PausePackageModal({
         {/* Current Expiry & Accumulated Pause Days */}
         <div className="mt-3.5 grid grid-cols-2 gap-2.5 rounded-xl border border-[#E6ECF5] bg-[#F8FAFC] p-3 text-xs dark:border-slate-700 dark:bg-slate-950/70">
           <div>
-            <p className="text-[10.5px] font-medium text-[#64748B] dark:text-slate-400">
+            <p className="text-[12px] font-medium text-[#64748B] dark:text-slate-400">
               Ngày hết hạn hiện tại
             </p>
             <p className="mt-0.5 font-bold text-[#1E293B] dark:text-slate-100">
@@ -144,7 +144,7 @@ export function PausePackageModal({
             </p>
           </div>
           <div>
-            <p className="text-[10.5px] font-medium text-[#64748B] dark:text-slate-400">
+            <p className="text-[12px] font-medium text-[#64748B] dark:text-slate-400">
               Tổng ngày đã bảo lưu
             </p>
             <p className="mt-0.5 font-bold text-blue-600 dark:text-blue-400">

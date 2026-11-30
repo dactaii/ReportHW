@@ -164,7 +164,7 @@ export function MonthlyMatrixTab({
               Không có dữ liệu học viên cho tháng {month}/{year}.
             </div>
           ) : (
-            <table className="w-max min-w-full border-collapse text-[11px]">
+            <table className="w-max min-w-full border-collapse text-[12.5px]">
               <thead className="sticky top-0 z-20 bg-[#F8FAFC] dark:bg-slate-950">
                 <tr>
                   <th className="sticky left-0 z-30 w-10 border-r border-b border-[#E6ECF5] bg-[#F8FAFC] px-2 py-2 text-center font-bold text-[#475569] dark:border-slate-800 dark:bg-slate-950 dark:text-slate-400">
@@ -320,7 +320,7 @@ function KpiCard({
         <Icon className="h-4 w-4" />
       </div>
       <div className="min-w-0">
-        <p className="truncate text-[11px] font-medium text-[#64748B] dark:text-slate-400">
+        <p className="truncate text-[12.5px] font-medium text-[#64748B] dark:text-slate-400">
           {label}
         </p>
         <p className="text-lg font-extrabold text-[#1E293B] dark:text-slate-100">{value}</p>

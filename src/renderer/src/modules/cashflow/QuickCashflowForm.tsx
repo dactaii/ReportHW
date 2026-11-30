@@ -136,7 +136,7 @@ export function QuickCashflowForm({
     >
       {/* Row 0: Quick-Fill Preset Chips */}
       <div className="mb-2.5 flex flex-wrap items-center gap-1.5">
-        <span className="inline-flex items-center gap-1 text-[11px] font-bold uppercase tracking-wider text-[#64748B] dark:text-slate-400">
+        <span className="inline-flex items-center gap-1 text-[12.5px] font-bold uppercase tracking-wider text-[#64748B] dark:text-slate-400">
           <Sparkles className="h-3 w-3 text-[#1677FF] dark:text-sky-400" />
           Nhập nhanh:
         </span>
@@ -147,7 +147,7 @@ export function QuickCashflowForm({
               key={preset.id}
               type="button"
               onClick={() => applyPreset(preset)}
-              className={`inline-flex items-center gap-1 rounded-full border px-2.5 py-0.5 text-[11px] font-semibold transition-colors ${
+              className={`inline-flex items-center gap-1 rounded-full border px-2.5 py-0.5 text-[12.5px] font-semibold transition-colors ${
                 isThu
                   ? 'border-emerald-200 bg-emerald-50/80 text-emerald-700 hover:bg-emerald-100 dark:border-emerald-900/60 dark:bg-emerald-950/40 dark:text-emerald-300 dark:hover:bg-emerald-950/70'
                   : 'border-rose-200/80 bg-rose-50/70 text-rose-700 hover:bg-rose-100 dark:border-rose-900/60 dark:bg-rose-950/40 dark:text-rose-300 dark:hover:bg-rose-950/70'
@@ -155,14 +155,14 @@ export function QuickCashflowForm({
             >
               <span>{preset.label}</span>
               {preset.amount !== null && (
-                <span className="font-mono text-[10px] opacity-80">
+                <span className="font-mono text-[12px] opacity-80">
                   {formatVndNumber(preset.amount)}đ
                 </span>
               )}
             </button>
           )
         })}
-        <span className="ml-auto hidden text-[10.5px] text-[#64748B] xl:inline dark:text-slate-500">
+        <span className="ml-auto hidden text-[12px] text-[#64748B] xl:inline dark:text-slate-500">
           Phím tắt lưu nhanh: <kbd className="hw-kbd">Ctrl</kbd> + <kbd className="hw-kbd">Enter</kbd>
         </span>
       </div>
@@ -171,7 +171,7 @@ export function QuickCashflowForm({
       <div className="grid grid-cols-12 gap-2">
         {/* Segmented Thu / Chi */}
         <div className="col-span-12 sm:col-span-3 lg:col-span-2">
-          <label className="mb-1 block text-[11px] font-semibold text-[#64748B] dark:text-slate-400">
+          <label className="mb-1 block text-[12.5px] font-semibold text-[#64748B] dark:text-slate-400">
             Loại phiếu
           </label>
           <div className="grid grid-cols-2 rounded-xl border border-[#DCE4F0] bg-[#F8FAFC] p-0.5 dark:border-slate-700 dark:bg-slate-950">
@@ -202,7 +202,7 @@ export function QuickCashflowForm({
 
         {/* Date */}
         <div className="col-span-6 sm:col-span-3 lg:col-span-2">
-          <label className="mb-1 block text-[11px] font-semibold text-[#64748B] dark:text-slate-400">
+          <label className="mb-1 block text-[12.5px] font-semibold text-[#64748B] dark:text-slate-400">
             Ngày
           </label>
           <input
@@ -215,7 +215,7 @@ export function QuickCashflowForm({
 
         {/* Description */}
         <div className="col-span-12 sm:col-span-6 lg:col-span-4">
-          <label className="mb-1 block text-[11px] font-semibold text-[#64748B] dark:text-slate-400">
+          <label className="mb-1 block text-[12.5px] font-semibold text-[#64748B] dark:text-slate-400">
             Nội dung <span className="text-rose-500">*</span>
           </label>
           <input
@@ -234,7 +234,7 @@ export function QuickCashflowForm({
 
         {/* Amount */}
         <div className="col-span-6 sm:col-span-4 lg:col-span-2">
-          <label className="mb-1 block text-[11px] font-semibold text-[#64748B] dark:text-slate-400">
+          <label className="mb-1 block text-[12.5px] font-semibold text-[#64748B] dark:text-slate-400">
             Số tiền (VNĐ) <span className="text-rose-500">*</span>
           </label>
           <div className="relative">
@@ -251,7 +251,7 @@ export function QuickCashflowForm({
                   : 'text-rose-700 dark:text-rose-400'
               }`}
             />
-            <span className="pointer-events-none absolute top-1/2 right-2.5 -translate-y-1/2 text-[11px] font-semibold text-slate-400">
+            <span className="pointer-events-none absolute top-1/2 right-2.5 -translate-y-1/2 text-[12.5px] font-semibold text-slate-400">
               ₫
             </span>
           </div>
@@ -259,7 +259,7 @@ export function QuickCashflowForm({
 
         {/* Category */}
         <div className="col-span-6 sm:col-span-4 lg:col-span-2">
-          <label className="mb-1 block text-[11px] font-semibold text-[#64748B] dark:text-slate-400">
+          <label className="mb-1 block text-[12.5px] font-semibold text-[#64748B] dark:text-slate-400">
             Danh mục
           </label>
           <select
@@ -280,7 +280,7 @@ export function QuickCashflowForm({
 
         {/* Payment Source */}
         <div className="col-span-6 sm:col-span-4 lg:col-span-3">
-          <label className="mb-1 block text-[11px] font-semibold text-[#64748B] dark:text-slate-400">
+          <label className="mb-1 block text-[12.5px] font-semibold text-[#64748B] dark:text-slate-400">
             Nguồn tiền
           </label>
           <select
@@ -298,7 +298,7 @@ export function QuickCashflowForm({
 
         {/* Notes */}
         <div className="col-span-6 sm:col-span-8 lg:col-span-7">
-          <label className="mb-1 block text-[11px] font-semibold text-[#64748B] dark:text-slate-400">
+          <label className="mb-1 block text-[12.5px] font-semibold text-[#64748B] dark:text-slate-400">
             Ghi chú (tùy chọn)
           </label>
           <input

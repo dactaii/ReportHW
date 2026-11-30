@@ -1,12 +1,9 @@
 import { useEffect, useRef, useState } from 'react'
 import {
-  Bell,
   ChevronDown,
   ClipboardCheck,
-  ClipboardList,
   Home,
   KeyRound,
-  Loader2,
   LogOut,
   Settings,
   ShieldCheck,
@@ -26,31 +23,21 @@ function getInitials(name: string): string {
 
 export function TopHeader({
   activeModule,
-  alertLogCount,
-  logsExpanded,
   isOffline,
-  isScanning,
   currentUser,
   supabaseStatus,
   onSelectModule,
-  onToggleLogs,
   onToggleSidebar,
-  onRunScan,
   onCheckConnection,
   onOpenChangePassword,
   onSignOut
 }: {
   activeModule: ModuleId
-  alertLogCount: number
-  logsExpanded: boolean
   isOffline: boolean
-  isScanning: boolean
   currentUser: AuthUserProfile
   supabaseStatus: SupabaseConnectionStatus
   onSelectModule: (id: ModuleId) => void
-  onToggleLogs: () => void
   onToggleSidebar: () => void
-  onRunScan: () => void
   onCheckConnection: () => void
   onOpenChangePassword: () => void
   onSignOut: () => void
@@ -279,13 +266,13 @@ export function TopHeader({
         />
       </nav>
 
-      {/* Right: Network Pill, Log Bell w/ Counter, Quick Scan, Interactive Account Menu */}
-      <div className="flex items-center gap-2">
+      {/* Right: Network Pill & Interactive Account Menu */}
+      <div className="flex items-center gap-2.5">
         <button
           type="button"
           onClick={onCheckConnection}
           title={isOffline ? 'Ngoại tuyến — Nhấn để kiểm tra lại' : syncTooltip}
-          className={`inline-flex items-center gap-1.5 rounded-full border px-2.5 py-1 text-[11px] font-semibold transition-colors duration-150 ${
+          className={`inline-flex items-center gap-1.5 rounded-full border px-3 py-1 text-xs font-semibold transition-colors duration-150 ${
             isOffline
               ? 'border-rose-200 bg-rose-50 text-rose-700 hover:bg-rose-100 dark:border-rose-900/60 dark:bg-rose-950/50 dark:text-rose-300'
               : 'border-emerald-200/80 bg-emerald-50/70 text-emerald-700 hover:bg-emerald-100/70 dark:border-emerald-900/60 dark:bg-emerald-950/40 dark:text-emerald-300'
@@ -293,52 +280,16 @@ export function TopHeader({
         >
           {isOffline ? (
             <>
-              <WifiOff className="h-3 w-3 text-rose-600 dark:text-rose-400" />
+              <WifiOff className="h-3.5 w-3.5 text-rose-600 dark:text-rose-400" />
               <span className="hidden sm:inline">Ngoại tuyến</span>
             </>
           ) : (
             <>
               <span className={`h-2 w-2 rounded-full ${syncDotClass}`} />
-              <Wifi className="h-3 w-3 text-emerald-600 sm:hidden dark:text-emerald-400" />
+              <Wifi className="h-3.5 w-3.5 text-emerald-600 sm:hidden dark:text-emerald-400" />
               <span className="hidden xl:inline">Đồng bộ trực tuyến</span>
               <span className="hidden sm:inline xl:hidden">Trực tuyến</span>
             </>
-          )}
-        </button>
-
-        {/* Log Drawer Bell Trigger */}
-        <button
-          type="button"
-          onClick={onToggleLogs}
-          title="Mở / Đóng Nhật ký hệ thống (Logs)"
-          className={`relative flex h-9 w-9 items-center justify-center rounded-xl transition-colors duration-150 ${
-            logsExpanded
-              ? 'bg-[#EEF5FF] text-[#1677FF] dark:bg-sky-950/60 dark:text-sky-400'
-              : 'text-[#1677FF] hover:bg-[#F3F6FA] dark:text-sky-400 dark:hover:bg-slate-800'
-          }`}
-          aria-label="Nhật ký hoạt động"
-        >
-          <Bell className="h-[18px] w-[18px]" />
-          {alertLogCount > 0 && (
-            <span className="absolute top-1 right-1 flex h-4 min-w-4 items-center justify-center rounded-full bg-[#F43F5E] px-1 text-[10px] font-bold text-white shadow-sm">
-              {alertLogCount > 99 ? '99+' : alertLogCount}
-            </span>
-          )}
-        </button>
-
-        {/* Quick Scan Shortcut Icon (Ctrl+R) */}
-        <button
-          type="button"
-          onClick={onRunScan}
-          disabled={isScanning}
-          title="Quét báo cáo nhanh (Ctrl+R)"
-          className="flex h-9 w-9 items-center justify-center rounded-xl text-[#1677FF] transition-colors duration-150 hover:bg-[#F3F6FA] disabled:opacity-50 dark:text-sky-400 dark:hover:bg-slate-800"
-          aria-label="Quét báo cáo nhanh (Ctrl+R)"
-        >
-          {isScanning ? (
-            <Loader2 className="h-[18px] w-[18px] animate-spin" />
-          ) : (
-            <ClipboardList className="h-[18px] w-[18px]" />
           )}
         </button>
 
@@ -356,11 +307,11 @@ export function TopHeader({
               />
             </div>
             <div className="hidden text-left leading-tight sm:block">
-              <div className="max-w-[110px] truncate text-[11.5px] font-bold text-[#1E293B] dark:text-slate-100">
+              <div className="max-w-[120px] truncate text-xs font-bold text-[#1E293B] dark:text-slate-100">
                 {currentUser.fullName}
               </div>
               <span
-                className={`inline-block rounded px-1.5 py-0 text-[9.5px] font-bold ${
+                className={`inline-block rounded px-1.5 py-0 text-[11px] font-bold ${
                   isAdmin
                     ? 'bg-blue-100 text-blue-700 dark:bg-blue-950/70 dark:text-blue-300'
                     : 'bg-teal-100 text-teal-700 dark:bg-teal-950/70 dark:text-teal-300'

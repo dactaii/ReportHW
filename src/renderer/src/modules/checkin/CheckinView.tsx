@@ -87,7 +87,7 @@ export function CheckinView({
 
         <div className="flex items-center gap-2">
           <span
-            className="inline-flex items-center gap-1.5 rounded-full border border-[#E6ECF5] bg-[#F8FAFC] px-2.5 py-1 text-[11px] font-semibold text-[#475569] dark:border-slate-700 dark:bg-slate-800 dark:text-slate-300"
+            className="inline-flex items-center gap-1.5 rounded-full border border-[#E6ECF5] bg-[#F8FAFC] px-2.5 py-1 text-[12.5px] font-semibold text-[#475569] dark:border-slate-700 dark:bg-slate-800 dark:text-slate-300"
             title="Đồng bộ tự động giữa máy Quản lý và máy Lễ tân qua Supabase Realtime"
           >
             <span className={`h-2 w-2 rounded-full ${syncDot}`} />

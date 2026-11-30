@@ -122,7 +122,7 @@ export function CashflowLedgerTab({
                 key={t}
                 type="button"
                 onClick={() => setTypeFilter(t)}
-                className={`rounded-lg px-2.5 py-1 text-[11.5px] font-bold transition-all ${
+                className={`rounded-lg px-2.5 py-1 text-[12.5px] font-bold transition-all ${
                   active
                     ? t === 'Thu'
                       ? 'bg-emerald-500 text-white shadow-sm'
@@ -210,7 +210,7 @@ export function CashflowLedgerTab({
           </div>
         ) : (
           <table className="w-full border-collapse text-left text-xs">
-            <thead className="sticky top-0 z-10 border-b border-[#E6ECF5] bg-[#F8FAFC] text-[11px] font-bold uppercase tracking-wider text-[#64748B] dark:border-slate-800 dark:bg-slate-900/95 dark:text-slate-400">
+            <thead className="sticky top-0 z-10 border-b border-[#E6ECF5] bg-[#F8FAFC] text-[12.5px] font-bold uppercase tracking-wider text-[#64748B] dark:border-slate-800 dark:bg-slate-900/95 dark:text-slate-400">
               <tr>
                 <th className="w-11 px-3 py-2.5 text-center">STT</th>
                 <th className="w-24 px-3 py-2.5">Ngày</th>
@@ -240,11 +240,11 @@ export function CashflowLedgerTab({
                         : ''
                     }`}
                   >
-                    <td className="px-3 py-2 text-center font-mono text-[11px] text-[#64748B] dark:text-slate-500">
+                    <td className="px-3 py-2 text-center font-mono text-[12.5px] text-[#64748B] dark:text-slate-500">
                       {idx + 1}
                     </td>
 
-                    <td className="px-3 py-2 font-mono text-[11.5px] font-semibold text-[#334155] dark:text-slate-300">
+                    <td className="px-3 py-2 font-mono text-[12.5px] font-semibold text-[#334155] dark:text-slate-300">
                       {isFirstOfDateGroup ? (
                         formatYmdToDmy(row.entryDate)
                       ) : (
@@ -259,12 +259,12 @@ export function CashflowLedgerTab({
                         <span className="font-semibold text-[#1E293B] dark:text-slate-100">
                           {row.description}
                         </span>
-                        <span className="rounded-md bg-slate-100 px-1.5 py-0.5 text-[10px] font-medium text-[#475569] dark:bg-slate-800 dark:text-slate-400">
+                        <span className="rounded-md bg-slate-100 px-1.5 py-0.5 text-[12px] font-medium text-[#475569] dark:bg-slate-800 dark:text-slate-400">
                           {row.category}
                         </span>
                       </div>
                       {row.notes && (
-                        <p className="mt-0.5 text-[11px] text-[#64748B] dark:text-slate-400">
+                        <p className="mt-0.5 text-[12.5px] text-[#64748B] dark:text-slate-400">
                           {row.notes}
                         </p>
                       )}
@@ -272,7 +272,7 @@ export function CashflowLedgerTab({
 
                     <td className="px-3 py-2 text-center">
                       <span
-                        className={`inline-flex items-center rounded-full px-2 py-0.5 text-[10.5px] font-bold ${
+                        className={`inline-flex items-center rounded-full px-2 py-0.5 text-[12px] font-bold ${
                           isThu
                             ? 'bg-emerald-50 text-emerald-700 ring-1 ring-emerald-200/80 dark:bg-emerald-950/50 dark:text-emerald-300 dark:ring-emerald-900'
                             : 'bg-rose-50 text-rose-700 ring-1 ring-rose-200/80 dark:bg-rose-950/50 dark:text-rose-300 dark:ring-rose-900'
@@ -308,15 +308,15 @@ export function CashflowLedgerTab({
                           {formatVnd(dailyNet, { showSign: true })}
                         </span>
                       ) : (
-                        <span className="text-[11px] text-slate-300 dark:text-slate-700">↳</span>
+                        <span className="text-[12.5px] text-slate-300 dark:text-slate-700">↳</span>
                       )}
                     </td>
 
-                    <td className="px-3 py-2 text-[11.5px] text-[#475569] dark:text-slate-300">
+                    <td className="px-3 py-2 text-[12.5px] text-[#475569] dark:text-slate-300">
                       {row.paymentSource}
                     </td>
 
-                    <td className="px-3 py-2 text-[11.5px] text-[#64748B] dark:text-slate-400">
+                    <td className="px-3 py-2 text-[12.5px] text-[#64748B] dark:text-slate-400">
                       <span className="block max-w-[110px] truncate" title={row.createdByName ?? ''}>
                         {row.createdByName ?? '—'}
                       </span>
@@ -345,7 +345,7 @@ export function CashflowLedgerTab({
                       ) : (
                         <span
                           title="Phiếu lịch sử hoặc do tài khoản khác tạo (Chỉ Admin được sửa/xóa)"
-                          className="text-[10px] text-slate-300 dark:text-slate-600"
+                          className="text-[12px] text-slate-300 dark:text-slate-600"
                         >
                           Khóa
                         </span>
@@ -367,7 +367,7 @@ export function CashflowLedgerTab({
         </span>
         <div className="flex flex-wrap items-center gap-4 font-mono tabular-nums">
           <span>
-            <span className="font-sans text-[11px] font-medium text-[#64748B] dark:text-slate-400">
+            <span className="font-sans text-[12.5px] font-medium text-[#64748B] dark:text-slate-400">
               Tổng Thu:{' '}
             </span>
             <strong className="text-emerald-600 dark:text-emerald-400">
@@ -375,7 +375,7 @@ export function CashflowLedgerTab({
             </strong>
           </span>
           <span>
-            <span className="font-sans text-[11px] font-medium text-[#64748B] dark:text-slate-400">
+            <span className="font-sans text-[12.5px] font-medium text-[#64748B] dark:text-slate-400">
               Tổng Chi:{' '}
             </span>
             <strong className="text-rose-600 dark:text-rose-400">
@@ -383,7 +383,7 @@ export function CashflowLedgerTab({
             </strong>
           </span>
           <span>
-            <span className="font-sans text-[11px] font-medium text-[#64748B] dark:text-slate-400">
+            <span className="font-sans text-[12.5px] font-medium text-[#64748B] dark:text-slate-400">
               Chênh lệch:{' '}
             </span>
             <strong

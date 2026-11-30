@@ -279,7 +279,7 @@ export function CashflowView({
 
           <span
             title={syncLabel}
-            className="hidden items-center gap-1.5 rounded-full border border-[#E6ECF5] bg-[#F8FAFC] px-2.5 py-1 text-[11px] font-semibold text-[#475569] xl:inline-flex dark:border-slate-800 dark:bg-slate-950 dark:text-slate-400"
+            className="hidden items-center gap-1.5 rounded-full border border-[#E6ECF5] bg-[#F8FAFC] px-2.5 py-1 text-[12.5px] font-semibold text-[#475569] xl:inline-flex dark:border-slate-800 dark:bg-slate-950 dark:text-slate-400"
           >
             <span className={`h-2 w-2 rounded-full ${syncDot}`} />
             {syncLabel}
@@ -343,13 +343,13 @@ export function CashflowView({
         <div className="hw-card relative overflow-hidden px-4 py-3">
           <div className="flex items-start justify-between">
             <div>
-              <p className="text-[11px] font-bold uppercase tracking-wider text-emerald-700 dark:text-emerald-400">
+              <p className="text-[12.5px] font-bold uppercase tracking-wider text-emerald-700 dark:text-emerald-400">
                 TỔNG THU (Thực thu)
               </p>
               <p className="mt-1 font-mono text-xl font-extrabold text-emerald-600 tabular-nums dark:text-emerald-400">
                 {formatVnd(summary.totalIncome)}
               </p>
-              <p className="mt-0.5 text-[11px] font-medium text-[#64748B] dark:text-slate-400">
+              <p className="mt-0.5 text-[12.5px] font-medium text-[#64748B] dark:text-slate-400">
                 {summary.incomeCount} khoản thu trong tháng
               </p>
             </div>
@@ -363,13 +363,13 @@ export function CashflowView({
         <div className="hw-card relative overflow-hidden px-4 py-3">
           <div className="flex items-start justify-between">
             <div>
-              <p className="text-[11px] font-bold uppercase tracking-wider text-rose-700 dark:text-rose-400">
+              <p className="text-[12.5px] font-bold uppercase tracking-wider text-rose-700 dark:text-rose-400">
                 TỔNG CHI (Thực chi)
               </p>
               <p className="mt-1 font-mono text-xl font-extrabold text-rose-600 tabular-nums dark:text-rose-400">
                 {formatVnd(summary.totalExpense)}
               </p>
-              <p className="mt-0.5 text-[11px] font-medium text-[#64748B] dark:text-slate-400">
+              <p className="mt-0.5 text-[12.5px] font-medium text-[#64748B] dark:text-slate-400">
                 {summary.expenseCount} khoản chi trong tháng
               </p>
             </div>
@@ -383,7 +383,7 @@ export function CashflowView({
         <div className="hw-card relative overflow-hidden px-4 py-3">
           <div className="flex items-start justify-between">
             <div>
-              <p className="text-[11px] font-bold uppercase tracking-wider text-[#0D6EFD] dark:text-sky-400">
+              <p className="text-[12.5px] font-bold uppercase tracking-wider text-[#0D6EFD] dark:text-sky-400">
                 DOANH THU THUẦN (Thu − Chi)
               </p>
               <p
@@ -395,7 +395,7 @@ export function CashflowView({
               >
                 {formatVnd(summary.netCashflow, { showSign: true })}
               </p>
-              <p className="mt-0.5 text-[11px] font-medium text-[#64748B] dark:text-slate-400">
+              <p className="mt-0.5 text-[12.5px] font-medium text-[#64748B] dark:text-slate-400">
                 Tỷ lệ chi / thu:{' '}
                 <strong className="text-[#1E293B] dark:text-slate-200">
                   {summary.totalIncome > 0 ? `${summary.expenseRatio.toFixed(1)}%` : '—'}
@@ -439,7 +439,7 @@ export function CashflowView({
           >
             <BookOpen className="h-3.5 w-3.5" />
             <span>Sổ Thu - Chi tháng</span>
-            <span className="rounded-full bg-slate-100 px-1.5 py-0.5 text-[10px] font-bold text-slate-600 dark:bg-slate-800 dark:text-slate-300">
+            <span className="rounded-full bg-slate-100 px-1.5 py-0.5 text-[12px] font-bold text-slate-600 dark:bg-slate-800 dark:text-slate-300">
               {entries.length}
             </span>
           </button>

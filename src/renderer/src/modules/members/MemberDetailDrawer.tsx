@@ -342,7 +342,7 @@ export function MemberDetailDrawer({
                       <button
                         type="button"
                         onClick={startEditProfile}
-                        className="hw-btn-secondary px-2.5 py-1 text-[11px]"
+                        className="hw-btn-secondary px-2.5 py-1 text-[12.5px]"
                       >
                         <Edit3 className="h-3 w-3" />
                         <span>Chỉnh sửa</span>
@@ -352,7 +352,7 @@ export function MemberDetailDrawer({
                       <button
                         type="button"
                         onClick={() => setConfirmDeleteMember(true)}
-                        className="hw-btn-danger px-2.5 py-1 text-[11px]"
+                        className="hw-btn-danger px-2.5 py-1 text-[12.5px]"
                         title="Xóa học viên (Admin)"
                       >
                         <Trash2 className="h-3 w-3" />
@@ -366,7 +366,7 @@ export function MemberDetailDrawer({
                   <form onSubmit={(e) => void handleSaveProfile(e)} className="space-y-2.5">
                     <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2">
                       <div className="sm:col-span-2">
-                        <label className="mb-1 block text-[11px] font-semibold text-[#475569] dark:text-slate-400">
+                        <label className="mb-1 block text-[12.5px] font-semibold text-[#475569] dark:text-slate-400">
                           Họ và tên <span className="text-rose-500">*</span>
                         </label>
                         <input
@@ -378,7 +378,7 @@ export function MemberDetailDrawer({
                         />
                       </div>
                       <div>
-                        <label className="mb-1 block text-[11px] font-semibold text-[#475569] dark:text-slate-400">
+                        <label className="mb-1 block text-[12.5px] font-semibold text-[#475569] dark:text-slate-400">
                           Số điện thoại
                         </label>
                         <input
@@ -389,7 +389,7 @@ export function MemberDetailDrawer({
                         />
                       </div>
                       <div>
-                        <label className="mb-1 block text-[11px] font-semibold text-[#475569] dark:text-slate-400">
+                        <label className="mb-1 block text-[12.5px] font-semibold text-[#475569] dark:text-slate-400">
                           Ngày sinh
                         </label>
                         <input
@@ -400,7 +400,7 @@ export function MemberDetailDrawer({
                         />
                       </div>
                       <div className="sm:col-span-2">
-                        <label className="mb-1 block text-[11px] font-semibold text-[#475569] dark:text-slate-400">
+                        <label className="mb-1 block text-[12.5px] font-semibold text-[#475569] dark:text-slate-400">
                           Ghi chú
                         </label>
                         <input
@@ -415,14 +415,14 @@ export function MemberDetailDrawer({
                       <button
                         type="button"
                         onClick={() => setEditingProfile(false)}
-                        className="hw-btn-secondary px-2.5 py-1 text-[11px]"
+                        className="hw-btn-secondary px-2.5 py-1 text-[12.5px]"
                       >
                         Hủy
                       </button>
                       <button
                         type="submit"
                         disabled={savingProfile}
-                        className="hw-btn-primary px-3 py-1 text-[11px]"
+                        className="hw-btn-primary px-3 py-1 text-[12.5px]"
                       >
                         {savingProfile ? (
                           <Loader2 className="h-3 w-3 animate-spin" />
@@ -436,13 +436,13 @@ export function MemberDetailDrawer({
                 ) : (
                   <div className="grid grid-cols-2 gap-y-2.5 gap-x-4">
                     <div>
-                      <p className="text-[10.5px] text-[#64748B] dark:text-slate-400">Mã KH</p>
+                      <p className="text-[12px] text-[#64748B] dark:text-slate-400">Mã KH</p>
                       <p className="font-mono font-bold text-[#1E293B] dark:text-slate-100">
                         {detail.member.memberCode}
                       </p>
                     </div>
                     <div>
-                      <p className="text-[10.5px] text-[#64748B] dark:text-slate-400">
+                      <p className="text-[12px] text-[#64748B] dark:text-slate-400">
                         Số điện thoại
                       </p>
                       {detail.member.phone ? (
@@ -459,13 +459,13 @@ export function MemberDetailDrawer({
                       )}
                     </div>
                     <div>
-                      <p className="text-[10.5px] text-[#64748B] dark:text-slate-400">Ngày sinh</p>
+                      <p className="text-[12px] text-[#64748B] dark:text-slate-400">Ngày sinh</p>
                       <p className="font-medium text-[#1E293B] dark:text-slate-200">
                         {detail.member.dob ? formatYmdToDmy(detail.member.dob) : '—'}
                       </p>
                     </div>
                     <div>
-                      <p className="text-[10.5px] text-[#64748B] dark:text-slate-400">
+                      <p className="text-[12px] text-[#64748B] dark:text-slate-400">
                         Tổng gói đã mua
                       </p>
                       <p className="font-semibold text-[#1E293B] dark:text-slate-200">
@@ -473,7 +473,7 @@ export function MemberDetailDrawer({
                       </p>
                     </div>
                     <div className="col-span-2">
-                      <p className="text-[10.5px] text-[#64748B] dark:text-slate-400">Ghi chú</p>
+                      <p className="text-[12px] text-[#64748B] dark:text-slate-400">Ghi chú</p>
                       <p className="mt-0.5 text-[#1E293B] dark:text-slate-200">
                         {detail.member.notes || '—'}
                       </p>
@@ -490,7 +490,7 @@ export function MemberDetailDrawer({
                     <span>Gói tập hiện tại</span>
                   </h3>
                   <span
-                    className={`rounded-full border px-2.5 py-0.5 text-[11px] font-bold ${getEffectiveStatusPillClass(
+                    className={`rounded-full border px-2.5 py-0.5 text-[12.5px] font-bold ${getEffectiveStatusPillClass(
                       detail.computedStatus.effectiveStatus
                     )}`}
                   >
@@ -511,27 +511,27 @@ export function MemberDetailDrawer({
                           {primaryPkg.packageType}
                         </span>
                         {primaryPkg.serviceType === 'PT 1:1' && (
-                          <span className="rounded bg-slate-100 px-1.5 py-0.5 text-[10px] font-semibold text-slate-500 dark:bg-slate-800">
+                          <span className="rounded bg-slate-100 px-1.5 py-0.5 text-[12px] font-semibold text-slate-500 dark:bg-slate-800">
                             Lịch sử PT 1:1
                           </span>
                         )}
                       </div>
                       {daysTag && (
-                        <span className="text-[11px] font-semibold text-[#475569] dark:text-slate-300">
+                        <span className="text-[12.5px] font-semibold text-[#475569] dark:text-slate-300">
                           {daysTag}
                         </span>
                       )}
                     </div>
 
-                    <div className="grid grid-cols-2 gap-2.5 rounded-xl bg-white/80 p-3 text-[11.5px] shadow-[inset_0_0_0_1px_#E6ECF5] dark:bg-slate-900/80 dark:shadow-[inset_0_0_0_1px_#334155]">
+                    <div className="grid grid-cols-2 gap-2.5 rounded-xl bg-white/80 p-3 text-[12.5px] shadow-[inset_0_0_0_1px_#E6ECF5] dark:bg-slate-900/80 dark:shadow-[inset_0_0_0_1px_#334155]">
                       <div>
-                        <p className="text-[10.5px] text-[#64748B] dark:text-slate-400">Thời hạn</p>
+                        <p className="text-[12px] text-[#64748B] dark:text-slate-400">Thời hạn</p>
                         <p className="font-semibold text-[#1E293B] dark:text-slate-100">
                           {formatPackageDateRange(primaryPkg)}
                         </p>
                       </div>
                       <div>
-                        <p className="text-[10.5px] text-[#64748B] dark:text-slate-400">Buổi tập</p>
+                        <p className="text-[12px] text-[#64748B] dark:text-slate-400">Buổi tập</p>
                         <p className="font-semibold text-[#1E293B] dark:text-slate-100">
                           {primaryPkg.isUnlimited
                             ? `Không GH (đã đi ${primaryPkg.sessionsUsed}b)`
@@ -539,7 +539,7 @@ export function MemberDetailDrawer({
                         </p>
                       </div>
                       <div>
-                        <p className="text-[10.5px] text-[#64748B] dark:text-slate-400">
+                        <p className="text-[12px] text-[#64748B] dark:text-slate-400">
                           Bảo lưu tích lũy
                         </p>
                         <p className="font-semibold text-blue-600 dark:text-blue-400">
@@ -547,7 +547,7 @@ export function MemberDetailDrawer({
                         </p>
                       </div>
                       <div>
-                        <p className="text-[10.5px] text-[#64748B] dark:text-slate-400">
+                        <p className="text-[12px] text-[#64748B] dark:text-slate-400">
                           HLV phụ trách
                         </p>
                         <p className="font-semibold text-[#1E293B] dark:text-slate-100">
@@ -556,10 +556,10 @@ export function MemberDetailDrawer({
                       </div>
                       {primaryPkg.notes && (
                         <div className="col-span-2 border-t border-[#EEF2F7] pt-2 dark:border-slate-800">
-                          <p className="text-[10.5px] text-[#64748B] dark:text-slate-400">
+                          <p className="text-[12px] text-[#64748B] dark:text-slate-400">
                             Ghi chú gói
                           </p>
-                          <p className="mt-0.5 whitespace-pre-line text-[11px] text-[#334155] dark:text-slate-300">
+                          <p className="mt-0.5 whitespace-pre-line text-[12.5px] text-[#334155] dark:text-slate-300">
                             {primaryPkg.notes}
                           </p>
                         </div>
@@ -641,7 +641,7 @@ export function MemberDetailDrawer({
                   <form onSubmit={(e) => void handleSavePackageAdmin(e)} className="space-y-2.5">
                     <div className="grid grid-cols-2 gap-2.5">
                       <div>
-                        <label className="mb-1 block text-[11px] font-semibold">Loại gói</label>
+                        <label className="mb-1 block text-[12.5px] font-semibold">Loại gói</label>
                         <select
                           value={
                             PACKAGE_PRESETS.some((p) => p.packageType === pkgType)
@@ -673,7 +673,7 @@ export function MemberDetailDrawer({
                         </select>
                       </div>
                       <div>
-                        <label className="mb-1 block text-[11px] font-semibold">Trạng thái</label>
+                        <label className="mb-1 block text-[12.5px] font-semibold">Trạng thái</label>
                         <select
                           value={pkgStatus}
                           onChange={(e) => setPkgStatus(e.target.value as PackageStatus)}
@@ -687,7 +687,7 @@ export function MemberDetailDrawer({
                         </select>
                       </div>
                       <div>
-                        <label className="mb-1 block text-[11px] font-semibold">Ngày bắt đầu</label>
+                        <label className="mb-1 block text-[12.5px] font-semibold">Ngày bắt đầu</label>
                         <input
                           type="date"
                           required
@@ -697,7 +697,7 @@ export function MemberDetailDrawer({
                         />
                       </div>
                       <div>
-                        <label className="mb-1 block text-[11px] font-semibold">Ngày hết hạn</label>
+                        <label className="mb-1 block text-[12.5px] font-semibold">Ngày hết hạn</label>
                         <input
                           type="date"
                           value={pkgEndDate}
@@ -706,7 +706,7 @@ export function MemberDetailDrawer({
                         />
                       </div>
                       <div>
-                        <label className="mb-1 block text-[11px] font-semibold">
+                        <label className="mb-1 block text-[12.5px] font-semibold">
                           Tổng buổi (để trống nếu KGH)
                         </label>
                         <input
@@ -719,7 +719,7 @@ export function MemberDetailDrawer({
                         />
                       </div>
                       <div>
-                        <label className="mb-1 block text-[11px] font-semibold">
+                        <label className="mb-1 block text-[12.5px] font-semibold">
                           Ngày bảo lưu
                         </label>
                         <input
@@ -731,7 +731,7 @@ export function MemberDetailDrawer({
                         />
                       </div>
                       <div className="col-span-2">
-                        <label className="mb-1 block text-[11px] font-semibold">HLV phụ trách</label>
+                        <label className="mb-1 block text-[12.5px] font-semibold">HLV phụ trách</label>
                         <select
                           value={pkgCoach}
                           onChange={(e) => setPkgCoach(e.target.value)}
@@ -746,7 +746,7 @@ export function MemberDetailDrawer({
                         </select>
                       </div>
                       <div className="col-span-2">
-                        <label className="mb-1 block text-[11px] font-semibold">Ghi chú gói</label>
+                        <label className="mb-1 block text-[12.5px] font-semibold">Ghi chú gói</label>
                         <textarea
                           rows={2}
                           value={pkgNotes}
@@ -759,14 +759,14 @@ export function MemberDetailDrawer({
                       <button
                         type="button"
                         onClick={() => setEditingPkg(null)}
-                        className="hw-btn-secondary px-2.5 py-1 text-[11px]"
+                        className="hw-btn-secondary px-2.5 py-1 text-[12.5px]"
                       >
                         Hủy
                       </button>
                       <button
                         type="submit"
                         disabled={savingPkg}
-                        className="hw-btn-primary px-3 py-1 text-[11px]"
+                        className="hw-btn-primary px-3 py-1 text-[12.5px]"
                       >
                         {savingPkg ? (
                           <Loader2 className="h-3 w-3 animate-spin" />
@@ -811,7 +811,7 @@ export function MemberDetailDrawer({
                           <div className="flex items-start justify-between gap-2">
                             <div className="flex flex-wrap items-center gap-1.5">
                               <span
-                                className={`rounded-full px-2 py-0.5 text-[10.5px] font-bold ${getMemberPackagePillClass(
+                                className={`rounded-full px-2 py-0.5 text-[12px] font-bold ${getMemberPackagePillClass(
                                   pkg.packageType,
                                   pkg.serviceType
                                 )}`}
@@ -823,7 +823,7 @@ export function MemberDetailDrawer({
                                   Gói chính
                                 </span>
                               )}
-                              <span className="text-[10.5px] font-semibold text-[#64748B] dark:text-slate-400">
+                              <span className="text-[12px] font-semibold text-[#64748B] dark:text-slate-400">
                                 · {pkg.status}
                               </span>
                             </div>
@@ -855,7 +855,7 @@ export function MemberDetailDrawer({
                             )}
                           </div>
 
-                          <div className="mt-1.5 flex flex-wrap items-center gap-x-3 gap-y-0.5 text-[11px] text-[#475569] dark:text-slate-300">
+                          <div className="mt-1.5 flex flex-wrap items-center gap-x-3 gap-y-0.5 text-[12.5px] text-[#475569] dark:text-slate-300">
                             <span className="inline-flex items-center gap-1">
                               <Calendar className="h-3 w-3 text-slate-400" />
                               {formatPackageDateRange(pkg)}
@@ -874,7 +874,7 @@ export function MemberDetailDrawer({
                           </div>
 
                           {pkg.notes && (
-                            <p className="mt-1 whitespace-pre-line text-[10.5px] text-[#64748B] dark:text-slate-400">
+                            <p className="mt-1 whitespace-pre-line text-[12px] text-[#64748B] dark:text-slate-400">
                               {pkg.notes}
                             </p>
                           )}
@@ -900,7 +900,7 @@ export function MemberDetailDrawer({
                     {detail.recentCheckins.map((c) => (
                       <div
                         key={c.id}
-                        className="flex items-center justify-between gap-2 bg-white px-3 py-2 text-[11px] dark:bg-slate-950/50"
+                        className="flex items-center justify-between gap-2 bg-white px-3 py-2 text-[12.5px] dark:bg-slate-950/50"
                       >
                         <div className="min-w-0">
                           <span className="font-semibold text-[#1E293B] dark:text-slate-100">
@@ -914,7 +914,7 @@ export function MemberDetailDrawer({
                           <span className="text-[#64748B] dark:text-slate-400">{c.coachName}</span>
                         </div>
                         <span
-                          className={`shrink-0 rounded-full px-2 py-0.5 text-[10px] font-bold ${
+                          className={`shrink-0 rounded-full px-2 py-0.5 text-[12px] font-bold ${
                             c.status === 'Đi đúng giờ'
                               ? 'bg-emerald-50 text-emerald-700 dark:bg-emerald-950/60 dark:text-emerald-300'
                               : c.status === 'Chưa tới'
@@ -955,7 +955,7 @@ export function MemberDetailDrawer({
               </strong>{' '}
               và toàn bộ các gói tập thuộc học viên này?
               <br />
-              <span className="mt-1 inline-block text-[11px] text-[#64748B] dark:text-slate-400">
+              <span className="mt-1 inline-block text-[12.5px] text-[#64748B] dark:text-slate-400">
                 Lưu ý: Hệ thống sẽ tự động chặn xóa nếu học viên đã có lịch sử Check-in để bảo toàn
                 dữ liệu điểm danh.
               </span>

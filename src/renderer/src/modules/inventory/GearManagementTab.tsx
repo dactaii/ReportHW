@@ -176,7 +176,7 @@ export function GearManagementTab({
         </div>
         <div className="overflow-x-auto">
           <table className="w-full text-left text-xs">
-            <thead className="bg-[#F8FAFC] text-[11px] font-bold uppercase tracking-wider text-[#64748B] dark:bg-slate-950 dark:text-slate-400">
+            <thead className="bg-[#F8FAFC] text-[12.5px] font-bold uppercase tracking-wider text-[#64748B] dark:bg-slate-950 dark:text-slate-400">
               <tr>
                 <th className="px-3.5 py-2">Tên sản phẩm</th>
                 <th className="px-3 py-2 text-right">Giá nhập</th>
@@ -299,7 +299,7 @@ export function GearManagementTab({
 
         <div className="grid grid-cols-1 gap-2.5 md:grid-cols-12 md:items-end">
           <div className="md:col-span-3">
-            <label className="mb-1 block text-[11px] font-bold text-[#64748B] dark:text-slate-400">
+            <label className="mb-1 block text-[12.5px] font-bold text-[#64748B] dark:text-slate-400">
               Sản phẩm
             </label>
             <select
@@ -316,7 +316,7 @@ export function GearManagementTab({
           </div>
 
           <div className="md:col-span-2">
-            <label className="mb-1 block text-[11px] font-bold text-[#64748B] dark:text-slate-400">
+            <label className="mb-1 block text-[12.5px] font-bold text-[#64748B] dark:text-slate-400">
               Ngày
             </label>
             <input
@@ -328,7 +328,7 @@ export function GearManagementTab({
           </div>
 
           <div className="md:col-span-1">
-            <label className="mb-1 block text-[11px] font-bold text-[#64748B] dark:text-slate-400">
+            <label className="mb-1 block text-[12.5px] font-bold text-[#64748B] dark:text-slate-400">
               SL
             </label>
             <input
@@ -342,7 +342,7 @@ export function GearManagementTab({
 
           <div className="md:col-span-3">
             <div className="mb-1 flex items-center justify-between">
-              <label className="text-[11px] font-bold text-[#64748B] dark:text-slate-400">
+              <label className="text-[12.5px] font-bold text-[#64748B] dark:text-slate-400">
                 Đơn giá (VNĐ)
               </label>
               {txType === 'Bán hàng' && selectedProduct && (
@@ -353,7 +353,7 @@ export function GearManagementTab({
                     setUnitPrice(selectedProduct.costPrice)
                   }}
                   title={`Áp dụng giá vốn ${formatVnd(selectedProduct.costPrice)} cho HLV / ưu đãi học viên`}
-                  className="inline-flex items-center gap-1 rounded-full bg-amber-50 px-2 py-0.5 text-[10px] font-bold text-amber-800 transition-colors hover:bg-amber-100 dark:bg-amber-950/60 dark:text-amber-300"
+                  className="inline-flex items-center gap-1 rounded-full bg-amber-50 px-2 py-0.5 text-[12px] font-bold text-amber-800 transition-colors hover:bg-amber-100 dark:bg-amber-950/60 dark:text-amber-300"
                 >
                   <Tag className="h-2.5 w-2.5" />
                   Giá vốn ({formatVnd(selectedProduct.costPrice)})
@@ -372,7 +372,7 @@ export function GearManagementTab({
           </div>
 
           <div className="md:col-span-3">
-            <label className="mb-1 block text-[11px] font-bold text-[#64748B] dark:text-slate-400">
+            <label className="mb-1 block text-[12.5px] font-bold text-[#64748B] dark:text-slate-400">
               Thanh toán
             </label>
             <div className="flex flex-wrap gap-1">
@@ -389,7 +389,7 @@ export function GearManagementTab({
                         setUnitPrice(selectedProduct.sellPrice)
                       }
                     }}
-                    className={`rounded-lg border px-2 py-1.5 text-[11px] font-bold transition-colors ${
+                    className={`rounded-lg border px-2 py-1.5 text-[12.5px] font-bold transition-colors ${
                       paymentMethod === pm
                         ? 'border-[#1677FF] bg-[#EEF5FF] text-[#0D6EFD] dark:border-sky-500 dark:bg-sky-950/70 dark:text-sky-300'
                         : 'border-[#DCE4F0] bg-white text-[#475569] dark:border-slate-700 dark:bg-slate-900 dark:text-slate-300'
@@ -462,14 +462,14 @@ export function GearManagementTab({
               <option value="Nhập hàng">Nhập hàng</option>
             </select>
           </div>
-          <span className="text-[11px] font-semibold text-[#64748B] dark:text-slate-400">
+          <span className="text-[12.5px] font-semibold text-[#64748B] dark:text-slate-400">
             {filteredTx.length} giao dịch
           </span>
         </div>
 
         <div className="flex-1 overflow-auto">
           <table className="w-full text-left text-xs">
-            <thead className="sticky top-0 z-10 bg-[#F8FAFC] text-[11px] font-bold uppercase tracking-wider text-[#64748B] dark:bg-slate-950 dark:text-slate-400">
+            <thead className="sticky top-0 z-10 bg-[#F8FAFC] text-[12.5px] font-bold uppercase tracking-wider text-[#64748B] dark:bg-slate-950 dark:text-slate-400">
               <tr>
                 <th className="px-3 py-2">Ngày</th>
                 <th className="px-3 py-2">Loại GD</th>
@@ -502,12 +502,12 @@ export function GearManagementTab({
                       key={tx.id}
                       className="transition-colors hover:bg-[#F8FAFF] dark:hover:bg-slate-800/40"
                     >
-                      <td className="whitespace-nowrap px-3 py-2 font-mono text-[11.5px] text-[#475569] tabular-nums dark:text-slate-300">
+                      <td className="whitespace-nowrap px-3 py-2 font-mono text-[12.5px] text-[#475569] tabular-nums dark:text-slate-300">
                         {formatYmdToDmy(tx.txDate)}
                       </td>
                       <td className="whitespace-nowrap px-3 py-2">
                         <span
-                          className={`inline-flex rounded-full px-2 py-0.5 text-[10.5px] font-bold ${
+                          className={`inline-flex rounded-full px-2 py-0.5 text-[12px] font-bold ${
                             tx.txType === 'Bán hàng'
                               ? 'bg-blue-50 text-blue-700 dark:bg-blue-950/60 dark:text-blue-300'
                               : 'bg-emerald-50 text-emerald-700 dark:bg-emerald-950/60 dark:text-emerald-300'
@@ -529,14 +529,14 @@ export function GearManagementTab({
                         {formatVnd(tx.totalAmount)}
                       </td>
                       <td className="whitespace-nowrap px-3 py-2">
-                        <span className="inline-flex rounded-md bg-slate-100 px-1.5 py-0.5 text-[10.5px] font-semibold text-slate-700 dark:bg-slate-800 dark:text-slate-300">
+                        <span className="inline-flex rounded-md bg-slate-100 px-1.5 py-0.5 text-[12px] font-semibold text-slate-700 dark:bg-slate-800 dark:text-slate-300">
                           {tx.paymentMethod}
                         </span>
                       </td>
                       <td className="max-w-[180px] truncate px-3 py-2 text-[#475569] dark:text-slate-400">
                         {tx.notes ?? '—'}
                       </td>
-                      <td className="whitespace-nowrap px-3 py-2 text-[11px] text-[#64748B] dark:text-slate-400">
+                      <td className="whitespace-nowrap px-3 py-2 text-[12.5px] text-[#64748B] dark:text-slate-400">
                         {tx.createdByName ?? '—'}
                       </td>
                       <td className="whitespace-nowrap px-3 py-2 text-right">
@@ -558,7 +558,7 @@ export function GearManagementTab({
                             </button>
                           </div>
                         ) : (
-                          <span className="text-[10px] text-slate-300 dark:text-slate-600">—</span>
+                          <span className="text-[12px] text-slate-300 dark:text-slate-600">—</span>
                         )}
                       </td>
                     </tr>
@@ -594,12 +594,12 @@ function GearKpiCard({
 
   return (
     <div className="hw-card px-3.5 py-2.5">
-      <p className="text-[10.5px] font-bold uppercase tracking-wider text-[#64748B] dark:text-slate-400">
+      <p className="text-[12px] font-bold uppercase tracking-wider text-[#64748B] dark:text-slate-400">
         {label}
       </p>
       <p className={`mt-1 font-mono text-base font-extrabold tabular-nums ${toneText}`}>{value}</p>
       {subtext && (
-        <p className="mt-0.5 truncate text-[10.5px] font-medium text-[#64748B] dark:text-slate-400">
+        <p className="mt-0.5 truncate text-[12px] font-medium text-[#64748B] dark:text-slate-400">
           {subtext}
         </p>
       )}

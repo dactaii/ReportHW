@@ -850,8 +850,20 @@ export function registerIpcHandlers(options: RegisterIpcOptions): () => void {
   )
 
   // --------------------------------------------------------------------------
-  // v1.6.0 Water, Gear Inventory & Cash Drawer ("Kiểm kê nước") IPC Handlers
+  // v1.6.0 / v1.6.1 Water, Gear Inventory & Cash Drawer ("Kiểm kê nước") IPC Handlers
+  // Open to all active authenticated users (admin & receptionist)
   // --------------------------------------------------------------------------
+
+  const requireAuthenticated = (): { ok: true } | { ok: false; errorMessage: string } => {
+    const user = authService.getCurrentUser()
+    if (!user) {
+      return {
+        ok: false,
+        errorMessage: 'Phiên đăng nhập đã hết hạn. Vui lòng đăng nhập lại.'
+      }
+    }
+    return { ok: true }
+  }
 
   ipcMain.handle(
     'inventory:get-overview',
@@ -910,7 +922,7 @@ export function registerIpcHandlers(options: RegisterIpcOptions): () => void {
   ipcMain.handle(
     'inventory:update-product-admin',
     async (_event, productId: string, patch: UpdateInventoryProductAdminPayload) => {
-      const check = requireAdmin()
+      const check = requireAuthenticated()
       if (!check.ok) return { success: false, errorMessage: check.errorMessage }
       return inventoryService.updateProductAdmin(productId, patch)
     }
@@ -919,7 +931,7 @@ export function registerIpcHandlers(options: RegisterIpcOptions): () => void {
   ipcMain.handle(
     'inventory:update-opening-cash-admin',
     async (_event, openingBalance: number) => {
-      const check = requireAdmin()
+      const check = requireAuthenticated()
       if (!check.ok) return { success: false, errorMessage: check.errorMessage }
       return inventoryService.updateOpeningCashAdmin(openingBalance)
     }
@@ -964,7 +976,7 @@ export function registerIpcHandlers(options: RegisterIpcOptions): () => void {
   ipcMain.handle(
     'inventory:preview-csv-import',
     async (_event, files: InventoryCsvImportFilesPayload) => {
-      const check = requireAdmin()
+      const check = requireAuthenticated()
       if (!check.ok) return { success: false, errorMessage: check.errorMessage }
       try {
         const preview = previewInventoryCsvImport(files)
@@ -980,7 +992,7 @@ export function registerIpcHandlers(options: RegisterIpcOptions): () => void {
   ipcMain.handle(
     'inventory:commit-csv-import',
     async (_event, preview: InventoryCsvPreviewResult) => {
-      const check = requireAdmin()
+      const check = requireAuthenticated()
       if (!check.ok) {
         return {
           success: false,

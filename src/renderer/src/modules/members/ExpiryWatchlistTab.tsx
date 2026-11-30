@@ -133,7 +133,7 @@ export function ExpiryWatchlistTab({
               className="hw-input pl-9 text-xs"
             />
           </div>
-          <p className="text-[11px] text-[#64748B] dark:text-slate-400">
+          <p className="text-[12.5px] text-[#64748B] dark:text-slate-400">
             Chỉ theo dõi <strong>gói gần nhất</strong> của mỗi học viên — không báo nhầm người đã
             gia hạn/nâng cấp.
           </p>
@@ -143,13 +143,13 @@ export function ExpiryWatchlistTab({
           {activeList.length === 0 ? (
             <div className="flex h-48 flex-col items-center justify-center text-center text-xs text-[#64748B] dark:text-slate-400">
               <p className="font-semibold">Không có học viên nào trong danh sách này.</p>
-              <p className="mt-0.5 text-[11px]">
+              <p className="mt-0.5 text-[12.5px]">
                 Mọi học viên đã được gia hạn hoặc chưa đến ngưỡng cảnh báo.
               </p>
             </div>
           ) : (
             <table className="w-full border-collapse text-left text-xs">
-              <thead className="sticky top-0 z-10 border-b border-[#E6ECF5] bg-[#F8FAFC] text-[10.5px] font-bold uppercase tracking-wider text-[#64748B] dark:border-slate-800 dark:bg-slate-900 dark:text-slate-400">
+              <thead className="sticky top-0 z-10 border-b border-[#E6ECF5] bg-[#F8FAFC] text-[12px] font-bold uppercase tracking-wider text-[#64748B] dark:border-slate-800 dark:bg-slate-900 dark:text-slate-400">
                 <tr>
                   <th className="px-3.5 py-2.5">Mã KH</th>
                   <th className="px-3.5 py-2.5">Họ và Tên</th>
@@ -170,7 +170,7 @@ export function ExpiryWatchlistTab({
                       className="cursor-pointer transition-colors hover:bg-[#F8FAFF] dark:hover:bg-slate-800/50"
                     >
                       <td className="px-3.5 py-2.5 align-middle">
-                        <span className="inline-block rounded-md bg-[#EEF5FF] px-2 py-0.5 font-mono text-[11px] font-bold text-[#0D6EFD] dark:bg-sky-950/70 dark:text-sky-300">
+                        <span className="inline-block rounded-md bg-[#EEF5FF] px-2 py-0.5 font-mono text-[12.5px] font-bold text-[#0D6EFD] dark:bg-sky-950/70 dark:text-sky-300">
                           {m.memberCode}
                         </span>
                       </td>
@@ -187,14 +187,14 @@ export function ExpiryWatchlistTab({
                           <button
                             type="button"
                             onClick={() => onCopyText('SĐT', m.phone!)}
-                            className="inline-flex items-center gap-1.5 rounded-lg border border-[#E6ECF5] bg-[#F8FAFC] px-2 py-1 font-mono text-[11px] font-semibold text-[#1E293B] transition-colors hover:border-[#BFD6FF] hover:bg-[#EEF5FF] hover:text-[#0D6EFD] dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200 dark:hover:text-sky-400"
+                            className="inline-flex items-center gap-1.5 rounded-lg border border-[#E6ECF5] bg-[#F8FAFC] px-2 py-1 font-mono text-[12.5px] font-semibold text-[#1E293B] transition-colors hover:border-[#BFD6FF] hover:bg-[#EEF5FF] hover:text-[#0D6EFD] dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200 dark:hover:text-sky-400"
                             title="Nhấn để sao chép SĐT"
                           >
                             <span>{m.phone}</span>
                             <Copy className="h-3 w-3 text-slate-400" />
                           </button>
                         ) : (
-                          <span className="text-[11px] text-slate-400">Chưa có SĐT</span>
+                          <span className="text-[12.5px] text-slate-400">Chưa có SĐT</span>
                         )}
                       </td>
 
@@ -202,7 +202,7 @@ export function ExpiryWatchlistTab({
                         {pkg ? (
                           <div>
                             <span
-                              className={`inline-block rounded-full px-2.5 py-0.5 text-[11px] font-bold ${getMemberPackagePillClass(
+                              className={`inline-block rounded-full px-2.5 py-0.5 text-[12.5px] font-bold ${getMemberPackagePillClass(
                                 pkg.packageType,
                                 pkg.serviceType
                               )}`}
@@ -210,7 +210,7 @@ export function ExpiryWatchlistTab({
                               {pkg.packageType}
                             </span>
                             {pkg.endDate && (
-                              <p className="mt-0.5 text-[10.5px] text-[#64748B] dark:text-slate-400">
+                              <p className="mt-0.5 text-[12px] text-[#64748B] dark:text-slate-400">
                                 Hạn: {formatYmdToDmy(pkg.endDate)}
                               </p>
                             )}
@@ -222,7 +222,7 @@ export function ExpiryWatchlistTab({
 
                       <td className="px-3.5 py-2.5 align-middle">
                         <span
-                          className={`inline-block rounded-full border px-2.5 py-0.5 text-[11px] font-bold ${getEffectiveStatusPillClass(
+                          className={`inline-block rounded-full border px-2.5 py-0.5 text-[12.5px] font-bold ${getEffectiveStatusPillClass(
                             m.effectiveStatus
                           )}`}
                         >
@@ -241,7 +241,7 @@ export function ExpiryWatchlistTab({
                         <button
                           type="button"
                           onClick={() => onOpenRenew(m)}
-                          className="hw-btn-emerald px-3 py-1.5 text-[11px]"
+                          className="hw-btn-emerald px-3 py-1.5 text-[12.5px]"
                         >
                           <ArrowUpCircle className="h-3.5 w-3.5" />
                           <span>Gia hạn / Nâng cấp</span>
@@ -309,7 +309,7 @@ function SegmentCard({
             {title}
           </span>
         </div>
-        <p className="mt-0.5 truncate text-[10.5px] text-[#64748B] dark:text-slate-400">
+        <p className="mt-0.5 truncate text-[12px] text-[#64748B] dark:text-slate-400">
           {subtitle}
         </p>
       </div>

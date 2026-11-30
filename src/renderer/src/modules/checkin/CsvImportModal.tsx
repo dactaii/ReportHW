@@ -105,7 +105,7 @@ export function CsvImportModal({
               <h2 className="text-sm font-bold text-[#1E293B] dark:text-slate-100">
                 Nhập dữ liệu CSV cũ từ Google Sheets (Admin)
               </h2>
-              <p className="text-[11px] text-[#64748B] dark:text-slate-400">
+              <p className="text-[12.5px] text-[#64748B] dark:text-slate-400">
                 Tự động gộp trùng Mã KH, tách lịch sử gói tập và ánh xạ giờ tập vào 8 khung giờ chuẩn.
               </p>
             </div>
@@ -189,14 +189,14 @@ export function CsvImportModal({
             </div>
 
             {preview.deduplicatedMemberRows > 0 && (
-              <p className="mt-2 text-[11px] text-emerald-700 dark:text-emerald-400">
+              <p className="mt-2 text-[12.5px] text-emerald-700 dark:text-emerald-400">
                 ✓ Đã tự động gộp <strong>{preview.deduplicatedMemberRows}</strong> dòng trùng Mã KH
                 thành lịch sử gói tập sạch.
               </p>
             )}
 
             {preview.warnings.length > 0 && (
-              <div className="mt-3 max-h-32 overflow-y-auto rounded-lg border border-amber-200 bg-amber-50 p-2.5 text-[11px] text-amber-900 dark:border-amber-900/60 dark:bg-amber-950/40 dark:text-amber-200">
+              <div className="mt-3 max-h-32 overflow-y-auto rounded-lg border border-amber-200 bg-amber-50 p-2.5 text-[12.5px] text-amber-900 dark:border-amber-900/60 dark:bg-amber-950/40 dark:text-amber-200">
                 <div className="mb-1 flex items-center gap-1 font-semibold">
                   <AlertTriangle className="h-3.5 w-3.5" />
                   <span>Cảnh báo ({preview.warnings.length}):</span>
@@ -225,7 +225,7 @@ export function CsvImportModal({
             <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0" />
             <div>
               <p className="font-bold">Nhập dữ liệu lên Supabase thành công!</p>
-              <p className="mt-0.5 text-[11px]">
+              <p className="mt-0.5 text-[12.5px]">
                 Đã đồng bộ: {commitResult.importedMembers} hội viên, {commitResult.importedPackages}{' '}
                 gói tập, {commitResult.importedMemberCheckins} check-in HV và{' '}
                 {commitResult.importedTrialCheckins} lịch Trial.
@@ -292,19 +292,19 @@ function CsvDropCard({
     >
       <div>
         <p className="font-bold text-[#1E293B] dark:text-slate-100">{title}</p>
-        <p className="text-[11px] text-[#64748B] dark:text-slate-400">{subtitle}</p>
+        <p className="text-[12.5px] text-[#64748B] dark:text-slate-400">{subtitle}</p>
       </div>
 
       <div className="mt-3">
         {fileName ? (
-          <div className="flex items-center justify-between gap-1 rounded-lg bg-white px-2 py-1 text-[11px] font-medium text-emerald-700 dark:bg-slate-900 dark:text-emerald-300">
+          <div className="flex items-center justify-between gap-1 rounded-lg bg-white px-2 py-1 text-[12.5px] font-medium text-emerald-700 dark:bg-slate-900 dark:text-emerald-300">
             <span className="truncate">{fileName}</span>
             <button type="button" onClick={onClear} className="text-slate-400 hover:text-rose-500">
               <X className="h-3 w-3" />
             </button>
           </div>
         ) : (
-          <label className="inline-flex w-full cursor-pointer items-center justify-center gap-1 rounded-lg border border-[#DCE4F0] bg-white px-2 py-1.5 text-[11px] font-semibold text-[#1677FF] hover:bg-[#EEF5FF] dark:border-slate-700 dark:bg-slate-900 dark:text-sky-400">
+          <label className="inline-flex w-full cursor-pointer items-center justify-center gap-1 rounded-lg border border-[#DCE4F0] bg-white px-2 py-1.5 text-[12.5px] font-semibold text-[#1677FF] hover:bg-[#EEF5FF] dark:border-slate-700 dark:bg-slate-900 dark:text-sky-400">
             <Upload className="h-3 w-3" />
             <span>Chọn file .csv</span>
             <input
@@ -323,7 +323,7 @@ function CsvDropCard({
 function StatPill({ label, value }: { label: string; value: number }): JSX.Element {
   return (
     <div className="rounded-lg border border-[#E6ECF5] bg-white px-2.5 py-2 dark:border-slate-800 dark:bg-slate-900">
-      <p className="text-[10.5px] text-[#64748B] dark:text-slate-400">{label}</p>
+      <p className="text-[12px] text-[#64748B] dark:text-slate-400">{label}</p>
       <p className="mt-0.5 text-base font-extrabold text-[#1E293B] dark:text-slate-100">{value}</p>
     </div>
   )

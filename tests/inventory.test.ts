@@ -420,30 +420,27 @@ describe('Inventory Legacy CSV Importer (v1.6.0)', () => {
   })
 })
 
-describe('Inventory RBAC Helpers (v1.6.0)', () => {
+describe('Inventory RBAC Helpers (v1.6.1 — Open Access for Active Users)', () => {
   const admin = { id: 'admin-1', role: 'admin' as const }
   const recep = { id: 'recep-1', role: 'receptionist' as const }
 
-  it('restricts catalog management and CSV import to Admin', () => {
+  it('allows both Admin and Receptionist to manage catalog and import CSV, while denying unauthenticated', () => {
     expect(canManageInventoryCatalog('admin')).toBe(true)
-    expect(canManageInventoryCatalog('receptionist')).toBe(false)
+    expect(canManageInventoryCatalog('receptionist')).toBe(true)
+    expect(canManageInventoryCatalog(null)).toBe(false)
+
     expect(canImportInventoryCsv('admin')).toBe(true)
-    expect(canImportInventoryCsv('receptionist')).toBe(false)
+    expect(canImportInventoryCsv('receptionist')).toBe(true)
+    expect(canImportInventoryCsv(undefined)).toBe(false)
   })
 
-  it('allows Admin to edit any row, and Receptionist only own rows from today/yesterday (never Điều chỉnh)', () => {
+  it('allows both Admin and Receptionist to edit/delete any inventory row (any date, owner, or Điều chỉnh)', () => {
     const today = '2026-11-30'
     expect(canEditInventoryRecord(admin, { createdBy: 'recep-1', recordDate: '2026-01-01', txType: 'Điều chỉnh' }, today)).toBe(true)
-
-    // Receptionist own row today -> allowed
     expect(canEditInventoryRecord(recep, { createdBy: 'recep-1', recordDate: '2026-11-30', txType: 'Bán hàng' }, today)).toBe(true)
-    // Receptionist own row yesterday -> allowed
-    expect(canEditInventoryRecord(recep, { createdBy: 'recep-1', recordDate: '2026-11-29', txType: 'Bán hàng' }, today)).toBe(true)
-    // Receptionist own row 2 days ago -> denied
-    expect(canEditInventoryRecord(recep, { createdBy: 'recep-1', recordDate: '2026-11-28', txType: 'Bán hàng' }, today)).toBe(false)
-    // Receptionist someone else's row today -> denied
-    expect(canEditInventoryRecord(recep, { createdBy: 'admin-1', recordDate: '2026-11-30', txType: 'Bán hàng' }, today)).toBe(false)
-    // Receptionist Điều chỉnh row -> denied
-    expect(canEditInventoryRecord(recep, { createdBy: 'recep-1', recordDate: '2026-11-30', txType: 'Điều chỉnh' }, today)).toBe(false)
+    expect(canEditInventoryRecord(recep, { createdBy: 'recep-1', recordDate: '2026-01-01', txType: 'Bán hàng' }, today)).toBe(true)
+    expect(canEditInventoryRecord(recep, { createdBy: 'admin-1', recordDate: '2026-11-30', txType: 'Bán hàng' }, today)).toBe(true)
+    expect(canEditInventoryRecord(recep, { createdBy: 'admin-1', recordDate: '2026-11-30', txType: 'Điều chỉnh' }, today)).toBe(true)
+    expect(canEditInventoryRecord(null, { createdBy: 'admin-1', recordDate: '2026-11-30', txType: 'Bán hàng' }, today)).toBe(false)
   })
 })

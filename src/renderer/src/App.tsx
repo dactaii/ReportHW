@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState } from 'react'
+import { useCallback, useEffect, useState } from 'react'
 import { ChevronsRight, Loader2, RefreshCw, WifiOff } from 'lucide-react'
 import { canImportLegacyCsv, resolveSafeModule } from '@shared/rbac'
 import type {
@@ -14,7 +14,6 @@ import type {
   SupabaseConnectionStatus,
   ThemePreference
 } from '@shared/types'
-import { LogDrawer } from './components/LogDrawer'
 import { Sidebar } from './components/Sidebar'
 import { ToastHost, type ToastItem } from './components/ToastHost'
 import { TopHeader } from './components/TopHeader'
@@ -68,7 +67,6 @@ export function App(): JSX.Element {
   const [scanProgress, setScanProgress] = useState<ScanProgressEvent | null>(null)
   const [isOffline, setIsOffline] = useState(false)
   const [logs, setLogs] = useState<LogEntry[]>([])
-  const [logsExpanded, setLogsExpanded] = useState(false)
   const [toasts, setToasts] = useState<ToastItem[]>([])
 
   const pushToast = useCallback(
@@ -409,11 +407,6 @@ export function App(): JSX.Element {
     }
   }
 
-  const alertLogCount = useMemo(
-    () => logs.filter((l) => l.level === 'error' || l.level === 'warn').length,
-    [logs]
-  )
-
   // Initial Auth Session Loading Screen
   if (authLoading) {
     return (
@@ -468,16 +461,11 @@ export function App(): JSX.Element {
       {/* Top Enterprise Header Bar */}
       <TopHeader
         activeModule={activeModule}
-        alertLogCount={alertLogCount}
-        logsExpanded={logsExpanded}
         isOffline={isOffline}
-        isScanning={isScanning}
         currentUser={currentUser}
         supabaseStatus={supabaseStatus}
         onSelectModule={navigateModule}
-        onToggleLogs={() => setLogsExpanded((e) => !e)}
         onToggleSidebar={() => setSidebarCollapsed((c) => !c)}
-        onRunScan={() => void handleRunScan()}
         onCheckConnection={() => void handleCheckConnection()}
         onOpenChangePassword={() => setChangePasswordOpen(true)}
         onSignOut={() => void handleSignOut()}
@@ -537,7 +525,7 @@ export function App(): JSX.Element {
           })}
         </nav>
 
-        <span className="hidden text-[11px] text-[#64748B] md:inline dark:text-slate-500">
+        <span className="hidden text-[12.5px] text-[#64748B] md:inline dark:text-slate-500">
           Múi giờ chuẩn: Asia/Ho_Chi_Minh (UTC+7)
         </span>
       </div>
@@ -635,6 +623,8 @@ export function App(): JSX.Element {
             <SettingsView
               settings={settings}
               currentUser={currentUser}
+              logs={logs}
+              onClearLogs={() => setLogs([])}
               onSaveConfig={handleSaveConfig}
               onSaveAdMarkerRules={handleSaveAdMarkerRules}
               onCredentialsChanged={handleCredentialsChanged}
@@ -665,15 +655,6 @@ export function App(): JSX.Element {
             )}
         </main>
       </div>
-
-      {/* Collapsible Live Operational Log Drawer */}
-      <LogDrawer
-        logs={logs}
-        expanded={logsExpanded}
-        onToggle={() => setLogsExpanded((e) => !e)}
-        onClearView={() => setLogs([])}
-        onOpenLogsFolder={() => void window.hwApi.openLogsFolder()}
-      />
 
       <ChangePasswordModal
         open={changePasswordOpen}

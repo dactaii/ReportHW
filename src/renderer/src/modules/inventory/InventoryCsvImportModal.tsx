@@ -121,9 +121,9 @@ export function InventoryCsvImportModal({
             </div>
             <div>
               <h3 className="text-sm font-bold text-[#1E293B] dark:text-slate-100">
-                Nhập dữ liệu CSV cũ từ Google Sheets (Chỉ Quản lý)
+                Nhập dữ liệu CSV cũ từ Google Sheets
               </h3>
-              <p className="text-[11px] text-[#64748B] dark:text-slate-400">
+              <p className="text-[12.5px] text-[#64748B] dark:text-slate-400">
                 Chọn 1 hoặc nhiều file CSV xuất từ bảng <strong>HW - Bảng kê nước</strong> để xem trước &amp; đồng bộ lên Supabase
               </p>
             </div>
@@ -169,14 +169,14 @@ export function InventoryCsvImportModal({
                           setFileNames((prev) => ({ ...prev, [slot.key]: undefined }))
                           setPreview(null)
                         }}
-                        className="rounded px-1.5 py-0.5 text-[10px] font-semibold text-rose-600 hover:bg-rose-100 dark:text-rose-400"
+                        className="rounded px-1.5 py-0.5 text-[12px] font-semibold text-rose-600 hover:bg-rose-100 dark:text-rose-400"
                       >
                         Gỡ
                       </button>
                     )}
                   </div>
-                  <p className="text-[11px] text-[#64748B] dark:text-slate-400">{slot.hint}</p>
-                  <p className="truncate text-[11px] font-semibold text-[#0D6EFD] dark:text-sky-400">
+                  <p className="text-[12.5px] text-[#64748B] dark:text-slate-400">{slot.hint}</p>
+                  <p className="truncate text-[12.5px] font-semibold text-[#0D6EFD] dark:text-sky-400">
                     {pickedName ? `Đã chọn: ${pickedName}` : 'Kéo thả hoặc nhấn để chọn file .csv'}
                   </p>
                   <input
@@ -208,30 +208,30 @@ export function InventoryCsvImportModal({
                   <div className="font-mono text-lg font-extrabold text-[#1E293B] dark:text-slate-100">
                     {preview.waterTransactions.length}
                   </div>
-                  <div className="text-[11px] text-[#64748B] dark:text-slate-400">GD Nước uống</div>
+                  <div className="text-[12.5px] text-[#64748B] dark:text-slate-400">GD Nước uống</div>
                 </div>
                 <div className="rounded-lg bg-white p-2.5 text-center shadow-sm dark:bg-slate-900">
                   <div className="font-mono text-lg font-extrabold text-[#1E293B] dark:text-slate-100">
                     {preview.stocktakes.length}
                   </div>
-                  <div className="text-[11px] text-[#64748B] dark:text-slate-400">Lịch sử kiểm nước</div>
+                  <div className="text-[12.5px] text-[#64748B] dark:text-slate-400">Lịch sử kiểm nước</div>
                 </div>
                 <div className="rounded-lg bg-white p-2.5 text-center shadow-sm dark:bg-slate-900">
                   <div className="font-mono text-lg font-extrabold text-[#1E293B] dark:text-slate-100">
                     {preview.gearTransactions.length}
                   </div>
-                  <div className="text-[11px] text-[#64748B] dark:text-slate-400">GD Găng / Băng đa</div>
+                  <div className="text-[12.5px] text-[#64748B] dark:text-slate-400">GD Găng / Băng đa</div>
                 </div>
                 <div className="rounded-lg bg-white p-2.5 text-center shadow-sm dark:bg-slate-900">
                   <div className="font-mono text-lg font-extrabold text-[#1E293B] dark:text-slate-100">
                     {preview.cashDrawerEntries.length}
                   </div>
-                  <div className="text-[11px] text-[#64748B] dark:text-slate-400">Phiếu tiền mặt</div>
+                  <div className="text-[12.5px] text-[#64748B] dark:text-slate-400">Phiếu tiền mặt</div>
                 </div>
               </div>
 
               {preview.warnings.length > 0 && (
-                <div className="max-h-36 overflow-y-auto rounded-lg border border-amber-200 bg-amber-50 p-2.5 text-[11px] text-amber-900 dark:border-amber-900/60 dark:bg-amber-950/40 dark:text-amber-200">
+                <div className="max-h-36 overflow-y-auto rounded-lg border border-amber-200 bg-amber-50 p-2.5 text-[12.5px] text-amber-900 dark:border-amber-900/60 dark:bg-amber-950/40 dark:text-amber-200">
                   <div className="mb-1 flex items-center gap-1.5 font-bold">
                     <AlertTriangle className="h-3.5 w-3.5 shrink-0 text-amber-600" />
                     <span>Lưu ý &amp; tự động chuẩn hóa ({preview.warnings.length}):</span>

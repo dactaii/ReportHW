@@ -148,7 +148,7 @@ export function RenewPackageModal({
               <h2 className="text-sm font-bold text-[#1E293B] dark:text-slate-100">
                 Gia hạn &amp; Nâng cấp gói
               </h2>
-              <p className="text-[11px] text-[#64748B] dark:text-slate-400">
+              <p className="text-[12.5px] text-[#64748B] dark:text-slate-400">
                 <span className="font-mono font-bold text-[#0D6EFD] dark:text-sky-400">
                   {member.memberCode}
                 </span>{' '}
@@ -176,7 +176,7 @@ export function RenewPackageModal({
                   : ` · Đã đi ${currentPkg.sessionsUsed}/${currentPkg.totalSessions ?? 0} buổi`}
                 {currentPkg.endDate ? ` · Hết hạn ${formatYmdToDmy(currentPkg.endDate)}` : ''}
               </p>
-              <p className="text-[11px] text-[#64748B] dark:text-slate-400">
+              <p className="text-[12.5px] text-[#64748B] dark:text-slate-400">
                 Trạng thái hiện tại: <strong>{member.effectiveStatus}</strong>
                 {isUpgradingFromChallenge
                   ? ' · Đề xuất nâng cấp lên gói hội viên chính thức'
@@ -283,7 +283,7 @@ export function RenewPackageModal({
             </div>
 
             {currentPkg && currentPkg.status === 'Đang hoạt động' && (
-              <label className="flex cursor-pointer items-center gap-2 rounded-xl border border-[#E6ECF5] bg-[#F8FAFC] px-3 py-2 text-[11.5px] font-medium text-[#1E293B] sm:col-span-2 dark:border-slate-700 dark:bg-slate-950 dark:text-slate-200">
+              <label className="flex cursor-pointer items-center gap-2 rounded-xl border border-[#E6ECF5] bg-[#F8FAFC] px-3 py-2 text-[12.5px] font-medium text-[#1E293B] sm:col-span-2 dark:border-slate-700 dark:bg-slate-950 dark:text-slate-200">
                 <input
                   type="checkbox"
                   checked={replacePrevious}

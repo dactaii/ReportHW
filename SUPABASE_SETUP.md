@@ -101,3 +101,12 @@ Nếu bạn đã cài đặt Supabase từ phiên bản trước (`v1.3.0` – `
 3. Nhấn **Run** (hoặc `Ctrl + Enter`). Kết quả `Success. No rows returned` là hoàn tất tạo 5 bảng, seed sẵn 4 loại nước uống (`Nước suối`, `Revive chanh muối`, `Pocari`, `Revive trắng`) và 4 phụ kiện (`Găng Fighter`, `Găng BN`, `Băng đa Everlast`, `Băng đa Fighter`), cấu hình phân quyền RLS và kích hoạt đồng bộ Realtime.
 
 > **Lưu ý:** Nếu bạn cài mới hoàn toàn từ `v1.6.0`, file [`supabase/schema.sql`](./supabase/schema.sql) đã bao gồm đầy đủ toàn bộ bảng từ v1.3.0 đến v1.6.0.
+
+
+---
+
+## Nâng cấp v1.6.1: Mở toàn quyền thao tác trong mục "Kiểm kê nước" cho cả Quản lý & Lễ tân
+Nếu bạn đã chạy `migration_v1.6.0_inventory.sql` trước đó, hãy chạy thêm migration mở quyền RLS cho 5 bảng kho để cả **Quản lý** và **Lễ tân** đều có thể thao tác tự do toàn bộ chức năng trong mục **Kiểm kê nước**:
+1. Trong Supabase Project, chọn **SQL Editor** → **New query**.
+2. Mở file [`supabase/migration_v1.6.1_inventory_open_rls.sql`](./supabase/migration_v1.6.1_inventory_open_rls.sql), sao chép toàn bộ nội dung và dán vào SQL Editor.
+3. Nhấn **Run** (hoặc `Ctrl + Enter`).

@@ -44,7 +44,7 @@ export function Sidebar({
   return (
     <aside
       className={`hw-card flex h-full shrink-0 flex-col overflow-hidden transition-[width] duration-150 ${
-        collapsed ? 'w-16' : 'w-56'
+        collapsed ? 'w-16' : 'w-60'
       }`}
     >
       <div className="flex-1 space-y-4 overflow-y-auto p-3">
@@ -182,7 +182,7 @@ export function Sidebar({
           {!collapsed && (
             <div className="flex flex-1 items-center justify-between">
               <span className="truncate">{themeLabel}</span>
-              <span className="font-mono text-[10px] text-slate-400 dark:text-slate-500">
+              <span className="font-mono text-xs text-slate-400 dark:text-slate-500">
                 v{appVersion}
               </span>
             </div>
@@ -213,7 +213,7 @@ function SidebarItem({
       type="button"
       onClick={onClick}
       title={collapsed ? `${label}${soon ? ' (Soon)' : ''}` : undefined}
-      className={`group flex w-full items-center gap-2.5 px-3 py-2 text-left text-[12.5px] font-medium transition-all duration-150 ${
+      className={`group flex w-full items-center gap-2.5 px-3 py-2 text-left text-[13.5px] font-medium transition-all duration-150 ${
         active
           ? 'hw-nav-pill-active rounded-full font-semibold'
           : 'rounded-xl text-[#1E293B] hover:bg-[#F3F6FA] dark:text-slate-200 dark:hover:bg-slate-800/70'
@@ -241,7 +241,7 @@ function SidebarItem({
 
           {soon && (
             <span
-              className={`rounded-full px-1.5 py-0.5 text-[9.5px] font-semibold ${
+              className={`rounded-full px-1.5 py-0.5 text-[11px] font-semibold ${
                 active
                   ? 'bg-white/20 text-white'
                   : 'bg-slate-100 text-slate-500 dark:bg-slate-800 dark:text-slate-400'

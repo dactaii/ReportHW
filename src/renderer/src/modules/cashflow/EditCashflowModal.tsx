@@ -108,7 +108,7 @@ export function EditCashflowModal({
             <h2 className="text-sm font-bold text-[#1E293B] dark:text-slate-100">
               Chỉnh sửa phiếu Thu / Chi
             </h2>
-            <p className="text-[11px] text-[#64748B] dark:text-slate-400">
+            <p className="text-[12.5px] text-[#64748B] dark:text-slate-400">
               Cập nhật thông tin giao dịch trên sổ quỹ Supabase
             </p>
           </div>

@@ -447,7 +447,7 @@ export function QuickCheckinTab({
                 <button
                   type="button"
                   onClick={() => setCreateMemberOpen(true)}
-                  className="inline-flex items-center gap-1 text-[11px] font-bold text-[#0D6EFD] hover:underline dark:text-sky-400"
+                  className="inline-flex items-center gap-1 text-[12.5px] font-bold text-[#0D6EFD] hover:underline dark:text-sky-400"
                 >
                   <UserPlus className="h-3 w-3" />
                   <span>+ Thêm nhanh HV</span>
@@ -477,7 +477,7 @@ export function QuickCheckinTab({
                 {dropdownOpen && (
                   <div className="absolute top-full right-0 left-0 z-20 mt-1 max-h-56 overflow-y-auto rounded-xl border border-[#DCE4F0] bg-white py-1 shadow-lg dark:border-slate-700 dark:bg-slate-900">
                     {memberResults.length === 0 ? (
-                      <div className="px-3 py-3 text-center text-[11px] text-[#64748B]">
+                      <div className="px-3 py-3 text-center text-[12.5px] text-[#64748B]">
                         Không tìm thấy hội viên phù hợp.
                       </div>
                     ) : (
@@ -507,7 +507,7 @@ export function QuickCheckinTab({
                               </span>
                               {m.fullName}
                             </p>
-                            <p className="truncate text-[10.5px] text-[#64748B] dark:text-slate-400">
+                            <p className="truncate text-[12px] text-[#64748B] dark:text-slate-400">
                               {m.phone || 'Chưa có SĐT'}
                             </p>
                           </div>
@@ -515,7 +515,7 @@ export function QuickCheckinTab({
                             const mStatus = computeMemberStatus(m.activePackage, todayStr)
                             return (
                               <span
-                                className={`shrink-0 rounded-full px-2 py-0.5 text-[10px] font-bold ${
+                                className={`shrink-0 rounded-full px-2 py-0.5 text-[12px] font-bold ${
                                   mStatus.isPaused
                                     ? 'bg-blue-100 text-blue-700 dark:bg-blue-950/60 dark:text-blue-300'
                                     : mStatus.isExpired
@@ -555,7 +555,7 @@ export function QuickCheckinTab({
                 >
                   <div className="flex items-center justify-between gap-2">
                     <div className="min-w-0 truncate">
-                      <span className="mr-1.5 font-mono text-[11px] font-bold text-[#0D6EFD] dark:text-sky-400">
+                      <span className="mr-1.5 font-mono text-[12.5px] font-bold text-[#0D6EFD] dark:text-sky-400">
                         {selectedMember.memberCode}
                       </span>
                       <span className="font-bold text-[#1E293B] dark:text-slate-100">
@@ -564,7 +564,7 @@ export function QuickCheckinTab({
                     </div>
                     {pkg && pkgStatus && (
                       <span
-                        className={`shrink-0 rounded-full px-2 py-0.5 text-[10px] font-bold ${
+                        className={`shrink-0 rounded-full px-2 py-0.5 text-[12px] font-bold ${
                           pkgStatus.isPaused
                             ? 'bg-blue-600 text-white'
                             : pkgStatus.isExpired
@@ -585,7 +585,7 @@ export function QuickCheckinTab({
                   </div>
                   {pkg && pkgStatus ? (
                     <div className="mt-1 space-y-1">
-                      <p className="text-[11px] text-[#64748B] dark:text-slate-400">
+                      <p className="text-[12.5px] text-[#64748B] dark:text-slate-400">
                         {pkg.endDate
                           ? `Hạn dùng: ${formatYmdToDmy(pkg.endDate)}`
                           : 'Không giới hạn hạn dùng'}
@@ -597,7 +597,7 @@ export function QuickCheckinTab({
                           : ''}
                       </p>
                       {pkgStatus.isPaused && (
-                        <p className="flex items-center gap-1 text-[11px] font-semibold text-blue-700 dark:text-blue-300">
+                        <p className="flex items-center gap-1 text-[12.5px] font-semibold text-blue-700 dark:text-blue-300">
                           <AlertTriangle className="h-3 w-3 shrink-0 text-amber-600 dark:text-amber-400" />
                           <span>
                             Gói đang bảo lưu (vẫn cho phép lưu check-in nếu cần xử lý ngoại lệ).
@@ -606,7 +606,7 @@ export function QuickCheckinTab({
                       )}
                     </div>
                   ) : (
-                    <p className="mt-1 flex items-center gap-1 text-[11px] text-amber-700 dark:text-amber-300">
+                    <p className="mt-1 flex items-center gap-1 text-[12.5px] text-amber-700 dark:text-amber-300">
                       <AlertTriangle className="h-3 w-3" />
                       Chưa có gói tập đang hoạt động.
                     </p>
@@ -640,7 +640,7 @@ export function QuickCheckinTab({
                 <button
                   type="button"
                   onClick={() => setCheckinDate(todayStr)}
-                  className={`rounded-lg px-2 py-0.5 text-[10.5px] font-bold transition-colors ${
+                  className={`rounded-lg px-2 py-0.5 text-[12px] font-bold transition-colors ${
                     checkinDate === todayStr
                       ? 'bg-[#0D6EFD] text-white'
                       : 'bg-[#F3F6FA] text-[#64748B] hover:text-[#1E293B] dark:bg-slate-800 dark:text-slate-300'
@@ -651,7 +651,7 @@ export function QuickCheckinTab({
                 <button
                   type="button"
                   onClick={() => setCheckinDate(yesterdayStr)}
-                  className={`rounded-lg px-2 py-0.5 text-[10.5px] font-bold transition-colors ${
+                  className={`rounded-lg px-2 py-0.5 text-[12px] font-bold transition-colors ${
                     checkinDate === yesterdayStr
                       ? 'bg-[#0D6EFD] text-white'
                       : 'bg-[#F3F6FA] text-[#64748B] hover:text-[#1E293B] dark:bg-slate-800 dark:text-slate-300'
@@ -711,7 +711,7 @@ export function QuickCheckinTab({
                 ))}
               </select>
               {coachError && (
-                <p className="mt-1 flex items-center gap-1 text-[11px] font-semibold text-rose-600 dark:text-rose-400">
+                <p className="mt-1 flex items-center gap-1 text-[12.5px] font-semibold text-rose-600 dark:text-rose-400">
                   <AlertCircle className="h-3 w-3 shrink-0" />
                   <span>{coachError}</span>
                 </p>
@@ -738,7 +738,7 @@ export function QuickCheckinTab({
                     key={st}
                     type="button"
                     onClick={() => setStatus(st)}
-                    className={`rounded-xl border px-2 py-2 text-[11.5px] font-bold transition-colors ${
+                    className={`rounded-xl border px-2 py-2 text-[12.5px] font-bold transition-colors ${
                       active
                         ? activeClass
                         : 'border-[#DCE4F0] bg-white text-[#64748B] hover:bg-[#F8FAFC] dark:border-slate-700 dark:bg-slate-950 dark:text-slate-400'
@@ -780,7 +780,7 @@ export function QuickCheckinTab({
               <>
                 <UserCheck className="h-4 w-4" />
                 <span>Lưu Check-in</span>
-                <span className="ml-1 rounded bg-white/20 px-1.5 py-0.5 font-mono text-[10px]">
+                <span className="ml-1 rounded bg-white/20 px-1.5 py-0.5 font-mono text-[12px]">
                   Ctrl+Enter
                 </span>
               </>
@@ -799,7 +799,7 @@ export function QuickCheckinTab({
             </h2>
 
             {/* 2-option Filter Toggle */}
-            <div className="flex rounded-lg bg-[#F3F6FA] p-0.5 text-[11px] dark:bg-slate-950">
+            <div className="flex rounded-lg bg-[#F3F6FA] p-0.5 text-[12.5px] dark:bg-slate-950">
               <button
                 type="button"
                 onClick={() => setRightFilter('recent')}
@@ -851,7 +851,7 @@ export function QuickCheckinTab({
                   ? 'Chưa có lượt check-in nào được ghi nhận.'
                   : `Chưa có lượt check-in nào cho ngày ${formatYmdToDmy(checkinDate)}.`}
               </p>
-              <p className="mt-0.5 text-[11px] text-slate-400">
+              <p className="mt-0.5 text-[12.5px] text-slate-400">
                 Nhập thông tin bên trái và nhấn Lưu Check-in (Ctrl+Enter).
               </p>
             </div>
@@ -873,7 +873,7 @@ export function QuickCheckinTab({
                           {item.customerName}
                         </span>
                         <span
-                          className={`rounded-full px-2 py-0.5 text-[10px] font-bold ${
+                          className={`rounded-full px-2 py-0.5 text-[12px] font-bold ${
                             item.kind === 'trial'
                               ? 'bg-amber-100 text-amber-800 dark:bg-amber-950/70 dark:text-amber-300'
                               : 'bg-blue-100 text-blue-700 dark:bg-blue-950/70 dark:text-blue-300'
@@ -883,34 +883,34 @@ export function QuickCheckinTab({
                         </span>
                         {cleanPkg && (
                           <span
-                            className={`rounded-full px-2 py-0.5 text-[10px] font-bold ${getPackagePillClass(cleanPkg)}`}
+                            className={`rounded-full px-2 py-0.5 text-[12px] font-bold ${getPackagePillClass(cleanPkg)}`}
                           >
                             {cleanPkg}
                           </span>
                         )}
                         {item.memberCode && (
-                          <span className="font-mono text-[10.5px] font-semibold text-[#64748B] dark:text-slate-400">
+                          <span className="font-mono text-[12px] font-semibold text-[#64748B] dark:text-slate-400">
                             {item.memberCode}
                           </span>
                         )}
                       </div>
 
-                      <div className="mt-1 flex flex-wrap items-center gap-x-2 gap-y-0.5 text-[11px] text-[#475569] dark:text-slate-400">
+                      <div className="mt-1 flex flex-wrap items-center gap-x-2 gap-y-0.5 text-[12.5px] text-[#475569] dark:text-slate-400">
                         <span className="inline-flex items-center gap-1 font-mono font-semibold text-[#1E293B] dark:text-slate-200">
                           <Calendar className="h-3 w-3 text-[#1677FF]" />
                           {formatYmdToDmy(item.checkinDate)}
                         </span>
-                        <span className="rounded bg-[#EEF5FF] px-1.5 py-0 font-mono text-[10.5px] font-bold text-[#0D6EFD] dark:bg-sky-950/70 dark:text-sky-300">
+                        <span className="rounded bg-[#EEF5FF] px-1.5 py-0 font-mono text-[12px] font-bold text-[#0D6EFD] dark:bg-sky-950/70 dark:text-sky-300">
                           {item.timeSlot}
                         </span>
                         <span className="font-medium">{item.coachName}</span>
-                        <span className="text-[10.5px] text-slate-400">
+                        <span className="text-[12px] text-slate-400">
                           · {formatRelativeTime(item.createdAt)}
                         </span>
                       </div>
 
                       {cleanNote && (
-                        <p className="mt-0.5 truncate text-[11px] text-[#64748B] italic dark:text-slate-400">
+                        <p className="mt-0.5 truncate text-[12.5px] text-[#64748B] italic dark:text-slate-400">
                           &ldquo;{cleanNote}&rdquo;
                         </p>
                       )}
@@ -924,7 +924,7 @@ export function QuickCheckinTab({
                           void handleInlineStatusChange(item, e.target.value as QuickCheckinStatus)
                         }
                         title="Đổi trạng thái nhanh"
-                        className={`cursor-pointer rounded-lg border px-2 py-1 text-[11px] font-bold focus:outline-none ${getStatusBadgeClass(displayStatus)}`}
+                        className={`cursor-pointer rounded-lg border px-2 py-1 text-[12.5px] font-bold focus:outline-none ${getStatusBadgeClass(displayStatus)}`}
                       >
                         {displayStatus === 'Dời lịch' && (
                           <option value="Dời lịch" disabled>

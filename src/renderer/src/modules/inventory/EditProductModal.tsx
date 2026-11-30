@@ -79,7 +79,7 @@ export function EditProductModal({
               className="hw-input font-mono font-bold tabular-nums"
             />
             {product.unitsPerCase > 1 && (
-              <p className="mt-1 text-[11px] text-[#64748B] dark:text-slate-400">
+              <p className="mt-1 text-[12.5px] text-[#64748B] dark:text-slate-400">
                 Quy cách {product.unitsPerCase} {product.unitLabel}/{product.importUnitLabel} → Giá vốn/
                 {product.unitLabel}: <strong className="font-mono">{formatVnd(unitCostPreview)}</strong>
               </p>

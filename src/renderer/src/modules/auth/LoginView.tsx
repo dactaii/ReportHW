@@ -118,7 +118,7 @@ export function LoginView({
                 <Database className="h-3.5 w-3.5 text-[#0D6EFD] dark:text-sky-400" />
                 <span>Cấu hình máy chủ Supabase</span>
               </div>
-              <p className="mt-1 text-[11px] leading-relaxed text-sky-800/90 dark:text-sky-300/90">
+              <p className="mt-1 text-[12.5px] leading-relaxed text-sky-800/90 dark:text-sky-300/90">
                 Nhập <strong>Project URL</strong> và <strong>Anon Key</strong> từ Supabase Project
                 Settings → API (xem file <code>SUPABASE_SETUP.md</code>).
               </p>
@@ -276,7 +276,7 @@ export function LoginView({
               )}
             </button>
 
-            <div className="flex items-center justify-between pt-2 text-[11px] text-[#64748B] dark:text-slate-400">
+            <div className="flex items-center justify-between pt-2 text-[12.5px] text-[#64748B] dark:text-slate-400">
               <span>Phiên đăng nhập được mã hóa tự động</span>
               <button
                 type="button"
@@ -293,7 +293,7 @@ export function LoginView({
           </form>
         )}
 
-        <div className="mt-6 border-t border-[#EEF2F7] pt-3 text-center text-[10.5px] text-slate-400 dark:border-slate-800 dark:text-slate-500">
+        <div className="mt-6 border-t border-[#EEF2F7] pt-3 text-center text-[12px] text-slate-400 dark:border-slate-800 dark:text-slate-500">
           HW Manager Desktop v{appVersion} · Bảo mật phân quyền Quản lý &amp; Lễ tân
         </div>
       </div>

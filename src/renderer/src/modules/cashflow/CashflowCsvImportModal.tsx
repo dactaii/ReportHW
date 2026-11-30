@@ -170,7 +170,7 @@ export function CashflowCsvImportModal({
               <h2 className="text-sm font-bold text-[#1E293B] dark:text-slate-100">
                 Nhập sổ Chi &amp; Thu cũ từ CSV (Admin)
               </h2>
-              <p className="text-[11px] text-[#64748B] dark:text-slate-400">
+              <p className="text-[12.5px] text-[#64748B] dark:text-slate-400">
                 Hỗ trợ tự động cả bảng gộp (Tháng 9–11 / Export App) và bảng 2 cột trái-phải cũ (Tháng 6–8)
               </p>
             </div>
@@ -192,7 +192,7 @@ export function CashflowCsvImportModal({
             <span className="mt-2 font-semibold text-[#1E293B] dark:text-slate-100">
               Chọn 1 hoặc nhiều file CSV (Phiếu_chi_Tháng_6..11.csv)
             </span>
-            <span className="mt-0.5 text-[11px] text-[#64748B] dark:text-slate-400">
+            <span className="mt-0.5 text-[12.5px] text-[#64748B] dark:text-slate-400">
               Hệ thống tự bỏ qua dòng tổng kết, đọc đúng số khoa học (5.0537e+07) và tự phân loại danh mục
             </span>
             <input
@@ -229,7 +229,7 @@ export function CashflowCsvImportModal({
                         {f.fileName}
                       </span>
                       {rep && (
-                        <span className="rounded-full bg-[#EEF5FF] px-2 py-0.5 text-[10px] font-semibold text-[#0D6EFD] dark:bg-sky-950/60 dark:text-sky-300">
+                        <span className="rounded-full bg-[#EEF5FF] px-2 py-0.5 text-[12px] font-semibold text-[#0D6EFD] dark:bg-sky-950/60 dark:text-sky-300">
                           {formatBadge} · {rep.rowCount} dòng
                         </span>
                       )}
@@ -317,7 +317,7 @@ export function CashflowCsvImportModal({
             <>
               <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-4">
                 <div className="rounded-xl border border-emerald-200/80 bg-emerald-50/70 px-3 py-2 dark:border-emerald-900/60 dark:bg-emerald-950/30">
-                  <div className="text-[10.5px] font-bold uppercase text-emerald-700 dark:text-emerald-400">
+                  <div className="text-[12px] font-bold uppercase text-emerald-700 dark:text-emerald-400">
                     Tổng Thu ({preview.incomeCount})
                   </div>
                   <div className="mt-0.5 font-mono text-sm font-extrabold text-emerald-700 tabular-nums dark:text-emerald-300">
@@ -325,7 +325,7 @@ export function CashflowCsvImportModal({
                   </div>
                 </div>
                 <div className="rounded-xl border border-rose-200/80 bg-rose-50/70 px-3 py-2 dark:border-rose-900/60 dark:bg-rose-950/30">
-                  <div className="text-[10.5px] font-bold uppercase text-rose-700 dark:text-rose-400">
+                  <div className="text-[12px] font-bold uppercase text-rose-700 dark:text-rose-400">
                     Tổng Chi ({preview.expenseCount})
                   </div>
                   <div className="mt-0.5 font-mono text-sm font-extrabold text-rose-700 tabular-nums dark:text-rose-300">
@@ -333,7 +333,7 @@ export function CashflowCsvImportModal({
                   </div>
                 </div>
                 <div className="rounded-xl border border-blue-200/80 bg-blue-50/70 px-3 py-2 dark:border-blue-900/60 dark:bg-blue-950/30">
-                  <div className="text-[10.5px] font-bold uppercase text-blue-700 dark:text-blue-400">
+                  <div className="text-[12px] font-bold uppercase text-blue-700 dark:text-blue-400">
                     Doanh thu thuần
                   </div>
                   <div className="mt-0.5 font-mono text-sm font-extrabold text-blue-700 tabular-nums dark:text-blue-300">
@@ -341,7 +341,7 @@ export function CashflowCsvImportModal({
                   </div>
                 </div>
                 <div className="rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 dark:border-slate-800 dark:bg-slate-900">
-                  <div className="text-[10.5px] font-bold uppercase text-slate-600 dark:text-slate-400">
+                  <div className="text-[12px] font-bold uppercase text-slate-600 dark:text-slate-400">
                     Tổng số phiếu / Trùng
                   </div>
                   <div className="mt-0.5 font-mono text-sm font-extrabold text-[#1E293B] dark:text-slate-100">
@@ -370,8 +370,8 @@ export function CashflowCsvImportModal({
               {previewRows.length > 0 && (
                 <div className="overflow-hidden rounded-xl border border-[#E6ECF5] dark:border-slate-800">
                   <div className="max-h-60 overflow-auto">
-                    <table className="w-full border-collapse text-left text-[11.5px]">
-                      <thead className="sticky top-0 bg-[#F8FAFC] text-[10.5px] font-bold uppercase text-[#64748B] dark:bg-slate-900 dark:text-slate-400">
+                    <table className="w-full border-collapse text-left text-[12.5px]">
+                      <thead className="sticky top-0 bg-[#F8FAFC] text-[12px] font-bold uppercase text-[#64748B] dark:bg-slate-900 dark:text-slate-400">
                         <tr>
                           <th className="px-3 py-2">Ngày</th>
                           <th className="px-3 py-2">Loại</th>
@@ -394,7 +394,7 @@ export function CashflowCsvImportModal({
                             <td className="px-3 py-1.5 font-mono">{formatYmdToDmy(row.entryDate)}</td>
                             <td className="px-3 py-1.5">
                               <span
-                                className={`rounded-full px-1.5 py-0.5 text-[10px] font-bold ${
+                                className={`rounded-full px-1.5 py-0.5 text-[12px] font-bold ${
                                   row.entryType === 'Thu'
                                     ? 'bg-emerald-100 text-emerald-700 dark:bg-emerald-950 dark:text-emerald-300'
                                     : 'bg-rose-100 text-rose-700 dark:bg-rose-950 dark:text-rose-300'
@@ -414,11 +414,11 @@ export function CashflowCsvImportModal({
                             </td>
                             <td className="px-3 py-1.5">
                               {row.isDuplicate ? (
-                                <span className="text-[10.5px] font-semibold text-amber-600 dark:text-amber-400">
+                                <span className="text-[12px] font-semibold text-amber-600 dark:text-amber-400">
                                   Trùng lặp
                                 </span>
                               ) : (
-                                <span className="inline-flex items-center gap-1 text-[10.5px] font-semibold text-emerald-600 dark:text-emerald-400">
+                                <span className="inline-flex items-center gap-1 text-[12px] font-semibold text-emerald-600 dark:text-emerald-400">
                                   <CheckCircle2 className="h-3 w-3" /> Hợp lệ
                                 </span>
                               )}
@@ -429,7 +429,7 @@ export function CashflowCsvImportModal({
                     </table>
                   </div>
                   {preview.entries.length > 50 && (
-                    <div className="border-t border-[#EEF2F7] bg-[#F8FAFC] px-3 py-1.5 text-center text-[11px] text-[#64748B] dark:border-slate-800 dark:bg-slate-900">
+                    <div className="border-t border-[#EEF2F7] bg-[#F8FAFC] px-3 py-1.5 text-center text-[12.5px] text-[#64748B] dark:border-slate-800 dark:bg-slate-900">
                       Đang hiển thị 50 / {preview.entries.length} dòng đầu tiên.
                     </div>
                   )}
@@ -441,7 +441,7 @@ export function CashflowCsvImportModal({
 
         {/* Footer */}
         <div className="flex shrink-0 items-center justify-between border-t border-[#EEF2F7] bg-[#F8FAFC] px-5 py-3 dark:border-slate-800 dark:bg-slate-900/80">
-          <span className="text-[11px] text-[#64748B] dark:text-slate-400">
+          <span className="text-[12.5px] text-[#64748B] dark:text-slate-400">
             Dữ liệu sẽ được chèn trực tiếp vào bảng <code>cashflow_entries</code> trên Supabase.
           </span>
           <div className="flex items-center gap-2">

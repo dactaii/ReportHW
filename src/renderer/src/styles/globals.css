@@ -5,6 +5,7 @@
 @layer base {
   :root {
     color-scheme: light;
+    font-size: 17.5px;
   }
 
   .dark {
@@ -55,31 +56,31 @@
   }
 
   .hw-section-title {
-    @apply text-[11px] font-bold uppercase tracking-wider text-[#64748B] dark:text-slate-400;
+    @apply text-xs font-bold uppercase tracking-wider text-[#64748B] dark:text-slate-400;
   }
 
   .hw-input {
-    @apply w-full rounded-xl border border-[#DCE4F0] bg-white px-3 py-1.5 text-[13px] text-[#1E293B] placeholder:text-slate-400 transition-colors duration-150 focus:border-[#1677FF] focus:outline-none dark:border-slate-700 dark:bg-slate-950 dark:text-slate-100 dark:placeholder:text-slate-500 dark:focus:border-sky-400;
+    @apply w-full rounded-xl border border-[#DCE4F0] bg-white px-3 py-1.5 text-sm text-[#1E293B] placeholder:text-slate-400 transition-colors duration-150 focus:border-[#1677FF] focus:outline-none dark:border-slate-700 dark:bg-slate-950 dark:text-slate-100 dark:placeholder:text-slate-500 dark:focus:border-sky-400;
   }
 
   .hw-btn-primary {
     background: linear-gradient(90deg, #1677ff 0%, #0d6efd 100%);
-    @apply inline-flex items-center justify-center gap-1.5 rounded-xl px-3.5 py-1.5 text-[13px] font-semibold text-white shadow-[0_2px_8px_rgba(13,110,253,0.24)] transition-opacity duration-150 hover:opacity-95 disabled:cursor-not-allowed disabled:opacity-50;
+    @apply inline-flex items-center justify-center gap-1.5 rounded-xl px-3.5 py-1.5 text-sm font-semibold text-white shadow-[0_2px_8px_rgba(13,110,253,0.24)] transition-opacity duration-150 hover:opacity-95 disabled:cursor-not-allowed disabled:opacity-50;
   }
 
   .hw-btn-emerald {
-    @apply inline-flex items-center justify-center gap-1.5 rounded-xl bg-[#10B981] px-3.5 py-1.5 text-[13px] font-semibold text-white shadow-[0_2px_8px_rgba(16,185,129,0.22)] transition-colors duration-150 hover:bg-emerald-600 disabled:cursor-not-allowed disabled:opacity-50;
+    @apply inline-flex items-center justify-center gap-1.5 rounded-xl bg-[#10B981] px-3.5 py-1.5 text-sm font-semibold text-white shadow-[0_2px_8px_rgba(16,185,129,0.22)] transition-colors duration-150 hover:bg-emerald-600 disabled:cursor-not-allowed disabled:opacity-50;
   }
 
   .hw-btn-secondary {
-    @apply inline-flex items-center justify-center gap-1.5 rounded-xl border border-[#DCE4F0] bg-white px-3 py-1.5 text-[13px] font-medium text-[#1E293B] transition-colors duration-150 hover:border-[#B8C7E0] hover:bg-[#F8FAFC] disabled:cursor-not-allowed disabled:opacity-50 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-200 dark:hover:bg-slate-800;
+    @apply inline-flex items-center justify-center gap-1.5 rounded-xl border border-[#DCE4F0] bg-white px-3 py-1.5 text-sm font-medium text-[#1E293B] transition-colors duration-150 hover:border-[#B8C7E0] hover:bg-[#F8FAFC] disabled:cursor-not-allowed disabled:opacity-50 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-200 dark:hover:bg-slate-800;
   }
 
   .hw-btn-danger {
-    @apply inline-flex items-center justify-center gap-1.5 rounded-xl border border-rose-200 bg-rose-50 px-3 py-1.5 text-[13px] font-semibold text-rose-700 transition-colors duration-150 hover:bg-rose-100 disabled:cursor-not-allowed disabled:opacity-50 dark:border-rose-900/60 dark:bg-rose-950/40 dark:text-rose-300 dark:hover:bg-rose-950/70;
+    @apply inline-flex items-center justify-center gap-1.5 rounded-xl border border-rose-200 bg-rose-50 px-3 py-1.5 text-sm font-semibold text-rose-700 transition-colors duration-150 hover:bg-rose-100 disabled:cursor-not-allowed disabled:opacity-50 dark:border-rose-900/60 dark:bg-rose-950/40 dark:text-rose-300 dark:hover:bg-rose-950/70;
   }
 
   .hw-kbd {
-    @apply inline-flex items-center rounded-md border border-slate-200 bg-slate-100 px-1.5 py-0.5 font-mono text-[10px] font-medium text-slate-600 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-400;
+    @apply inline-flex items-center rounded-md border border-slate-200 bg-slate-100 px-1.5 py-0.5 font-mono text-xs font-medium text-slate-600 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-400;
   }
 }

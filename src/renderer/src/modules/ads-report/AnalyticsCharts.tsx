@@ -83,7 +83,7 @@ export function AppointmentGaugeCard({
           <button
             type="button"
             onClick={() => onSelectFilter('all')}
-            className="rounded-lg bg-[#EEF5FF] px-2 py-1 text-[11px] font-semibold text-[#0D6EFD] transition-colors duration-150 hover:bg-[#DCEBFF] dark:bg-sky-950 dark:text-sky-300"
+            className="rounded-lg bg-[#EEF5FF] px-2 py-1 text-[12.5px] font-semibold text-[#0D6EFD] transition-colors duration-150 hover:bg-[#DCEBFF] dark:bg-sky-950 dark:text-sky-300"
           >
             Bỏ lọc
           </button>
@@ -166,7 +166,7 @@ export function AppointmentGaugeCard({
             x={cx}
             y={cy - 10}
             textAnchor="middle"
-            className="fill-[#64748B] text-[11px] font-medium dark:fill-slate-400"
+            className="fill-[#64748B] text-[12.5px] font-medium dark:fill-slate-400"
           >
             {hoveredSegment ? hoveredSegment.label : 'Tổng cộng'}
           </text>
@@ -186,7 +186,7 @@ export function AppointmentGaugeCard({
             x={cx}
             y={cy + 31}
             textAnchor="middle"
-            className="fill-[#64748B] text-[10.5px] dark:fill-slate-400"
+            className="fill-[#64748B] text-[12px] dark:fill-slate-400"
           >
             {hoveredSegment ? `${hoveredSegment.count} khách` : `${total} khách hàng`}
           </text>
@@ -259,7 +259,7 @@ export function AdsSourceBarChartCard({
             Phân bổ khách theo Nguồn Ads
           </h3>
           {/* Blue-toned Stacked Legend Row (matching reference screenshot) */}
-          <div className="mt-1.5 flex flex-wrap items-center gap-3 text-[11px] text-[#64748B] dark:text-slate-400">
+          <div className="mt-1.5 flex flex-wrap items-center gap-3 text-[12.5px] text-[#64748B] dark:text-slate-400">
             <span className="inline-flex items-center gap-1.5">
               <span className="h-2.5 w-2.5 rounded-[3px] bg-[#0B5ED7]" />
               Đã hẹn đến tập
@@ -283,7 +283,7 @@ export function AdsSourceBarChartCard({
               ? `Đang lọc: ${selectedAdsSource} — Nhấn để hiện tất cả`
               : 'Nhấn vào cột bất kỳ để lọc theo Nguồn Ads'
           }
-          className={`flex h-7 items-center gap-1 rounded-lg px-2 text-[11px] font-semibold transition-colors duration-150 ${
+          className={`flex h-7 items-center gap-1 rounded-lg px-2 text-[12.5px] font-semibold transition-colors duration-150 ${
             selectedAdsSource !== 'all'
               ? 'bg-[#EEF5FF] text-[#0D6EFD] dark:bg-sky-950 dark:text-sky-300'
               : 'text-slate-400 hover:bg-[#F3F6FA] hover:text-slate-700 dark:hover:bg-slate-800'
@@ -301,7 +301,7 @@ export function AdsSourceBarChartCard({
             {hoveredBar.matchedMarker ? `${hoveredBar.matchedMarker} ` : ''}
             {hoveredBar.adName}
           </p>
-          <div className="mt-1 flex items-center gap-2.5 text-[11px] text-[#64748B] dark:text-slate-300">
+          <div className="mt-1 flex items-center gap-2.5 text-[12.5px] text-[#64748B] dark:text-slate-300">
             <span>
               Tổng: <strong className="text-[#1E293B] dark:text-white">{hoveredBar.total}</strong>
             </span>
@@ -321,7 +321,7 @@ export function AdsSourceBarChartCard({
           <p className="text-xs font-semibold text-[#475569] dark:text-slate-300">
             Chưa có thống kê Nguồn Ads
           </p>
-          <p className="mt-0.5 text-[11px] text-[#64748B] dark:text-slate-500">
+          <p className="mt-0.5 text-[12.5px] text-[#64748B] dark:text-slate-500">
             Biểu đồ cột xanh phân bổ theo bài quảng cáo sẽ hiển thị ngay sau khi quét hội thoại.
           </p>
         </div>
