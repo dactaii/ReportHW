@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import {
+  AlertCircle,
   AlertTriangle,
   Calendar,
   Clock,
@@ -16,6 +17,7 @@ import {
   addDaysToYmd,
   FIXED_TIME_SLOTS,
   formatYmdToDmy,
+  getPackageCategory,
   getVnTodayDateString,
   mapTrialDbToDisplayStatus,
   mapUnifiedStatusToTrialDb,
@@ -45,25 +47,52 @@ function formatRelativeTime(isoString: string): string {
   return `${hh}:${mm}`
 }
 
+function getPackagePillClass(packageType?: string | null): string {
+  const cat = getPackageCategory(packageType)
+  if (cat === 'challenge') {
+    return 'bg-emerald-100 text-emerald-800 dark:bg-emerald-950/70 dark:text-emerald-300'
+  }
+  if (cat === 'time') {
+    return 'bg-sky-100 text-sky-800 dark:bg-sky-950/70 dark:text-sky-300'
+  }
+  return 'bg-amber-100 text-amber-800 dark:bg-amber-950/70 dark:text-amber-300'
+}
+
+function extractCleanPackageType(packageLabel?: string | null): string | null {
+  if (!packageLabel) return null
+  const parts = packageLabel.split('·').map((s) => s.trim())
+  const candidate = parts.length > 1 ? parts[parts.length - 1] : parts[0]
+  if (!candidate || candidate === 'Tập luyện hội viên' || candidate.startsWith('Trial')) {
+    return null
+  }
+  return candidate
+}
+
 function getDisplayStatus(item: UnifiedCheckinHistoryItem): {
-  status: QuickCheckinStatus
+  status: QuickCheckinStatus | 'Dời lịch'
   cleanNote: string | null
 } {
   if (item.kind === 'trial') {
     return mapTrialDbToDisplayStatus(item.status, item.notes)
   }
+  if (item.status === 'Dời lịch') {
+    return { status: 'Dời lịch', cleanNote: item.notes }
+  }
   const s: QuickCheckinStatus =
-    item.status === 'Dời lịch'
-      ? 'Dời lịch'
+    item.status === 'Chưa tới'
+      ? 'Chưa tới'
       : item.status === 'Vắng'
         ? 'Vắng'
         : 'Đi đúng giờ'
   return { status: s, cleanNote: item.notes }
 }
 
-function getStatusBadgeClass(status: QuickCheckinStatus): string {
+function getStatusBadgeClass(status: QuickCheckinStatus | 'Dời lịch'): string {
   if (status === 'Đi đúng giờ') {
     return 'border-emerald-200 bg-emerald-50 text-emerald-700 dark:border-emerald-900/60 dark:bg-emerald-950/50 dark:text-emerald-300'
+  }
+  if (status === 'Chưa tới') {
+    return 'border-sky-200 bg-sky-50 text-sky-700 dark:border-sky-900/60 dark:bg-sky-950/50 dark:text-sky-300'
   }
   if (status === 'Dời lịch') {
     return 'border-amber-200 bg-amber-50 text-amber-700 dark:border-amber-900/60 dark:bg-amber-950/50 dark:text-amber-300'
@@ -103,10 +132,12 @@ export function QuickCheckinTab({
   const [selectedMember, setSelectedMember] = useState<MemberWithActivePackage | null>(null)
   const [trialName, setTrialName] = useState('')
 
-  // Sticky batch-entry fields (default Ngày tập = Hôm qua for retrospective camera review)
-  const [checkinDate, setCheckinDate] = useState(prefillDate ?? yesterdayStr)
+  // Default Ngày tập = Today (Hôm nay, UTC+7); sticky across consecutive check-ins
+  const [checkinDate, setCheckinDate] = useState(prefillDate ?? todayStr)
   const [timeSlot, setTimeSlot] = useState<TimeSlot>(prefillSlot ?? '17:15 - 18:30')
-  const [coachName, setCoachName] = useState(coaches[0]?.name ?? 'HLV Việt')
+  // Never pre-select a default coach — must be explicitly chosen
+  const [coachName, setCoachName] = useState('')
+  const [coachError, setCoachError] = useState<string | null>(null)
   const [status, setStatus] = useState<QuickCheckinStatus>('Đi đúng giờ')
   const [notes, setNotes] = useState('')
   const [submitting, setSubmitting] = useState(false)
@@ -125,12 +156,6 @@ export function QuickCheckinTab({
       onClearPrefill()
     }
   }, [prefillDate, prefillSlot, onClearPrefill])
-
-  useEffect(() => {
-    if (coaches.length > 0 && !coaches.some((c) => c.name === coachName)) {
-      setCoachName(coaches[0].name)
-    }
-  }, [coaches, coachName])
 
   const loadRightList = useCallback(async () => {
     setLoadingList(true)
@@ -185,6 +210,12 @@ export function QuickCheckinTab({
   const submitCheckin = useCallback(async () => {
     if (submitting) return
 
+    if (!coachName.trim()) {
+      setCoachError('Vui lòng chọn HLV phụ trách')
+      return
+    }
+    setCoachError(null)
+
     if (customerType === 'member') {
       if (!selectedMember) {
         onNotify('info', 'Chưa chọn hội viên', 'Vui lòng tìm và chọn hội viên trước khi lưu.')
@@ -199,10 +230,7 @@ export function QuickCheckinTab({
           checkinDate,
           timeSlot,
           arrivalTime: null,
-          serviceContent:
-            selectedMember.activePackage?.serviceType === 'PT 1:1'
-              ? 'Tập PT 1:1'
-              : 'Tập luyện hội viên',
+          serviceContent: 'Tập luyện hội viên',
           coachName,
           status,
           notes: notes.trim() || undefined
@@ -363,11 +391,11 @@ export function QuickCheckinTab({
   }, [listSearch, recentItems])
 
   const pkg = selectedMember?.activePackage ?? null
-  const canSubmit = customerType === 'member' ? Boolean(selectedMember) : Boolean(trialName.trim())
+  const hasCustomer = customerType === 'member' ? Boolean(selectedMember) : Boolean(trialName.trim())
 
   return (
     <div className="grid h-full min-h-0 grid-cols-1 gap-3.5 overflow-hidden lg:grid-cols-12">
-      {/* Left Card: Unified & Streamlined Retrospective Check-in Form */}
+      {/* Left Card: Unified & Streamlined Check-in Form */}
       <section className="hw-card flex min-h-0 flex-col overflow-hidden lg:col-span-5">
         <div className="border-b border-[#EEF2F7] px-4 py-3 dark:border-slate-800">
           {/* 1. Loại khách (Hội viên | Khách Trial) */}
@@ -455,8 +483,13 @@ export function QuickCheckinTab({
                           onMouseDown={() => {
                             setSelectedMember(m)
                             setMemberQuery(`${m.memberCode} — ${m.fullName}`)
-                            if (m.activePackage?.coachName) {
+                            // Only pre-fill coach if it belongs to active selectable coaches
+                            if (
+                              m.activePackage?.coachName &&
+                              coaches.some((c) => c.name === m.activePackage?.coachName)
+                            ) {
                               setCoachName(m.activePackage.coachName)
+                              setCoachError(null)
                             }
                             setDropdownOpen(false)
                           }}
@@ -471,9 +504,6 @@ export function QuickCheckinTab({
                             </p>
                             <p className="truncate text-[10.5px] text-[#64748B] dark:text-slate-400">
                               {m.phone || 'Chưa có SĐT'}
-                              {m.activePackage
-                                ? ` · ${m.activePackage.serviceType} (${m.activePackage.packageType})`
-                                : ' · Chưa có gói'}
                             </p>
                           </div>
                           {m.activePackage && (
@@ -481,14 +511,14 @@ export function QuickCheckinTab({
                               className={`shrink-0 rounded-full px-2 py-0.5 text-[10px] font-bold ${
                                 m.activePackage.isExpired
                                   ? 'bg-rose-100 text-rose-700 dark:bg-rose-950/60 dark:text-rose-300'
-                                  : m.activePackage.isLowSessions || m.activePackage.isExpiringSoon
-                                    ? 'bg-amber-100 text-amber-700 dark:bg-amber-950/60 dark:text-amber-300'
-                                    : 'bg-emerald-100 text-emerald-700 dark:bg-emerald-950/60 dark:text-emerald-300'
+                                  : getPackagePillClass(m.activePackage.packageType)
                               }`}
                             >
-                              {m.activePackage.isUnlimited
-                                ? 'Không GH'
-                                : `Còn ${m.activePackage.remainingSessions ?? 0} buổi`}
+                              {m.activePackage.packageType}
+                              {!m.activePackage.isUnlimited &&
+                              m.activePackage.remainingSessions !== null
+                                ? ` · còn ${m.activePackage.remainingSessions}/${m.activePackage.totalSessions ?? 0}`
+                                : ''}
                             </span>
                           )}
                         </button>
@@ -523,27 +553,23 @@ export function QuickCheckinTab({
                         className={`shrink-0 rounded-full px-2 py-0.5 text-[10px] font-bold ${
                           pkg.isExpired
                             ? 'bg-rose-600 text-white'
-                            : pkg.isLowSessions || pkg.isExpiringSoon
-                              ? 'bg-amber-500 text-white'
-                              : 'bg-emerald-600 text-white'
+                            : getPackagePillClass(pkg.packageType)
                         }`}
                       >
+                        {pkg.packageType}
                         {pkg.isExpired
-                          ? 'Hết hạn / Hết buổi'
-                          : pkg.isLowSessions
-                            ? `Còn ${pkg.remainingSessions} buổi`
-                            : pkg.isExpiringSoon
-                              ? 'Sắp hết hạn'
-                              : pkg.isUnlimited
-                                ? 'Không giới hạn'
-                                : `Còn ${pkg.remainingSessions}/${pkg.totalSessions} buổi`}
+                          ? ' · Hết hạn'
+                          : pkg.isUnlimited
+                            ? ' · Không GH'
+                            : ` · còn ${pkg.remainingSessions ?? 0}/${pkg.totalSessions ?? 0} buổi`}
                       </span>
                     )}
                   </div>
                   {pkg ? (
                     <p className="mt-1 text-[11px] text-[#64748B] dark:text-slate-400">
-                      {pkg.serviceType} · {pkg.packageType}
-                      {pkg.endDate ? ` · Hạn ${formatYmdToDmy(pkg.endDate)}` : ''}
+                      {pkg.endDate ? `Hạn dùng: ${formatYmdToDmy(pkg.endDate)}` : 'Không giới hạn hạn dùng'}
+                      {pkg.isLowSessions && !pkg.isExpired ? ' · Sắp hết buổi!' : ''}
+                      {pkg.isExpiringSoon && !pkg.isExpired ? ' · Sắp hết hạn!' : ''}
                     </p>
                   ) : (
                     <p className="mt-1 flex items-center gap-1 text-[11px] text-amber-700 dark:text-amber-300">
@@ -570,24 +596,13 @@ export function QuickCheckinTab({
             </div>
           )}
 
-          {/* 3. Ngày tập (with 1-click Hôm qua / Hôm nay pills — sticky across submits) */}
+          {/* 3. Ngày tập (default: Hôm nay; sticky across consecutive check-ins) */}
           <div>
             <div className="mb-1 flex items-center justify-between">
               <label className="font-semibold text-[#1E293B] dark:text-slate-300">
                 Ngày tập <span className="text-rose-500">*</span>
               </label>
               <div className="flex items-center gap-1">
-                <button
-                  type="button"
-                  onClick={() => setCheckinDate(yesterdayStr)}
-                  className={`rounded-lg px-2 py-0.5 text-[10.5px] font-bold transition-colors ${
-                    checkinDate === yesterdayStr
-                      ? 'bg-[#0D6EFD] text-white'
-                      : 'bg-[#F3F6FA] text-[#64748B] hover:text-[#1E293B] dark:bg-slate-800 dark:text-slate-300'
-                  }`}
-                >
-                  Hôm qua
-                </button>
                 <button
                   type="button"
                   onClick={() => setCheckinDate(todayStr)}
@@ -598,6 +613,17 @@ export function QuickCheckinTab({
                   }`}
                 >
                   Hôm nay
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setCheckinDate(yesterdayStr)}
+                  className={`rounded-lg px-2 py-0.5 text-[10.5px] font-bold transition-colors ${
+                    checkinDate === yesterdayStr
+                      ? 'bg-[#0D6EFD] text-white'
+                      : 'bg-[#F3F6FA] text-[#64748B] hover:text-[#1E293B] dark:bg-slate-800 dark:text-slate-300'
+                  }`}
+                >
+                  Hôm qua
                 </button>
               </div>
             </div>
@@ -610,7 +636,7 @@ export function QuickCheckinTab({
             />
           </div>
 
-          {/* 4. Khung giờ tập & 5. HLV phụ trách */}
+          {/* 4. Khung giờ tập & 5. HLV phụ trách (No default coach pre-selected) */}
           <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
             <div>
               <label className="mb-1 block font-semibold text-[#1E293B] dark:text-slate-300">
@@ -635,19 +661,31 @@ export function QuickCheckinTab({
               </label>
               <select
                 value={coachName}
-                onChange={(e) => setCoachName(e.target.value)}
-                className="hw-input text-xs"
+                onChange={(e) => {
+                  setCoachName(e.target.value)
+                  if (e.target.value) setCoachError(null)
+                }}
+                className={`hw-input text-xs ${
+                  coachError ? 'border-rose-400 focus:border-rose-500' : ''
+                }`}
               >
+                <option value="">-- Chọn HLV --</option>
                 {coaches.map((c) => (
                   <option key={c.id} value={c.name}>
                     {c.name}
                   </option>
                 ))}
               </select>
+              {coachError && (
+                <p className="mt-1 flex items-center gap-1 text-[11px] font-semibold text-rose-600 dark:text-rose-400">
+                  <AlertCircle className="h-3 w-3 shrink-0" />
+                  <span>{coachError}</span>
+                </p>
+              )}
             </div>
           </div>
 
-          {/* 6. Trạng thái Check-in (Strictly 3 clean pills) */}
+          {/* 6. Trạng thái Check-in (Strictly 3 clean pills: Đi đúng giờ, Chưa tới, Vắng) */}
           <div>
             <label className="mb-1.5 block font-semibold text-[#1E293B] dark:text-slate-300">
               Trạng thái Check-in
@@ -658,8 +696,8 @@ export function QuickCheckinTab({
                 const activeClass =
                   st === 'Đi đúng giờ'
                     ? 'border-emerald-500 bg-emerald-50 text-emerald-700 dark:border-emerald-400 dark:bg-emerald-950/60 dark:text-emerald-300'
-                    : st === 'Dời lịch'
-                      ? 'border-amber-500 bg-amber-50 text-amber-700 dark:border-amber-400 dark:bg-amber-950/60 dark:text-amber-300'
+                    : st === 'Chưa tới'
+                      ? 'border-sky-500 bg-sky-50 text-sky-700 dark:border-sky-400 dark:bg-sky-950/60 dark:text-sky-300'
                       : 'border-rose-500 bg-rose-50 text-rose-700 dark:border-rose-400 dark:bg-rose-950/60 dark:text-rose-300'
                 return (
                   <button
@@ -696,7 +734,7 @@ export function QuickCheckinTab({
           {/* 8. Submit Action */}
           <button
             type="submit"
-            disabled={submitting || !canSubmit}
+            disabled={submitting || !hasCustomer}
             className="hw-btn-primary w-full py-2.5 text-[13px]"
           >
             {submitting ? (
@@ -787,6 +825,8 @@ export function QuickCheckinTab({
             <div className="space-y-2">
               {filteredList.map((item) => {
                 const { status: displayStatus, cleanNote } = getDisplayStatus(item)
+                const cleanPkg =
+                  item.kind === 'member' ? extractCleanPackageType(item.packageLabel) : null
                 const isBusy = busyItemId === item.id
                 return (
                   <div
@@ -807,6 +847,13 @@ export function QuickCheckinTab({
                         >
                           {item.kind === 'trial' ? 'Trial' : 'Hội viên'}
                         </span>
+                        {cleanPkg && (
+                          <span
+                            className={`rounded-full px-2 py-0.5 text-[10px] font-bold ${getPackagePillClass(cleanPkg)}`}
+                          >
+                            {cleanPkg}
+                          </span>
+                        )}
                         {item.memberCode && (
                           <span className="font-mono text-[10.5px] font-semibold text-[#64748B] dark:text-slate-400">
                             {item.memberCode}
@@ -845,6 +892,11 @@ export function QuickCheckinTab({
                         title="Đổi trạng thái nhanh"
                         className={`cursor-pointer rounded-lg border px-2 py-1 text-[11px] font-bold focus:outline-none ${getStatusBadgeClass(displayStatus)}`}
                       >
+                        {displayStatus === 'Dời lịch' && (
+                          <option value="Dời lịch" disabled>
+                            Dời lịch (cũ)
+                          </option>
+                        )}
                         {QUICK_CHECKIN_STATUSES.map((st) => (
                           <option key={st} value={st}>
                             {st}

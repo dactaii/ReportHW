@@ -31,10 +31,9 @@ CREATE TABLE IF NOT EXISTS public.coaches (
 INSERT INTO public.coaches (name, is_active, display_order)
 VALUES
   ('HLV Việt', true, 1),
-  ('HLV Thắng', true, 2),
-  ('HLV Tài', true, 3),
-  ('HLV My', true, 4),
-  ('HLV Khanh', true, 5)
+  ('HLV Tài', true, 2),
+  ('HLV My', true, 3),
+  ('HLV Khanh', true, 4)
 ON CONFLICT (name) DO NOTHING;
 
 -- 1.3 Members (Strict 1 row per unique member_code)

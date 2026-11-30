@@ -3,12 +3,19 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { describe, expect, it, vi } from 'vitest'
 import {
+  computeDefaultPackageEndDate,
+  DEFAULT_COACHES,
   extractSlotStartTime,
+  filterActiveSelectableCoaches,
   FIXED_TIME_SLOTS,
   getMondayOfWeek,
+  getPackageCategory,
+  getVnTodayDateString,
   mapTimeToFixedSlot,
   mapTrialDbToDisplayStatus,
-  mapUnifiedStatusToTrialDb
+  mapUnifiedStatusToTrialDb,
+  PACKAGE_PRESETS,
+  QUICK_CHECKIN_STATUSES
 } from '@shared/checkin-constants'
 import {
   canAccessModule,
@@ -428,13 +435,55 @@ describe('SupabaseClientManager.testConnection (Publishable & Legacy Anon Keys)'
   })
 })
 
-describe('Retrospective Quick Check-in Helpers (v1.3.3)', () => {
-  it('maps unified 3-state status to trial_checkins DB constraint and decodes back cleanly without duplicate prefixes', () => {
-    const onTime = mapUnifiedStatusToTrialDb('Đi đúng giờ', '[Dời lịch] Đã tập tốt')
-    expect(onTime).toEqual({ dbStatus: 'Đã tới', evaluationNote: 'Đã tập tốt' })
+describe('Operational Refinements: Packages, Statuses & Active Coaches (v1.3.4)', () => {
+  it('defines strictly the 7 official MEMBER packages (including Challenge = 7 sessions / +14 days) with no PT 1:1', () => {
+    expect(PACKAGE_PRESETS).toHaveLength(7)
+    expect(PACKAGE_PRESETS.map((p) => p.packageType)).toEqual([
+      '1 tháng',
+      '3 tháng',
+      '6 tháng',
+      'Challenge',
+      '8 buổi',
+      '12 buổi',
+      '36 buổi'
+    ])
+    expect(PACKAGE_PRESETS.some((p) => p.label.toLowerCase().includes('pt 1:1'))).toBe(false)
+
+    const challenge = PACKAGE_PRESETS.find((p) => p.packageType === 'Challenge')
+    expect(challenge).toMatchObject({
+      label: 'Challenge (Thử thách 7 ngày)',
+      isUnlimited: false,
+      totalSessions: 7,
+      durationDays: 14,
+      category: 'challenge'
+    })
+
+    expect(computeDefaultPackageEndDate('Challenge', '2026-11-30')).toBe('2026-12-14')
+    expect(computeDefaultPackageEndDate('1 tháng', '2026-11-30')).toBe('2026-12-30')
+    expect(computeDefaultPackageEndDate('3 tháng', '2026-11-30')).toBe('2027-02-28')
+    expect(computeDefaultPackageEndDate('6 tháng', '2026-11-30')).toBe('2027-05-30')
+    expect(computeDefaultPackageEndDate('12 buổi', '2026-11-30')).toBe('')
+
+    expect(getPackageCategory('Challenge')).toBe('challenge')
+    expect(getPackageCategory('3 tháng')).toBe('time')
+    expect(getPackageCategory('12 buổi')).toBe('sessions')
+  })
+
+  it('maps unified 3-state status (Đi đúng giờ / Chưa tới / Vắng) cleanly 1-to-1 with trial_checkins DB values', () => {
+    expect(QUICK_CHECKIN_STATUSES).toEqual(['Đi đúng giờ', 'Chưa tới', 'Vắng'])
+
+    const onTime = mapUnifiedStatusToTrialDb('Đi đúng giờ', 'Tập tốt')
+    expect(onTime).toEqual({ dbStatus: 'Đã tới', evaluationNote: 'Tập tốt' })
     expect(mapTrialDbToDisplayStatus(onTime.dbStatus, onTime.evaluationNote)).toEqual({
       status: 'Đi đúng giờ',
-      cleanNote: 'Đã tập tốt'
+      cleanNote: 'Tập tốt'
+    })
+
+    const pending = mapUnifiedStatusToTrialDb('Chưa tới', 'Hẹn ca chiều')
+    expect(pending).toEqual({ dbStatus: 'Chưa tới', evaluationNote: 'Hẹn ca chiều' })
+    expect(mapTrialDbToDisplayStatus(pending.dbStatus, pending.evaluationNote)).toEqual({
+      status: 'Chưa tới',
+      cleanNote: 'Hẹn ca chiều'
     })
 
     const absent = mapUnifiedStatusToTrialDb('Vắng', 'Bận việc')
@@ -443,18 +492,22 @@ describe('Retrospective Quick Check-in Helpers (v1.3.3)', () => {
       status: 'Vắng',
       cleanNote: 'Bận việc'
     })
+  })
 
-    const resched1 = mapUnifiedStatusToTrialDb('Dời lịch', 'Sang thứ 5')
-    expect(resched1).toEqual({ dbStatus: 'Chưa tới', evaluationNote: '[Dời lịch] Sang thứ 5' })
+  it('excludes HLV Thắng from active selectable coaches and computes Today in UTC+7', () => {
+    expect(DEFAULT_COACHES).toEqual(['HLV Việt', 'HLV Tài', 'HLV My', 'HLV Khanh'])
+    expect(DEFAULT_COACHES).not.toContain('HLV Thắng')
 
-    // Applying 'Dời lịch' again should NOT duplicate the [Dời lịch] prefix
-    const resched2 = mapUnifiedStatusToTrialDb('Dời lịch', resched1.evaluationNote)
-    expect(resched2).toEqual({ dbStatus: 'Chưa tới', evaluationNote: '[Dời lịch] Sang thứ 5' })
+    const filtered = filterActiveSelectableCoaches([
+      { id: '1', name: 'HLV Việt', isActive: true },
+      { id: '2', name: 'HLV Thắng', isActive: true },
+      { id: '3', name: 'HLV Tài', isActive: true },
+      { id: '4', name: 'HLV Cũ', isActive: false }
+    ])
+    expect(filtered.map((c) => c.name)).toEqual(['HLV Việt', 'HLV Tài'])
 
-    expect(mapTrialDbToDisplayStatus(resched2.dbStatus, resched2.evaluationNote)).toEqual({
-      status: 'Dời lịch',
-      cleanNote: 'Sang thứ 5'
-    })
+    // Verify UTC+7 today string (2026-11-29T18:00:00Z = 2026-11-30 01:00 UTC+7)
+    expect(getVnTodayDateString(new Date('2026-11-29T18:00:00Z'))).toBe('2026-11-30')
   })
 
   it('merges member and trial check-ins and sorts strictly by createdAt DESC', () => {

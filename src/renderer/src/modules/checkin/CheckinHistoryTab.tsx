@@ -5,6 +5,7 @@ import {
   formatYmdToDmy,
   getVnTodayDateString,
   MEMBER_CHECKIN_STATUSES,
+  QUICK_CHECKIN_STATUSES,
   TRIAL_CHECKIN_STATUSES,
   type MemberCheckinStatus,
   type TrialCheckinStatus
@@ -313,8 +314,13 @@ export function CheckinHistoryTab({
                       onChange={(e) => void handleInlineStatusChange(item, e.target.value)}
                       className="hw-input w-32 py-1 text-[11px] font-semibold"
                     >
+                      {item.kind === 'member' && item.status === 'Dời lịch' && (
+                        <option value="Dời lịch" disabled>
+                          Dời lịch (cũ)
+                        </option>
+                      )}
                       {(item.kind === 'member'
-                        ? MEMBER_CHECKIN_STATUSES
+                        ? QUICK_CHECKIN_STATUSES
                         : TRIAL_CHECKIN_STATUSES
                       ).map((st) => (
                         <option key={st} value={st}>

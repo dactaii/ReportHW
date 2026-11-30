@@ -1,6 +1,7 @@
 import {
   addDaysToYmd,
   DEFAULT_COACHES,
+  filterActiveSelectableCoaches,
   getDaysInMonth,
   getMondayOfWeek,
   getVnTodayDateString,
@@ -96,7 +97,16 @@ export class CheckinService {
         return { success: false, errorMessage: error.message }
       }
 
-      if (!data || data.length === 0) {
+      const mapped = filterActiveSelectableCoaches(
+        (data ?? []).map((row) => ({
+          id: String(row.id),
+          name: String(row.name),
+          isActive: row.is_active !== false,
+          displayOrder: Number(row.display_order ?? 0)
+        }))
+      )
+
+      if (mapped.length === 0) {
         return {
           success: true,
           data: DEFAULT_COACHES.map((name, idx) => ({
@@ -110,12 +120,7 @@ export class CheckinService {
 
       return {
         success: true,
-        data: data.map((row) => ({
-          id: String(row.id),
-          name: String(row.name),
-          isActive: row.is_active !== false,
-          displayOrder: Number(row.display_order ?? 0)
-        }))
+        data: mapped
       }
     } catch (err) {
       return {

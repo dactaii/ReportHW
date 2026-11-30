@@ -14,13 +14,13 @@ export type TimeSlot = (typeof FIXED_TIME_SLOTS)[number]
 export const MEMBER_CHECKIN_STATUSES = [
   'Đi đúng giờ',
   'Chưa tới',
-  'Dời lịch',
-  'Vắng'
+  'Vắng',
+  'Dời lịch'
 ] as const
 
 export type MemberCheckinStatus = (typeof MEMBER_CHECKIN_STATUSES)[number]
 
-export const QUICK_CHECKIN_STATUSES = ['Đi đúng giờ', 'Dời lịch', 'Vắng'] as const
+export const QUICK_CHECKIN_STATUSES = ['Đi đúng giờ', 'Chưa tới', 'Vắng'] as const
 export type QuickCheckinStatus = (typeof QUICK_CHECKIN_STATUSES)[number]
 
 export const TRIAL_CHECKIN_STATUSES = [
@@ -31,57 +31,39 @@ export const TRIAL_CHECKIN_STATUSES = [
 
 export type TrialCheckinStatus = (typeof TRIAL_CHECKIN_STATUSES)[number]
 
-const RESCHEDULE_NOTE_PREFIX = '[Dời lịch] '
-
-export function stripReschedulePrefix(note?: string | null): string {
-  if (!note) return ''
-  return note.replace(/^(?:\[Dời lịch\]\s*)+/i, '').trim()
-}
-
 /**
- * Maps unified 3-state Quick Check-in status ('Đi đúng giờ' | 'Dời lịch' | 'Vắng')
- * into existing trial_checkins DB CHECK constraint values ('Đã tới' | 'Không tới' | 'Chưa tới').
+ * Clean 1-to-1 mapping from unified 3-state Quick Check-in status ('Đi đúng giờ' | 'Chưa tới' | 'Vắng')
+ * into existing trial_checkins DB CHECK constraint values ('Đã tới' | 'Chưa tới' | 'Không tới').
  */
 export function mapUnifiedStatusToTrialDb(
   status: QuickCheckinStatus,
   note?: string | null
 ): { dbStatus: TrialCheckinStatus; evaluationNote: string | null } {
-  const clean = stripReschedulePrefix(note)
+  const cleanNote = note?.trim() ? note.trim() : null
   if (status === 'Đi đúng giờ') {
-    return { dbStatus: 'Đã tới', evaluationNote: clean || null }
+    return { dbStatus: 'Đã tới', evaluationNote: cleanNote }
   }
   if (status === 'Vắng') {
-    return { dbStatus: 'Không tới', evaluationNote: clean || null }
+    return { dbStatus: 'Không tới', evaluationNote: cleanNote }
   }
-  // 'Dời lịch' -> store as 'Chưa tới' + '[Dời lịch] ' prefix (no duplicates)
-  return {
-    dbStatus: 'Chưa tới',
-    evaluationNote: clean ? `${RESCHEDULE_NOTE_PREFIX}${clean}` : '[Dời lịch]'
-  }
+  return { dbStatus: 'Chưa tới', evaluationNote: cleanNote }
 }
 
 /**
- * Decodes trial_checkins DB status + evaluationNote back into the unified 3-state display status
- * and cleaned note text for the Quick Check-in recent list.
+ * Decodes trial_checkins DB status back into the unified 3-state display status.
  */
 export function mapTrialDbToDisplayStatus(
   dbStatus: string,
   evaluationNote?: string | null
 ): { status: QuickCheckinStatus; cleanNote: string | null } {
-  const rawNote = evaluationNote?.trim() ?? ''
-  const hasRescheduleTag = /^\[Dời lịch\]/i.test(rawNote)
-  const clean = stripReschedulePrefix(rawNote) || null
-
-  if (hasRescheduleTag) {
-    return { status: 'Dời lịch', cleanNote: clean }
-  }
+  const cleanNote = evaluationNote?.trim() ? evaluationNote.trim() : null
   if (dbStatus === 'Đã tới' || dbStatus === 'Đi đúng giờ') {
-    return { status: 'Đi đúng giờ', cleanNote: clean }
+    return { status: 'Đi đúng giờ', cleanNote }
   }
   if (dbStatus === 'Không tới' || dbStatus === 'Vắng') {
-    return { status: 'Vắng', cleanNote: clean }
+    return { status: 'Vắng', cleanNote }
   }
-  return { status: 'Dời lịch', cleanNote: clean }
+  return { status: 'Chưa tới', cleanNote }
 }
 
 /**
@@ -93,18 +75,110 @@ export function extractSlotStartTime(timeSlot?: string | null): string {
   return match ? match[1] : ''
 }
 
+// Keep 'PT 1:1' in ServiceType for backward-compatible display of historical DB rows,
+// while all new packages created in the UI use 'MEMBER' exclusively.
 export const SERVICE_TYPES = ['MEMBER', 'PT 1:1'] as const
 export type ServiceType = (typeof SERVICE_TYPES)[number]
 
-export const PACKAGE_PRESETS = [
-  { label: 'Challenge (7 buổi)', packageType: 'Challenge', isUnlimited: false, totalSessions: 7 },
-  { label: '1 tháng (Không giới hạn)', packageType: '1 tháng', isUnlimited: true, totalSessions: null },
-  { label: '3 tháng (Không giới hạn)', packageType: '3 tháng', isUnlimited: true, totalSessions: null },
-  { label: '6 tháng (Không giới hạn)', packageType: '6 tháng', isUnlimited: true, totalSessions: null },
-  { label: '8 buổi', packageType: '8 buổi', isUnlimited: false, totalSessions: 8 },
-  { label: '12 buổi', packageType: '12 buổi', isUnlimited: false, totalSessions: 12 },
-  { label: '36 buổi', packageType: '36 buổi', isUnlimited: false, totalSessions: 36 }
+export interface OfficialPackagePreset {
+  readonly label: string
+  readonly packageType: string
+  readonly isUnlimited: boolean
+  readonly totalSessions: number | null
+  readonly durationMonths?: number
+  readonly durationDays?: number
+  readonly category: 'time' | 'challenge' | 'sessions'
+}
+
+export const PACKAGE_PRESETS: readonly OfficialPackagePreset[] = [
+  {
+    label: '1 tháng (Không giới hạn)',
+    packageType: '1 tháng',
+    isUnlimited: true,
+    totalSessions: null,
+    durationMonths: 1,
+    category: 'time'
+  },
+  {
+    label: '3 tháng (Không giới hạn)',
+    packageType: '3 tháng',
+    isUnlimited: true,
+    totalSessions: null,
+    durationMonths: 3,
+    category: 'time'
+  },
+  {
+    label: '6 tháng (Không giới hạn)',
+    packageType: '6 tháng',
+    isUnlimited: true,
+    totalSessions: null,
+    durationMonths: 6,
+    category: 'time'
+  },
+  {
+    label: 'Challenge (Thử thách 7 ngày)',
+    packageType: 'Challenge',
+    isUnlimited: false,
+    totalSessions: 7,
+    durationDays: 14,
+    category: 'challenge'
+  },
+  {
+    label: '8 buổi',
+    packageType: '8 buổi',
+    isUnlimited: false,
+    totalSessions: 8,
+    category: 'sessions'
+  },
+  {
+    label: '12 buổi',
+    packageType: '12 buổi',
+    isUnlimited: false,
+    totalSessions: 12,
+    category: 'sessions'
+  },
+  {
+    label: '36 buổi',
+    packageType: '36 buổi',
+    isUnlimited: false,
+    totalSessions: 36,
+    category: 'sessions'
+  }
 ] as const
+
+export function addMonthsToYmd(dateStr: string, months: number): string {
+  const [y, m, d] = dateStr.split('-').map(Number)
+  const baseYear = y || 2026
+  const baseMonth = (m || 1) - 1
+  const baseDay = d || 1
+  const target = new Date(Date.UTC(baseYear, baseMonth + months, baseDay))
+  // Handle month-end overflow (e.g., Jan 31 + 1 month -> Feb 28/29)
+  const expectedMonth = (((baseMonth + months) % 12) + 12) % 12
+  if (target.getUTCMonth() !== expectedMonth) {
+    target.setUTCDate(0)
+  }
+  return formatUtcDateYmd(target)
+}
+
+export function computeDefaultPackageEndDate(packageType: string, startDate: string): string {
+  if (!startDate) return ''
+  const preset = PACKAGE_PRESETS.find((p) => p.packageType === packageType)
+  if (!preset) return ''
+  if (preset.durationMonths) {
+    return addMonthsToYmd(startDate, preset.durationMonths)
+  }
+  if (preset.durationDays) {
+    return addDaysToYmd(startDate, preset.durationDays)
+  }
+  return ''
+}
+
+export function getPackageCategory(packageType?: string | null): 'challenge' | 'time' | 'sessions' {
+  const norm = (packageType ?? '').trim().toLowerCase()
+  if (norm.includes('challenge') || norm.includes('thử thách')) return 'challenge'
+  if (norm.includes('tháng') || norm.includes('thang') || norm.includes('năm')) return 'time'
+  return 'sessions'
+}
 
 export const PACKAGE_STATUSES = [
   'Đang hoạt động',
@@ -117,11 +191,21 @@ export type PackageStatus = (typeof PACKAGE_STATUSES)[number]
 
 export const DEFAULT_COACHES = [
   'HLV Việt',
-  'HLV Thắng',
   'HLV Tài',
   'HLV My',
   'HLV Khanh'
 ] as const
+
+export const EXCLUDED_ACTIVE_COACHES = ['HLV Thắng'] as const
+
+export function filterActiveSelectableCoaches<T extends { name: string; isActive?: boolean }>(
+  coaches: T[]
+): T[] {
+  const excludedSet = new Set(EXCLUDED_ACTIVE_COACHES.map((n) => n.toLowerCase()))
+  return coaches.filter(
+    (c) => c.isActive !== false && !excludedSet.has(c.name.trim().toLowerCase())
+  )
+}
 
 interface SlotRangeMinutes {
   slot: TimeSlot

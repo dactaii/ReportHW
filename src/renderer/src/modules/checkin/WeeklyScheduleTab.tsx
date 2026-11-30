@@ -14,7 +14,7 @@ import {
   formatYmdToDmy,
   getMondayOfWeek,
   getVnTodayDateString,
-  MEMBER_CHECKIN_STATUSES,
+  QUICK_CHECKIN_STATUSES,
   TRIAL_CHECKIN_STATUSES,
   type MemberCheckinStatus,
   type TimeSlot,
@@ -388,8 +388,13 @@ export function WeeklyScheduleTab({
                   onChange={(e) => setEditStatus(e.target.value)}
                   className="hw-input text-xs"
                 >
+                  {editingItem.kind === 'member' && editStatus === 'Dời lịch' && (
+                    <option value="Dời lịch" disabled>
+                      Dời lịch (cũ)
+                    </option>
+                  )}
                   {(editingItem.kind === 'member'
-                    ? MEMBER_CHECKIN_STATUSES
+                    ? QUICK_CHECKIN_STATUSES
                     : TRIAL_CHECKIN_STATUSES
                   ).map((st) => (
                     <option key={st} value={st}>
@@ -408,6 +413,10 @@ export function WeeklyScheduleTab({
                   onChange={(e) => setEditCoach(e.target.value)}
                   className="hw-input text-xs"
                 >
+                  <option value="">-- Chọn HLV --</option>
+                  {editCoach && !coaches.some((c) => c.name === editCoach) && (
+                    <option value={editCoach}>{editCoach} (cũ)</option>
+                  )}
                   {coaches.map((c) => (
                     <option key={c.id} value={c.name}>
                       {c.name}

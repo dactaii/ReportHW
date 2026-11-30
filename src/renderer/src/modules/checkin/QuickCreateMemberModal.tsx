@@ -1,10 +1,9 @@
 import { useState } from 'react'
 import { AlertCircle, Loader2, UserPlus, X } from 'lucide-react'
 import {
+  computeDefaultPackageEndDate,
   getVnTodayDateString,
-  PACKAGE_PRESETS,
-  SERVICE_TYPES,
-  type ServiceType
+  PACKAGE_PRESETS
 } from '@shared/checkin-constants'
 import type { CoachRecord, MemberWithActivePackage } from '@shared/types'
 
@@ -19,30 +18,33 @@ export function QuickCreateMemberModal({
   onClose: () => void
   onCreated: (member: MemberWithActivePackage) => void
 }): JSX.Element | null {
+  const initialStart = getVnTodayDateString()
   const [fullName, setFullName] = useState('')
   const [phone, setPhone] = useState('')
   const [dob, setDob] = useState('')
-  const [serviceType, setServiceType] = useState<ServiceType>('MEMBER')
-  const [presetIdx, setPresetIdx] = useState(1) // Default: 1 tháng
-  const [customPackageType, setCustomPackageType] = useState('')
-  const [isUnlimited, setIsUnlimited] = useState(true)
-  const [totalSessions, setTotalSessions] = useState<string>('12')
-  const [startDate, setStartDate] = useState(getVnTodayDateString())
-  const [endDate, setEndDate] = useState('')
-  const [coachName, setCoachName] = useState(coaches[0]?.name ?? 'HLV Việt')
+  const [presetIdx, setPresetIdx] = useState(0) // Default: 1 tháng
+  const [startDate, setStartDate] = useState(initialStart)
+  const [endDate, setEndDate] = useState(() =>
+    computeDefaultPackageEndDate(PACKAGE_PRESETS[0].packageType, initialStart)
+  )
+  const [coachName, setCoachName] = useState('')
   const [notes, setNotes] = useState('')
   const [saving, setSaving] = useState(false)
   const [error, setError] = useState<string | null>(null)
 
   if (!open) return null
 
-  const applyPreset = (idx: number): void => {
-    setPresetIdx(idx)
-    if (idx >= 0 && idx < PACKAGE_PRESETS.length) {
-      const p = PACKAGE_PRESETS[idx]
-      setIsUnlimited(p.isUnlimited)
-      setTotalSessions(p.totalSessions ? String(p.totalSessions) : '')
-    }
+  const activePreset = PACKAGE_PRESETS[presetIdx] ?? PACKAGE_PRESETS[0]
+
+  const handlePackageChange = (nextIdx: number): void => {
+    setPresetIdx(nextIdx)
+    const nextPreset = PACKAGE_PRESETS[nextIdx] ?? PACKAGE_PRESETS[0]
+    setEndDate(computeDefaultPackageEndDate(nextPreset.packageType, startDate))
+  }
+
+  const handleStartDateChange = (nextStart: string): void => {
+    setStartDate(nextStart)
+    setEndDate(computeDefaultPackageEndDate(activePreset.packageType, nextStart))
   }
 
   const handleSubmit = async (e: React.FormEvent): Promise<void> => {
@@ -53,24 +55,19 @@ export function QuickCreateMemberModal({
       return
     }
 
-    const packageType =
-      presetIdx === -1
-        ? customPackageType.trim() || 'Gói tùy chỉnh'
-        : PACKAGE_PRESETS[presetIdx].packageType
-
     setSaving(true)
     try {
       const res = await window.hwApi.quickCreateMember({
         fullName: fullName.trim(),
         phone: phone.trim() || undefined,
         dob: dob || undefined,
-        serviceType,
-        packageType,
-        isUnlimited,
-        totalSessions: isUnlimited ? null : Number(totalSessions) || 12,
+        serviceType: 'MEMBER',
+        packageType: activePreset.packageType,
+        isUnlimited: activePreset.isUnlimited,
+        totalSessions: activePreset.totalSessions,
         startDate,
         endDate: endDate || null,
-        coachName,
+        coachName: coachName || undefined,
         notes: notes.trim() || undefined
       })
 
@@ -83,6 +80,7 @@ export function QuickCreateMemberModal({
       setFullName('')
       setPhone('')
       setDob('')
+      setCoachName('')
       setNotes('')
       onClose()
     } catch (err) {
@@ -156,90 +154,30 @@ export function QuickCreateMemberModal({
 
           <div className="border-t border-[#EEF2F7] pt-3 dark:border-slate-800">
             <p className="mb-2 text-[11px] font-bold uppercase tracking-wider text-[#0D6EFD] dark:text-sky-400">
-              Gói tập ban đầu
+              Gói tập ban đầu (Hội viên)
             </p>
             <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-              <div>
+              <div className="sm:col-span-2">
                 <label className="mb-1 block font-semibold text-[#1E293B] dark:text-slate-300">
-                  Loại dịch vụ
-                </label>
-                <select
-                  value={serviceType}
-                  onChange={(e) => setServiceType(e.target.value as ServiceType)}
-                  className="hw-input text-xs"
-                >
-                  {SERVICE_TYPES.map((st) => (
-                    <option key={st} value={st}>
-                      {st}
-                    </option>
-                  ))}
-                </select>
-              </div>
-
-              <div>
-                <label className="mb-1 block font-semibold text-[#1E293B] dark:text-slate-300">
-                  Gói tập
+                  Loại gói <span className="text-rose-500">*</span>
                 </label>
                 <select
                   value={presetIdx}
-                  onChange={(e) => applyPreset(Number(e.target.value))}
-                  className="hw-input text-xs"
+                  onChange={(e) => handlePackageChange(Number(e.target.value))}
+                  className="hw-input text-xs font-semibold"
                 >
                   {PACKAGE_PRESETS.map((p, idx) => (
                     <option key={p.packageType} value={idx}>
                       {p.label}
                     </option>
                   ))}
-                  <option value={-1}>Gói tùy chỉnh...</option>
                 </select>
+                <p className="mt-1 text-[11px] text-[#64748B] dark:text-slate-400">
+                  {activePreset.isUnlimited
+                    ? 'Không giới hạn số buổi trong thời hạn gói.'
+                    : `Gói theo buổi: ${activePreset.totalSessions} buổi${activePreset.packageType === 'Challenge' ? ' (hạn mặc định 14 ngày)' : ''}.`}
+                </p>
               </div>
-
-              {presetIdx === -1 && (
-                <div className="sm:col-span-2">
-                  <label className="mb-1 block font-semibold text-[#1E293B] dark:text-slate-300">
-                    Tên gói tùy chỉnh
-                  </label>
-                  <input
-                    type="text"
-                    value={customPackageType}
-                    onChange={(e) => setCustomPackageType(e.target.value)}
-                    placeholder="VD: 24 buổi PT"
-                    className="hw-input text-xs"
-                  />
-                </div>
-              )}
-
-              <div className="flex items-center gap-2 pt-1">
-                <input
-                  id="quick-unlimited"
-                  type="checkbox"
-                  checked={isUnlimited}
-                  onChange={(e) => setIsUnlimited(e.target.checked)}
-                  className="h-4 w-4 rounded border-slate-300 accent-[#0D6EFD]"
-                />
-                <label
-                  htmlFor="quick-unlimited"
-                  className="cursor-pointer font-semibold text-[#1E293B] dark:text-slate-300"
-                >
-                  Không giới hạn số buổi
-                </label>
-              </div>
-
-              {!isUnlimited && (
-                <div>
-                  <label className="mb-1 block font-semibold text-[#1E293B] dark:text-slate-300">
-                    Tổng số buổi
-                  </label>
-                  <input
-                    type="number"
-                    min={1}
-                    max={500}
-                    value={totalSessions}
-                    onChange={(e) => setTotalSessions(e.target.value)}
-                    className="hw-input text-xs"
-                  />
-                </div>
-              )}
 
               <div>
                 <label className="mb-1 block font-semibold text-[#1E293B] dark:text-slate-300">
@@ -249,14 +187,14 @@ export function QuickCreateMemberModal({
                   type="date"
                   required
                   value={startDate}
-                  onChange={(e) => setStartDate(e.target.value)}
+                  onChange={(e) => handleStartDateChange(e.target.value)}
                   className="hw-input text-xs"
                 />
               </div>
 
               <div>
                 <label className="mb-1 block font-semibold text-[#1E293B] dark:text-slate-300">
-                  Ngày hết hạn (tùy chọn)
+                  Ngày hết hạn {activePreset.category === 'sessions' ? '(tùy chọn)' : ''}
                 </label>
                 <input
                   type="date"
@@ -275,6 +213,7 @@ export function QuickCreateMemberModal({
                   onChange={(e) => setCoachName(e.target.value)}
                   className="hw-input text-xs"
                 >
+                  <option value="">-- Chọn HLV (tùy chọn) --</option>
                   {coaches.map((c) => (
                     <option key={c.id} value={c.name}>
                       {c.name}
