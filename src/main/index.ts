@@ -17,6 +17,7 @@ import { RollingLogger } from './core/logger'
 import { SupabaseAuthService } from './core/supabase/auth-service'
 import { CheckinService } from './core/supabase/checkin-service'
 import { SupabaseClientManager } from './core/supabase/client-manager'
+import { MemberService } from './core/supabase/member-service'
 import { SupabaseRealtimeService } from './core/supabase/realtime-service'
 import { registerIpcHandlers } from './ipc'
 import { configureAutoUpdater } from './updater'
@@ -235,6 +236,11 @@ if (!gotLock) {
       authService,
       logger
     })
+    const memberService = new MemberService({
+      clientManager: supabaseClientManager,
+      authService,
+      logger
+    })
 
     const offAuthState = authService.onAuthStateChanged((state) => {
       if (state.authenticated) {
@@ -251,6 +257,7 @@ if (!gotLock) {
       authService,
       realtimeService,
       checkinService,
+      memberService,
       getMainWindow: () => mainWindow,
       onConfigUpdated: (updated) => {
         currentConfig = updated

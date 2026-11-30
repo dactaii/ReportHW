@@ -6,18 +6,24 @@ import type {
   AppConfig,
   CheckinHistoryFilters,
   CreateMemberCheckinPayload,
+  CreateMemberWithPackagePayload,
   CreateTrialCheckinPayload,
   CredentialsImportResult,
   CsvExportResult,
   LeadRow,
   LegacyCsvFilesPayload,
   LegacyCsvPreviewResult,
+  MemberSummaryItem,
   MonthlyAttendanceMatrix,
+  PauseOrResumePackagePayload,
   QuickCreateMemberPayload,
+  RenewOrUpgradePackagePayload,
   ScanRequest,
   SettingsSnapshot,
   UnifiedCheckinHistoryItem,
   UpdateMemberCheckinPayload,
+  UpdateMemberProfilePayload,
+  UpdatePackageAdminPayload,
   UpdateTrialCheckinPayload,
   WeeklyScheduleFilters
 } from '@shared/types'
@@ -38,6 +44,10 @@ import {
   commitLegacyCsvImport,
   previewLegacyCsvImport
 } from './core/supabase/csv-importer'
+import {
+  buildMembersCsvContent,
+  type MemberService
+} from './core/supabase/member-service'
 import type { SupabaseRealtimeService } from './core/supabase/realtime-service'
 
 export interface RegisterIpcOptions {
@@ -47,6 +57,7 @@ export interface RegisterIpcOptions {
   authService: SupabaseAuthService
   realtimeService: SupabaseRealtimeService
   checkinService: CheckinService
+  memberService: MemberService
   getMainWindow: () => BrowserWindow | null
   onConfigUpdated: (config: AppConfig) => void
 }
@@ -59,6 +70,7 @@ export function registerIpcHandlers(options: RegisterIpcOptions): () => void {
     authService,
     realtimeService,
     checkinService,
+    memberService,
     getMainWindow,
     onConfigUpdated
   } = options
@@ -553,6 +565,107 @@ export function registerIpcHandlers(options: RegisterIpcOptions): () => void {
           errorMessage: err instanceof Error ? err.message : String(err)
         }
       }
+    }
+  )
+
+  // --------------------------------------------------------------------------
+  // v1.4.0 Members & Packages Module IPC Handlers
+  // --------------------------------------------------------------------------
+
+  const requireAdmin = (): { ok: true } | { ok: false; errorMessage: string } => {
+    const user = authService.getCurrentUser()
+    if (!user || !isAdminRole(user.role)) {
+      return {
+        ok: false,
+        errorMessage: 'Chỉ tài khoản Quản lý (Admin) mới có quyền thực hiện thao tác này.'
+      }
+    }
+    return { ok: true }
+  }
+
+  ipcMain.handle('hw:members-list-summary', async () => {
+    return memberService.listMembersWithSummary()
+  })
+
+  ipcMain.handle('hw:members-get-detail', async (_event, memberId: string) => {
+    return memberService.getMemberDetail(memberId)
+  })
+
+  ipcMain.handle(
+    'hw:members-check-phone-duplicate',
+    async (_event, phone: string, excludeMemberId?: string) => {
+      return memberService.checkPhoneDuplicate(phone, excludeMemberId)
+    }
+  )
+
+  ipcMain.handle(
+    'hw:members-create-with-package',
+    async (_event, payload: CreateMemberWithPackagePayload) => {
+      return memberService.createMemberWithPackage(payload)
+    }
+  )
+
+  ipcMain.handle(
+    'hw:members-update-profile',
+    async (_event, memberId: string, patch: UpdateMemberProfilePayload) => {
+      return memberService.updateMemberProfile(memberId, patch)
+    }
+  )
+
+  ipcMain.handle(
+    'hw:members-renew-package',
+    async (_event, payload: RenewOrUpgradePackagePayload) => {
+      return memberService.renewOrUpgradePackage(payload)
+    }
+  )
+
+  ipcMain.handle(
+    'hw:members-pause-resume-package',
+    async (_event, payload: PauseOrResumePackagePayload) => {
+      return memberService.pauseOrResumePackage(payload)
+    }
+  )
+
+  ipcMain.handle(
+    'hw:members-update-package-admin',
+    async (_event, packageId: string, patch: UpdatePackageAdminPayload) => {
+      const check = requireAdmin()
+      if (!check.ok) return { success: false, errorMessage: check.errorMessage }
+      return memberService.updatePackageAdmin(packageId, patch)
+    }
+  )
+
+  ipcMain.handle('hw:members-delete-package-admin', async (_event, packageId: string) => {
+    const check = requireAdmin()
+    if (!check.ok) return { success: false, errorMessage: check.errorMessage }
+    return memberService.deletePackageAdmin(packageId)
+  })
+
+  ipcMain.handle('hw:members-delete-member-admin', async (_event, memberId: string) => {
+    const check = requireAdmin()
+    if (!check.ok) return { success: false, errorMessage: check.errorMessage }
+    return memberService.deleteMemberAdmin(memberId)
+  })
+
+  ipcMain.handle(
+    'hw:members-export-csv',
+    async (
+      _event,
+      rows: MemberSummaryItem[],
+      defaultFilename?: string
+    ): Promise<CsvExportResult> => {
+      if (!rows || rows.length === 0) {
+        return { success: false, errorMessage: 'Không có dữ liệu học viên để xuất CSV.' }
+      }
+      const fallbackName = defaultFilename ?? `hw-hoc-vien-${toVnDateInputString()}.csv`
+      return saveCsvDialog({
+        title: 'Xuất danh sách Học viên & Gói tập ra file CSV',
+        defaultPath: fallbackName,
+        content: buildMembersCsvContent(rows),
+        rowCount: rows.length,
+        getMainWindow,
+        logger
+      })
     }
   )
 

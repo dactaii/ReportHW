@@ -4,20 +4,26 @@ import type {
   CheckinHistoryFilters,
   CheckinRealtimeEvent,
   CreateMemberCheckinPayload,
+  CreateMemberWithPackagePayload,
   CreateTrialCheckinPayload,
   HwDesktopApi,
   LeadRow,
   LegacyCsvFilesPayload,
   LegacyCsvPreviewResult,
   LogEntry,
+  MemberSummaryItem,
   ModuleId,
   MonthlyAttendanceMatrix,
+  PauseOrResumePackagePayload,
   QuickCreateMemberPayload,
+  RenewOrUpgradePackagePayload,
   ScanProgressEvent,
   ScanRequest,
   SupabaseConnectionStatus,
   UnifiedCheckinHistoryItem,
   UpdateMemberCheckinPayload,
+  UpdateMemberProfilePayload,
+  UpdatePackageAdminPayload,
   UpdateTrialCheckinPayload,
   WeeklyScheduleFilters
 } from '@shared/types'
@@ -149,7 +155,29 @@ const hwApi: HwDesktopApi & { getPathForFile: (file: File) => string } = {
   previewLegacyCsvImport: (files: LegacyCsvFilesPayload) =>
     ipcRenderer.invoke('hw:csv-preview-legacy', files),
   commitLegacyCsvImport: (preview: LegacyCsvPreviewResult) =>
-    ipcRenderer.invoke('hw:csv-commit-legacy', preview)
+    ipcRenderer.invoke('hw:csv-commit-legacy', preview),
+
+  // Members & Packages Module (v1.4.0)
+  listMembersWithSummary: () => ipcRenderer.invoke('hw:members-list-summary'),
+  getMemberDetail: (memberId: string) => ipcRenderer.invoke('hw:members-get-detail', memberId),
+  checkPhoneDuplicate: (phone: string, excludeMemberId?: string) =>
+    ipcRenderer.invoke('hw:members-check-phone-duplicate', phone, excludeMemberId),
+  createMemberWithPackage: (payload: CreateMemberWithPackagePayload) =>
+    ipcRenderer.invoke('hw:members-create-with-package', payload),
+  updateMemberProfile: (memberId: string, patch: UpdateMemberProfilePayload) =>
+    ipcRenderer.invoke('hw:members-update-profile', memberId, patch),
+  renewOrUpgradePackage: (payload: RenewOrUpgradePackagePayload) =>
+    ipcRenderer.invoke('hw:members-renew-package', payload),
+  pauseOrResumePackage: (payload: PauseOrResumePackagePayload) =>
+    ipcRenderer.invoke('hw:members-pause-resume-package', payload),
+  updatePackageAdmin: (packageId: string, patch: UpdatePackageAdminPayload) =>
+    ipcRenderer.invoke('hw:members-update-package-admin', packageId, patch),
+  deletePackageAdmin: (packageId: string) =>
+    ipcRenderer.invoke('hw:members-delete-package-admin', packageId),
+  deleteMemberAdmin: (memberId: string) =>
+    ipcRenderer.invoke('hw:members-delete-member-admin', memberId),
+  exportMembersCsv: (rows: MemberSummaryItem[], defaultFilename?: string) =>
+    ipcRenderer.invoke('hw:members-export-csv', rows, defaultFilename)
 }
 
 contextBridge.exposeInMainWorld('hwApi', hwApi)

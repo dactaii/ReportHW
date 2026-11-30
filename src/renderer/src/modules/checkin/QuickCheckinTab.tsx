@@ -25,6 +25,7 @@ import {
   type QuickCheckinStatus,
   type TimeSlot
 } from '@shared/checkin-constants'
+import { computeMemberStatus } from '@shared/member-helpers'
 import type {
   CoachRecord,
   MemberWithActivePackage,
@@ -391,6 +392,10 @@ export function QuickCheckinTab({
   }, [listSearch, recentItems])
 
   const pkg = selectedMember?.activePackage ?? null
+  const pkgStatus = useMemo(
+    () => (pkg ? computeMemberStatus(pkg, todayStr) : null),
+    [pkg, todayStr]
+  )
   const hasCustomer = customerType === 'member' ? Boolean(selectedMember) : Boolean(trialName.trim())
 
   return (
@@ -506,21 +511,28 @@ export function QuickCheckinTab({
                               {m.phone || 'Chưa có SĐT'}
                             </p>
                           </div>
-                          {m.activePackage && (
-                            <span
-                              className={`shrink-0 rounded-full px-2 py-0.5 text-[10px] font-bold ${
-                                m.activePackage.isExpired
-                                  ? 'bg-rose-100 text-rose-700 dark:bg-rose-950/60 dark:text-rose-300'
-                                  : getPackagePillClass(m.activePackage.packageType)
-                              }`}
-                            >
-                              {m.activePackage.packageType}
-                              {!m.activePackage.isUnlimited &&
-                              m.activePackage.remainingSessions !== null
-                                ? ` · còn ${m.activePackage.remainingSessions}/${m.activePackage.totalSessions ?? 0}`
-                                : ''}
-                            </span>
-                          )}
+                          {m.activePackage && (() => {
+                            const mStatus = computeMemberStatus(m.activePackage, todayStr)
+                            return (
+                              <span
+                                className={`shrink-0 rounded-full px-2 py-0.5 text-[10px] font-bold ${
+                                  mStatus.isPaused
+                                    ? 'bg-blue-100 text-blue-700 dark:bg-blue-950/60 dark:text-blue-300'
+                                    : mStatus.isExpired
+                                      ? 'bg-rose-100 text-rose-700 dark:bg-rose-950/60 dark:text-rose-300'
+                                      : getPackagePillClass(m.activePackage.packageType)
+                                }`}
+                              >
+                                {m.activePackage.packageType}
+                                {mStatus.isPaused
+                                  ? ' · Đang bảo lưu'
+                                  : !m.activePackage.isUnlimited &&
+                                      mStatus.sessionsRemaining !== null
+                                    ? ` · còn ${mStatus.sessionsRemaining}/${m.activePackage.totalSessions ?? 0}`
+                                    : ''}
+                              </span>
+                            )
+                          })()}
                         </button>
                       ))
                     )}
@@ -532,11 +544,13 @@ export function QuickCheckinTab({
               {selectedMember && (
                 <div
                   className={`mt-2.5 rounded-xl border p-2.5 ${
-                    pkg?.isExpired
-                      ? 'border-rose-200 bg-rose-50/70 dark:border-rose-900/60 dark:bg-rose-950/30'
-                      : pkg?.isLowSessions || pkg?.isExpiringSoon
-                        ? 'border-amber-200 bg-amber-50/70 dark:border-amber-900/60 dark:bg-amber-950/30'
-                        : 'border-[#DCE8FF] bg-[#F8FAFF] dark:border-slate-700 dark:bg-slate-950/60'
+                    pkgStatus?.isPaused
+                      ? 'border-blue-200 bg-blue-50/70 dark:border-blue-900/60 dark:bg-blue-950/30'
+                      : pkgStatus?.isExpired
+                        ? 'border-rose-200 bg-rose-50/70 dark:border-rose-900/60 dark:bg-rose-950/30'
+                        : pkgStatus?.isLowSessions || pkgStatus?.isExpiringSoon
+                          ? 'border-amber-200 bg-amber-50/70 dark:border-amber-900/60 dark:bg-amber-950/30'
+                          : 'border-[#DCE8FF] bg-[#F8FAFF] dark:border-slate-700 dark:bg-slate-950/60'
                   }`}
                 >
                   <div className="flex items-center justify-between gap-2">
@@ -548,29 +562,49 @@ export function QuickCheckinTab({
                         {selectedMember.fullName}
                       </span>
                     </div>
-                    {pkg && (
+                    {pkg && pkgStatus && (
                       <span
                         className={`shrink-0 rounded-full px-2 py-0.5 text-[10px] font-bold ${
-                          pkg.isExpired
-                            ? 'bg-rose-600 text-white'
-                            : getPackagePillClass(pkg.packageType)
+                          pkgStatus.isPaused
+                            ? 'bg-blue-600 text-white'
+                            : pkgStatus.isExpired
+                              ? 'bg-rose-600 text-white'
+                              : getPackagePillClass(pkg.packageType)
                         }`}
                       >
                         {pkg.packageType}
-                        {pkg.isExpired
-                          ? ' · Hết hạn'
-                          : pkg.isUnlimited
-                            ? ' · Không GH'
-                            : ` · còn ${pkg.remainingSessions ?? 0}/${pkg.totalSessions ?? 0} buổi`}
+                        {pkgStatus.isPaused
+                          ? ' · Bảo lưu'
+                          : pkgStatus.isExpired
+                            ? ` · ${pkgStatus.effectiveStatus}`
+                            : pkg.isUnlimited
+                              ? ' · Không GH'
+                              : ` · còn ${pkgStatus.sessionsRemaining ?? 0}/${pkg.totalSessions ?? 0} buổi`}
                       </span>
                     )}
                   </div>
-                  {pkg ? (
-                    <p className="mt-1 text-[11px] text-[#64748B] dark:text-slate-400">
-                      {pkg.endDate ? `Hạn dùng: ${formatYmdToDmy(pkg.endDate)}` : 'Không giới hạn hạn dùng'}
-                      {pkg.isLowSessions && !pkg.isExpired ? ' · Sắp hết buổi!' : ''}
-                      {pkg.isExpiringSoon && !pkg.isExpired ? ' · Sắp hết hạn!' : ''}
-                    </p>
+                  {pkg && pkgStatus ? (
+                    <div className="mt-1 space-y-1">
+                      <p className="text-[11px] text-[#64748B] dark:text-slate-400">
+                        {pkg.endDate
+                          ? `Hạn dùng: ${formatYmdToDmy(pkg.endDate)}`
+                          : 'Không giới hạn hạn dùng'}
+                        {pkgStatus.isLowSessions && !pkgStatus.isExpired && !pkgStatus.isPaused
+                          ? ' · Sắp hết buổi!'
+                          : ''}
+                        {pkgStatus.isExpiringSoon && !pkgStatus.isExpired && !pkgStatus.isPaused
+                          ? ' · Sắp hết hạn!'
+                          : ''}
+                      </p>
+                      {pkgStatus.isPaused && (
+                        <p className="flex items-center gap-1 text-[11px] font-semibold text-blue-700 dark:text-blue-300">
+                          <AlertTriangle className="h-3 w-3 shrink-0 text-amber-600 dark:text-amber-400" />
+                          <span>
+                            Gói đang bảo lưu (vẫn cho phép lưu check-in nếu cần xử lý ngoại lệ).
+                          </span>
+                        </p>
+                      )}
+                    </div>
                   ) : (
                     <p className="mt-1 flex items-center gap-1 text-[11px] text-amber-700 dark:text-amber-300">
                       <AlertTriangle className="h-3 w-3" />

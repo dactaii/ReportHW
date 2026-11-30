@@ -1,8 +1,12 @@
-# HW Manager (v1.3.0)
+# HW Manager (v1.4.0)
 
-Ứng dụng Desktop (**Windows 10/11 x64**) hỗ trợ quản lý vận hành phòng tập Kickboxing với giao diện **Enterprise Bright Dashboard (`v1.3.0`)**, đồng bộ đám mây **thời gian thực (Supabase Realtime)** và **phân quyền vai trò (RBAC)** giữa máy tính **Quản lý (`admin`)** và máy tính **Lễ tân (`receptionist`)**.
+Ứng dụng Desktop (**Windows 10/11 x64**) hỗ trợ quản lý vận hành phòng tập Kickboxing với giao diện **Enterprise Bright Dashboard (`v1.4.0`)**, đồng bộ đám mây **thời gian thực (Supabase Realtime)** và **phân quyền vai trò (RBAC)** giữa máy tính **Quản lý (`admin`)** và máy tính **Lễ tân (`receptionist`)**.
 
-## Tính năng nổi bật (v1.3.0)
+## Tính năng nổi bật (v1.4.0)
+- **Học viên & Gói tập (`v1.4.0` — thay thế hoàn toàn `TTKH`, `THEO_DÕI_HẾT_HẠN` & `NHẬP_LIỆU`):**
+  - **Danh sách học viên:** 4 thẻ KPI lọc nhanh 1 chạm (`Tổng học viên`, `Đang hoạt động`, `Sắp hết hạn / buổi`, `Challenge đang theo dõi`), bảng gọn 1 dòng/Mã KH duy nhất (không bao giờ báo nhầm hết hạn khi học viên đã nâng cấp gói), xuất CSV chuẩn UTF-8 BOM.
+  - **Theo dõi hết hạn & Gia hạn:** 3 phân nhóm hành động (`Cần gia hạn gấp`, `Challenge cần chuyển đổi`, `Đã hết hạn / Hết buổi`) với nút copy SĐT & nút **Gia hạn / Nâng cấp** 1 chạm.
+  - **Ngăn kéo Chi tiết & 3 Modal tập trung:** Đăng ký học viên mới (tự cấp `KHxxxx`, cảnh báo mềm trùng SĐT, 7 gói chính thức không có `PT 1:1`), Gia hạn / Nâng cấp giữ nguyên `Mã KH`, Bảo lưu / Kích hoạt lại tự cộng dồn ngày hạn, lịch sử gói tập & 30 lượt Check-in gần nhất; phân quyền Admin sửa/xóa gói & xóa học viên an toàn.
 - **Đồng bộ đám mây thời gian thực (Supabase PostgreSQL + Auth + Realtime):**
   - 2 máy tính tại phòng tập (Quản lý & Lễ tân) dùng chung 1 bộ cài `.exe`, mọi lượt check-in / lịch Trial / cập nhật gói tập đồng bộ tức thì; Quản lý có thể theo dõi từ xa tại nhà.
   - Phiên đăng nhập được mã hóa cục bộ an toàn bằng Electron `safeStorage` (`%AppData%\hw-manager\auth-session.enc`).
@@ -53,5 +57,5 @@ npm.cmd run build:win
 ```
 
 Kết quả xuất ra tại thư mục `dist/`:
-1. `HW-Manager-Setup-1.3.0-x64.exe` — Bộ cài đặt **NSIS** chuẩn người dùng thường (`perMachine: false`, không cần quyền Admin).
-2. `HW-Manager-Portable-1.3.0-x64.exe` — Bản **Portable** chạy ngay không cần cài đặt.
+1. `HW-Manager-Setup-1.4.0-x64.exe` — Bộ cài đặt **NSIS** chuẩn người dùng thường (`perMachine: false`, không cần quyền Admin).
+2. `HW-Manager-Portable-1.4.0-x64.exe` — Bản **Portable** chạy ngay không cần cài đặt.

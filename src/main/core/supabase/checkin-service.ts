@@ -140,7 +140,7 @@ export class CheckinService {
       let req = client
         .from('members')
         .select(
-          'id, member_code, full_name, phone, dob, notes, member_packages(id, member_id, service_type, package_type, is_unlimited, total_sessions, sessions_used, start_date, end_date, pause_days, status, coach_name, notes)'
+          'id, member_code, full_name, phone, dob, notes, member_packages(id, member_id, service_type, package_type, is_unlimited, total_sessions, sessions_used, start_date, end_date, pause_days, status, coach_name, notes, created_at)'
         )
         .order('member_code', { ascending: true })
         .limit(40)

@@ -12,6 +12,10 @@ import {
   type ServiceType,
   type TimeSlot
 } from '@shared/checkin-constants'
+import {
+  computeMemberStatus,
+  resolvePrimaryPackage
+} from '@shared/member-helpers'
 import type {
   MemberCheckinRecord,
   MemberPackageSummary,
@@ -38,14 +42,7 @@ export interface RawPackageRow {
   status: string
   coach_name: string | null
   notes: string | null
-}
-
-function diffDaysYmd(fromYmd: string, toYmd: string): number {
-  const [y1, m1, d1] = fromYmd.split('-').map(Number)
-  const [y2, m2, d2] = toYmd.split('-').map(Number)
-  const t1 = Date.UTC(y1, (m1 || 1) - 1, d1 || 1)
-  const t2 = Date.UTC(y2, (m2 || 1) - 1, d2 || 1)
-  return Math.round((t2 - t1) / (24 * 60 * 60 * 1000))
+  created_at?: string | null
 }
 
 export function computePackageSummary(
@@ -55,22 +52,6 @@ export function computePackageSummary(
   const isUnlimited = Boolean(row.is_unlimited)
   const totalSessions = isUnlimited ? null : row.total_sessions
   const sessionsUsed = Number.isFinite(row.sessions_used) ? row.sessions_used : 0
-  const remainingSessions =
-    isUnlimited || totalSessions === null ? null : Math.max(0, totalSessions - sessionsUsed)
-
-  const effectiveEndDate =
-    row.end_date && row.pause_days > 0 ? addDaysToYmd(row.end_date, row.pause_days) : row.end_date
-
-  const daysToExpire = effectiveEndDate ? diffDaysYmd(todayYmd, effectiveEndDate) : null
-
-  const isExpired =
-    row.status === 'Hết hạn' ||
-    (daysToExpire !== null && daysToExpire < 0) ||
-    (!isUnlimited && remainingSessions !== null && remainingSessions <= 0)
-
-  const isExpiringSoon = !isExpired && daysToExpire !== null && daysToExpire >= 0 && daysToExpire <= 7
-  const isLowSessions =
-    !isUnlimited && remainingSessions !== null && remainingSessions > 0 && remainingSessions <= 2
 
   const serviceType: ServiceType = row.service_type === 'PT 1:1' ? 'PT 1:1' : 'MEMBER'
   const status: PackageStatus =
@@ -81,6 +62,21 @@ export function computePackageSummary(
       ? row.status
       : 'Đang hoạt động'
 
+  const computed = computeMemberStatus(
+    {
+      packageType: row.package_type,
+      isUnlimited,
+      totalSessions,
+      sessionsUsed,
+      startDate: row.start_date,
+      endDate: row.end_date,
+      pauseDays: row.pause_days || 0,
+      status,
+      createdAt: row.created_at ?? null
+    },
+    todayYmd
+  )
+
   return {
     id: row.id,
     memberId: row.member_id,
@@ -89,16 +85,20 @@ export function computePackageSummary(
     isUnlimited,
     totalSessions,
     sessionsUsed,
-    remainingSessions,
+    remainingSessions: computed.sessionsRemaining,
     startDate: row.start_date,
     endDate: row.end_date,
     pauseDays: row.pause_days || 0,
     status,
     coachName: row.coach_name,
     notes: row.notes,
-    isExpired,
-    isExpiringSoon,
-    isLowSessions
+    createdAt: row.created_at ?? undefined,
+    effectiveStatus: computed.effectiveStatus,
+    daysRemaining: computed.daysRemaining,
+    isPaused: computed.isPaused,
+    isExpired: computed.isExpired,
+    isExpiringSoon: computed.isExpiringSoon,
+    isLowSessions: computed.isLowSessions
   }
 }
 
@@ -108,21 +108,7 @@ export function selectActivePackage(
 ): MemberPackageSummary | null {
   if (packages.length === 0) return null
   const summaries = packages.map((p) => computePackageSummary(p, todayYmd))
-
-  // Prefer active non-expired package first, then most recent startDate
-  const sorted = [...summaries].sort((a, b) => {
-    const score = (p: MemberPackageSummary): number => {
-      if (p.status === 'Đang hoạt động' && !p.isExpired) return 3
-      if (p.status === 'Đang hoạt động') return 2
-      if (p.status === 'Bảo lưu') return 1
-      return 0
-    }
-    const sDiff = score(b) - score(a)
-    if (sDiff !== 0) return sDiff
-    return b.startDate.localeCompare(a.startDate)
-  })
-
-  return sorted[0] ?? null
+  return resolvePrimaryPackage(summaries, todayYmd)
 }
 
 export function buildWeeklyScheduleData(

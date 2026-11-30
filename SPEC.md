@@ -1,13 +1,13 @@
-# HW Manager — Specification (`SPEC.md` · v1.3.0)
+# HW Manager — Specification (`SPEC.md` · v1.4.0)
 
 **Product:** HW Manager — Kickboxing Gym Operations Desktop App  
 **Target Platform:** Windows 10 / 11 (x64), Multi-PC Cloud Sync via Supabase  
-**Version:** `1.3.0`  
+**Version:** `1.4.0`  
 **Privileges:** Standard User Only (`perMachine: false`, zero UAC elevation, storage strictly in `%AppData%\hw-manager\`)
 
 ---
 
-## 1. Scope, Architecture & Modules (v1.3.0)
+## 1. Scope, Architecture & Modules (v1.4.0)
 
 ### Cloud Sync, Auth & Role-Based Access Control (`v1.3.0`)
 - **Supabase Backend (`supabase/schema.sql`, `SUPABASE_SETUP.md`):**
@@ -23,7 +23,11 @@
   - `receptionist` (Lễ tân): `QUẢN TRỊ (ADMIN)` hidden in `Sidebar` & `TopHeader` with route guards; sensitive API keys & CSV Importer hidden in `SettingsView` and write-protected in `hw:save-config`.
 
 ### Active Modules
-1. **Check-in học viên (`checkin-schedule` — NEW in v1.3.0)**
+1. **Học viên & Gói tập (`members-packages` — NEW in v1.4.0)**
+   - **Shared Domain Engine (`src/shared/member-helpers.ts`):** Deterministic `resolvePrimaryPackage` (prefers valid active/paused package, falls back to newest historical), `computeMemberStatus` (`Đang hoạt động` | `Sắp hết hạn` | `Bảo lưu` | `Hết buổi` | `Hết hạn` | `Chưa có gói`, `isChallengeConversionCandidate`), and UTC+7-safe date math (`calculatePackageEndDate`, `calculateRenewalStartDate`, `calculatePausedEndDate`).
+   - **Main Service & IPC (`src/main/core/supabase/member-service.ts`):** Zero manual DB migrations — operates strictly on existing `members`, `member_packages`, `member_checkins`, `coaches`, `next_member_code` RPC, and `supabase_realtime`. Enforces Admin-only RBAC on package edit/delete and member deletion (with friendly FK protection message).
+   - **UI (`src/renderer/src/modules/members/`):** `Danh sách học viên` (4 quick-filter KPI cards, search/status/package filters, 1 row per unique `Mã KH`, UTF-8 BOM CSV export), `Theo dõi hết hạn & Gia hạn` (3 actionable sales segments: `Cần gia hạn gấp`, `Challenge cần chuyển đổi`, `Đã hết hạn / Hết buổi`), slide-over `MemberDetailDrawer` (profile inline edit, current package highlight, package timeline, 30 recent check-ins), and 3 focused modals (`RegisterMemberModal`, `RenewPackageModal`, `PausePackageModal`). Strictly uses the 7 official `MEMBER` packages (no `PT 1:1` creation) and excludes `HLV Thắng` from coach dropdowns.
+2. **Check-in học viên (`checkin-schedule` — v1.3.0 / v1.3.4, synced with v1.4.0 shared status helpers)**
    - **8 Fixed Time Slots:** `06:30 - 07:45`, `08:15 - 09:30`, `10:00 - 12:00`, `14:00 - 16:00`, `16:00 - 17:00`, `17:15 - 18:30`, `18:30 - 19:45`, `20:15 - 21:30`.
    - **Sub-Tab 1 (`Check-in nhanh` — Refined in v1.3.3):** Streamlined retrospective camera check-in form (unified `Hội viên` | `Khách Trial` toggle, member combobox + `+ Thêm nhanh HV` + package status card or fast Trial name input, sticky `Ngày tập` defaulting to `Hôm qua` with `Hôm qua`/`Hôm nay` pills, 8 fixed slots, Coach, strictly 3 statuses `Đi đúng giờ`/`Dời lịch`/`Vắng`, optional notes, `Ctrl+Enter` submit) + right-hand **`Lịch & Check-in vừa thêm`** panel (`Vừa thêm` newest-first `created_at DESC` or `Theo ngày chọn`, inline status edit, relative timestamp, delete undo, live Realtime).
    - **Sub-Tab 2 (`Thời khóa biểu tuần`):** Mon–Sun UTC+7 schedule grid × 8 fixed slots, coach & type filters, cell `+` quick booking, and click-to-edit pill modal.
@@ -35,7 +39,6 @@
    - Backward-compatible `config.json` extended with `supabaseUrl` and `supabaseAnonKey` (masked in logs), plus RBAC-aware view for Admin vs Receptionist.
 
 ### Upcoming Placeholders (`Coming Soon`)
-4. **Học viên & Gói tập (`members-packages`)**
 5. **Chi và thu (`finance-ledger`)**
 6. **Kiểm kê nước (`water-inventory`)**
 7. **Bảng chấm công (`admin-attendance`)** — *Admin only*

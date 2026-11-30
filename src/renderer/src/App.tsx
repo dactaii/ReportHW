@@ -25,6 +25,7 @@ import { LoginView } from './modules/auth/LoginView'
 import { CheckinView } from './modules/checkin/CheckinView'
 import { CsvImportModal } from './modules/checkin/CsvImportModal'
 import { ComingSoonView } from './modules/coming-soon/ComingSoonView'
+import { MembersView } from './modules/members/MembersView'
 import { SettingsView } from './modules/settings/SettingsView'
 
 const BREADCRUMB_SEGMENTS: Record<ModuleId, string[]> = {
@@ -602,6 +603,16 @@ export function App(): JSX.Element {
             />
           )}
 
+          {activeModule === 'members-packages' && (
+            <MembersView
+              userRole={currentUser.role}
+              supabaseStatus={supabaseStatus}
+              realtimePulse={realtimePulse}
+              onCopyText={handleCopyText}
+              onNotify={pushToast}
+            />
+          )}
+
           {activeModule === 'settings' && (
             <SettingsView
               settings={settings}
@@ -625,6 +636,7 @@ export function App(): JSX.Element {
 
           {activeModule !== 'ads-report' &&
             activeModule !== 'checkin-schedule' &&
+            activeModule !== 'members-packages' &&
             activeModule !== 'settings' && (
               <ComingSoonView
                 moduleId={activeModule}

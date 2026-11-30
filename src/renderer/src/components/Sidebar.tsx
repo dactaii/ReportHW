@@ -93,7 +93,6 @@ export function Sidebar({
               icon={Users}
               label="Học viên & Gói tập"
               active={activeModule === 'members-packages'}
-              soon
               collapsed={collapsed}
               onClick={() => onSelectModule('members-packages')}
             />

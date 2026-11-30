@@ -39,6 +39,10 @@ export function canDeleteMembersOrPackages(role: UserRole | null | undefined): b
   return role === 'admin'
 }
 
+export function canEditPackageAdmin(role: UserRole | null | undefined): boolean {
+  return role === 'admin'
+}
+
 export function getRoleDisplayName(role?: UserRole | null): string {
   return role === 'admin' ? 'Quản lý' : 'Lễ tân'
 }

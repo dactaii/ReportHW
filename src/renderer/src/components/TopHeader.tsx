@@ -179,6 +179,12 @@ export function TopHeader({
         />
 
         <TopNavButton
+          label="HỌC VIÊN"
+          active={activeModule === 'members-packages'}
+          onClick={() => onSelectModule('members-packages')}
+        />
+
+        <TopNavButton
           label="CHI & THU"
           active={activeModule === 'finance-ledger'}
           soon

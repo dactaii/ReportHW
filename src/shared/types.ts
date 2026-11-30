@@ -5,6 +5,11 @@ import type {
   TimeSlot,
   TrialCheckinStatus
 } from './checkin-constants'
+import type {
+  ComputedMemberStatus,
+  EffectiveMemberStatus,
+  PaymentMethod
+} from './member-helpers'
 
 export type ThemePreference = 'system' | 'light' | 'dark'
 
@@ -55,9 +60,134 @@ export interface MemberPackageSummary {
   status: PackageStatus
   coachName: string | null
   notes: string | null
+  createdAt?: string
+  effectiveStatus?: EffectiveMemberStatus
+  daysRemaining?: number | null
+  isPaused?: boolean
   isExpired: boolean
   isExpiringSoon: boolean
   isLowSessions: boolean
+}
+
+export interface MemberPackageRecord {
+  id: string
+  memberId: string
+  serviceType: ServiceType
+  packageType: string
+  isUnlimited: boolean
+  totalSessions: number | null
+  sessionsUsed: number
+  startDate: string
+  endDate: string | null
+  pauseDays: number
+  status: PackageStatus
+  coachName: string | null
+  notes: string | null
+  createdAt: string
+}
+
+export interface MemberProfileRecord {
+  id: string
+  memberCode: string
+  fullName: string
+  phone: string | null
+  dob: string | null
+  notes: string | null
+  createdAt: string
+  updatedAt: string
+}
+
+export interface MemberSummaryItem extends MemberProfileRecord {
+  primaryPackage: MemberPackageRecord | null
+  totalPackagesCount: number
+  effectiveStatus: EffectiveMemberStatus
+  daysRemaining: number | null
+  sessionsRemaining: number | null
+  isChallengeConversionCandidate: boolean
+}
+
+export interface MemberAggregateStats {
+  totalMembers: number
+  activeCount: number
+  expiringSoonCount: number
+  expiredCount: number
+  pausedCount: number
+  challengeCandidatesCount: number
+}
+
+export interface MembersListResult {
+  members: MemberSummaryItem[]
+  stats: MemberAggregateStats
+}
+
+export interface MemberDetailResult {
+  member: MemberProfileRecord
+  primaryPackage: MemberPackageRecord | null
+  computedStatus: ComputedMemberStatus
+  packages: MemberPackageRecord[]
+  recentCheckins: MemberCheckinRecord[]
+}
+
+export interface PhoneDuplicateMatch {
+  id: string
+  memberCode: string
+  fullName: string
+  phone: string
+}
+
+export interface CreateMemberWithPackagePayload {
+  fullName: string
+  phone?: string
+  dob?: string
+  notes?: string
+  packageType: string
+  isUnlimited: boolean
+  totalSessions?: number | null
+  startDate: string
+  endDate?: string | null
+  coachName?: string
+  paymentMethod?: PaymentMethod
+  packageNotes?: string
+}
+
+export interface UpdateMemberProfilePayload {
+  fullName?: string
+  phone?: string | null
+  dob?: string | null
+  notes?: string | null
+}
+
+export interface RenewOrUpgradePackagePayload {
+  memberId: string
+  previousPackageId?: string | null
+  replacePrevious?: boolean
+  packageType: string
+  isUnlimited: boolean
+  totalSessions?: number | null
+  startDate: string
+  endDate?: string | null
+  coachName?: string
+  paymentMethod?: PaymentMethod
+  promoNote?: string
+}
+
+export interface PauseOrResumePackagePayload {
+  packageId: string
+  action: 'pause' | 'resume'
+  pauseDays?: number
+  reason?: string
+}
+
+export interface UpdatePackageAdminPayload {
+  packageType?: string
+  isUnlimited?: boolean
+  totalSessions?: number | null
+  startDate?: string
+  endDate?: string | null
+  pauseDays?: number
+  status?: PackageStatus
+  coachName?: string | null
+  notes?: string | null
 }
 
 export interface MemberWithActivePackage {
@@ -565,4 +695,32 @@ export interface HwDesktopApi {
   // Legacy CSV Importer (Admin only, v1.3.0)
   previewLegacyCsvImport(files: LegacyCsvFilesPayload): Promise<ServiceActionResult<LegacyCsvPreviewResult>>
   commitLegacyCsvImport(preview: LegacyCsvPreviewResult): Promise<LegacyCsvCommitResult>
+
+  // Members & Packages Module (v1.4.0)
+  listMembersWithSummary(): Promise<ServiceActionResult<MembersListResult>>
+  getMemberDetail(memberId: string): Promise<ServiceActionResult<MemberDetailResult>>
+  checkPhoneDuplicate(
+    phone: string,
+    excludeMemberId?: string
+  ): Promise<ServiceActionResult<PhoneDuplicateMatch[]>>
+  createMemberWithPackage(
+    payload: CreateMemberWithPackagePayload
+  ): Promise<ServiceActionResult<MemberSummaryItem>>
+  updateMemberProfile(
+    memberId: string,
+    patch: UpdateMemberProfilePayload
+  ): Promise<ServiceActionResult<MemberSummaryItem>>
+  renewOrUpgradePackage(
+    payload: RenewOrUpgradePackagePayload
+  ): Promise<ServiceActionResult<MemberPackageRecord>>
+  pauseOrResumePackage(
+    payload: PauseOrResumePackagePayload
+  ): Promise<ServiceActionResult<MemberPackageRecord>>
+  updatePackageAdmin(
+    packageId: string,
+    patch: UpdatePackageAdminPayload
+  ): Promise<ServiceActionResult<MemberPackageRecord>>
+  deletePackageAdmin(packageId: string): Promise<ServiceActionResult>
+  deleteMemberAdmin(memberId: string): Promise<ServiceActionResult>
+  exportMembersCsv(rows: MemberSummaryItem[], defaultFilename?: string): Promise<CsvExportResult>
 }
