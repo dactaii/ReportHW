@@ -29,8 +29,13 @@ import {
   formatVnFullDate,
   getVisibleHomeSections
 } from '@shared/home-config'
+import { getModifierKeyLabel, isMacPlatform } from '@shared/platform'
 import { RollingLogger } from '../src/main/core/logger'
-import { SupabaseAuthService } from '../src/main/core/supabase/auth-service'
+import {
+  decodeStoredTokens,
+  encodeStoredTokens,
+  SupabaseAuthService
+} from '../src/main/core/supabase/auth-service'
 import {
   buildMonthlyAttendanceMatrix,
   buildMonthlyMatrixCsvContent,
@@ -463,6 +468,63 @@ describe('SupabaseClientManager.testConnection (Publishable & Legacy Anon Keys)'
     // Corrupted session file should be cleaned up automatically
     await expect(readFile(sessionPath, 'utf8')).rejects.toThrow()
     await rm(testDir, { recursive: true, force: true }).catch(() => undefined)
+  })
+
+  it('handles macOS safeStorage Keychain encryption/decryption failures gracefully without crashing', async () => {
+    const warnings: string[] = []
+    const failingStorage = {
+      isEncryptionAvailable: () => true,
+      encryptString: () => {
+        throw new Error('User denied Keychain access')
+      },
+      decryptString: () => {
+        throw new Error('Keychain decryption failed')
+      }
+    }
+
+    const tokens = { access_token: 'access-123', refresh_token: 'refresh-456' }
+    const encoded = encodeStoredTokens(tokens, failingStorage, (msg) => warnings.push(msg))
+    expect(encoded.toString('utf8').startsWith('PLAIN:')).toBe(true)
+    expect(warnings).toHaveLength(1)
+
+    const decodedFallback = decodeStoredTokens(encoded, failingStorage, (msg) => warnings.push(msg))
+    expect(decodedFallback).toEqual({ tokens, shouldClear: false })
+
+    const decodedCorruptEncrypted = decodeStoredTokens(
+      Buffer.from([0x01, 0x02, 0x03]),
+      failingStorage,
+      (msg) => warnings.push(msg)
+    )
+    expect(decodedCorruptEncrypted).toEqual({ tokens: null, shouldClear: true })
+    expect(warnings).toHaveLength(2)
+
+    const testDir = join(tmpdir(), `hw-manager-keychain-test-${Date.now()}`)
+    await mkdir(testDir, { recursive: true })
+    const sessionPath = join(testDir, 'auth-session.enc')
+    await writeFile(sessionPath, Buffer.from([0xde, 0xad, 0xbe, 0xef]))
+
+    const { manager, logger } = createManager()
+    manager.configure('https://demo.supabase.co', 'sb_publishable_demo')
+    const authService = new SupabaseAuthService({
+      clientManager: manager,
+      userDataDir: testDir,
+      logger,
+      safeStorage: failingStorage
+    })
+
+    const state = await authService.restoreSession()
+    expect(state.authenticated).toBe(false)
+    await expect(readFile(sessionPath)).rejects.toThrow()
+    await rm(testDir, { recursive: true, force: true }).catch(() => undefined)
+  })
+
+  it('resolves cross-platform modifier key labels cleanly for Windows and macOS', () => {
+    expect(isMacPlatform('MacIntel')).toBe(true)
+    expect(isMacPlatform('darwin')).toBe(true)
+    expect(isMacPlatform('Win32')).toBe(false)
+    expect(getModifierKeyLabel('MacIntel')).toBe('Cmd')
+    expect(getModifierKeyLabel('darwin')).toBe('Cmd')
+    expect(getModifierKeyLabel('Win32')).toBe('Ctrl')
   })
 })
 

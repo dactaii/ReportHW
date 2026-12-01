@@ -13,6 +13,7 @@ files:
   - '!scripts/*'
   - '!SPEC.md'
   - '!QA_CHECKLIST.md'
+  - '!MACOS_BUILD_GUIDE.md'
   - '!electron.vite.config.*'
   - '!vitest.config.*'
   - '!{tsconfig.json,tsconfig.node.json,tsconfig.web.json}'
@@ -58,3 +59,26 @@ nsis:
 
 portable:
   artifactName: HW-Manager-Portable-${version}-x64.${ext}
+
+mac:
+  category: public.app-category.business
+  icon: build/icon.png
+  identity: null
+  hardenedRuntime: false
+  gatekeeperAssess: false
+  target:
+    - target: dmg
+      arch:
+        - arm64
+        - x64
+
+dmg:
+  title: HW Manager — Happy Warriors
+  artifactName: HW-Manager-${version}-${arch}.dmg
+  contents:
+    - x: 130
+      y: 220
+    - x: 410
+      y: 220
+      type: link
+      path: /Applications

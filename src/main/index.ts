@@ -8,6 +8,7 @@ import {
   nativeImage,
   shell,
   Tray,
+  type MenuItemConstructorOptions,
   type NativeImage
 } from 'electron'
 import { DEFAULT_APP_CONFIG } from '@shared/defaults'
@@ -89,15 +90,75 @@ function showAndFocusWindow(): void {
   mainWindow.focus()
 }
 
+function setupApplicationMenu(): void {
+  if (process.platform !== 'darwin') {
+    Menu.setApplicationMenu(null)
+    return
+  }
+
+  const template: MenuItemConstructorOptions[] = [
+    {
+      label: 'HW Manager',
+      submenu: [
+        { role: 'about' },
+        { type: 'separator' },
+        { role: 'hide' },
+        { role: 'hideOthers' },
+        { role: 'unhide' },
+        { type: 'separator' },
+        { role: 'quit' }
+      ]
+    },
+    {
+      label: 'Edit',
+      submenu: [
+        { role: 'undo' },
+        { role: 'redo' },
+        { type: 'separator' },
+        { role: 'cut' },
+        { role: 'copy' },
+        { role: 'paste' },
+        { role: 'selectAll' }
+      ]
+    },
+    {
+      label: 'Window',
+      submenu: [
+        { role: 'minimize' },
+        { role: 'zoom' },
+        { role: 'close' }
+      ]
+    }
+  ]
+
+  Menu.setApplicationMenu(Menu.buildFromTemplate(template))
+}
+
 function setupSystemTray(): void {
   if (tray) return
 
-  const iconPath = resolveAppIconPath(process.platform === 'win32')
-  const trayIcon =
-    iconPath && iconPath.toLowerCase().endsWith('.ico')
-      ? nativeImage.createFromPath(iconPath)
-      : resolveAppIcon(false).resize({ width: 16, height: 16 })
-  tray = new Tray(trayIcon.isEmpty() ? resolveAppIcon(false).resize({ width: 16, height: 16 }) : trayIcon)
+  let trayIcon: NativeImage
+  if (process.platform === 'win32') {
+    const iconPath = resolveAppIconPath(true)
+    trayIcon =
+      iconPath && iconPath.toLowerCase().endsWith('.ico')
+        ? nativeImage.createFromPath(iconPath)
+        : resolveAppIcon(false).resize({ width: 16, height: 16 })
+    if (trayIcon.isEmpty()) {
+      trayIcon = resolveAppIcon(false).resize({ width: 16, height: 16 })
+    }
+  } else if (process.platform === 'darwin') {
+    const iconPath = resolveAppIconPath(false)
+    const baseIcon = iconPath ? nativeImage.createFromPath(iconPath) : resolveAppIcon(false)
+    trayIcon = (baseIcon.isEmpty() ? resolveAppIcon(false) : baseIcon).resize({
+      width: 18,
+      height: 18
+    })
+  } else {
+    trayIcon = resolveAppIcon(false).resize({ width: 16, height: 16 })
+  }
+
+  tray = new Tray(trayIcon)
   tray.setToolTip('HW Manager — Quản lý vận hành Happy Warriors')
 
   const contextMenu = Menu.buildFromTemplate([
@@ -148,7 +209,7 @@ function createMainWindow(): void {
     minWidth: 1200,
     minHeight: 720,
     show: false,
-    autoHideMenuBar: true,
+    autoHideMenuBar: process.platform !== 'darwin',
     title: 'HW Manager — Quản lý vận hành Happy Warriors',
     icon: windowIcon,
     backgroundColor: '#060B14',
@@ -180,6 +241,10 @@ function createMainWindow(): void {
       mainWindow?.hide()
       logger?.info('App', 'Đã thu nhỏ cửa sổ xuống khay hệ thống (System Tray).')
     }
+  })
+
+  mainWindow.on('closed', () => {
+    mainWindow = null
   })
 
   mainWindow.webContents.setWindowOpenHandler(({ url }) => {
@@ -234,7 +299,18 @@ if (!gotLock) {
   installGlobalErrorHandlers()
 
   app.whenReady().then(async () => {
-    app.setAppUserModelId('com.hwgym.manager')
+    if (process.platform === 'win32') {
+      app.setAppUserModelId('com.hwgym.manager')
+    }
+
+    setupApplicationMenu()
+
+    if (process.platform === 'darwin') {
+      const dockIconPath = resolveAppIconPath(false)
+      if (dockIconPath && app.dock) {
+        app.dock.setIcon(dockIconPath)
+      }
+    }
 
     // Ensure OS-standard userData path (%AppData%\hw-manager)
     const userDataDir = app.getPath('userData')
@@ -343,12 +419,24 @@ if (!gotLock) {
     setupSystemTray()
     createMainWindow()
     configureAutoUpdater({ enabled: currentConfig.enableAutoUpdate, logger })
+
+    app.on('activate', () => {
+      if (BrowserWindow.getAllWindows().length === 0 || !mainWindow || mainWindow.isDestroyed()) {
+        createMainWindow()
+      } else {
+        showAndFocusWindow()
+      }
+    })
   })
 }
 
 app.on('before-quit', () => {
   isQuitting = true
-  cleanupIpc?.()
+  if (cleanupIpc) {
+    const cleanup = cleanupIpc
+    cleanupIpc = null
+    cleanup()
+  }
 })
 
 app.on('window-all-closed', () => {

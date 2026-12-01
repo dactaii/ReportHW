@@ -26,12 +26,15 @@ import {
   type TimeSlot
 } from '@shared/checkin-constants'
 import { computeMemberStatus } from '@shared/member-helpers'
+import { getModifierKeyLabel } from '@shared/platform'
 import type {
   CoachRecord,
   MemberWithActivePackage,
   UnifiedCheckinHistoryItem
 } from '@shared/types'
 import { QuickCreateMemberModal } from './QuickCreateMemberModal'
+
+const MOD_KEY = getModifierKeyLabel()
 
 function formatRelativeTime(isoString: string): string {
   const ts = Date.parse(isoString)
@@ -781,7 +784,7 @@ export function QuickCheckinTab({
                 <UserCheck className="h-4 w-4" />
                 <span>Lưu Check-in</span>
                 <span className="ml-1 rounded bg-white/20 px-1.5 py-0.5 font-mono text-[12px]">
-                  Ctrl+Enter
+                  {MOD_KEY}+Enter
                 </span>
               </>
             )}
@@ -852,7 +855,7 @@ export function QuickCheckinTab({
                   : `Chưa có lượt check-in nào cho ngày ${formatYmdToDmy(checkinDate)}.`}
               </p>
               <p className="mt-0.5 text-[12.5px] text-slate-400">
-                Nhập thông tin bên trái và nhấn Lưu Check-in (Ctrl+Enter).
+                Nhập thông tin bên trái và nhấn Lưu Check-in ({MOD_KEY}+Enter).
               </p>
             </div>
           ) : (

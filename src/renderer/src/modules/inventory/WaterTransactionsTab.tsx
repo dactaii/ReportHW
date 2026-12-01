@@ -21,12 +21,15 @@ import {
   type ProductStockSummary
 } from '@shared/inventory-helpers'
 import { canEditInventoryRecord } from '@shared/rbac'
+import { getModifierKeyLabel } from '@shared/platform'
 import type {
   AuthUserProfile,
   CreateBatchInventoryTxInput,
   InventoryProductRecord,
   InventoryTransactionRecord
 } from '@shared/types'
+
+const MOD_KEY = getModifierKeyLabel()
 
 export function WaterTransactionsTab({
   waterSummaries,
@@ -510,7 +513,7 @@ export function WaterTransactionsTab({
                   : 'Lưu giao dịch'}
               </span>
               <kbd className="ml-1 hidden rounded bg-white/20 px-1.5 py-0.5 font-mono text-[11px] sm:inline">
-                Ctrl+Enter
+                {MOD_KEY}+Enter
               </kbd>
             </button>
           </div>

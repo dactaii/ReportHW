@@ -16,6 +16,7 @@ import {
   Tag,
   X
 } from 'lucide-react'
+import { getModifierKeyLabel } from '@shared/platform'
 import type {
   AdMarkerRule,
   LeadRow,
@@ -34,6 +35,8 @@ import {
   getVnDatePreset,
   type QuickFilterChip
 } from './kpi'
+
+const MOD_KEY = getModifierKeyLabel()
 
 export function AdsReportView({
   settings,
@@ -247,13 +250,13 @@ export function AdsReportView({
                 type="button"
                 onClick={onRunScan}
                 disabled={!isScanConfigured || isPushingSheets}
-                title="Quét hội thoại Fanpage & phân tích AI (Ctrl+R)"
+                title={`Quét hội thoại Fanpage & phân tích AI (${MOD_KEY}+R)`}
                 className="hw-btn-primary text-xs"
               >
                 <Play className="h-3.5 w-3.5 fill-current" />
                 <span>Quét báo cáo</span>
                 <span className="ml-0.5 rounded-md bg-white/20 px-1.5 py-0.5 font-mono text-[12px] text-white">
-                  Ctrl+R
+                  {MOD_KEY}+R
                 </span>
               </button>
             )}
@@ -310,7 +313,7 @@ export function AdsReportView({
               <Settings className="h-3.5 w-3.5" />
               <span>Mở Cài đặt ngay</span>
               <span className="rounded bg-white/20 px-1.5 py-0.5 font-mono text-[12px] text-white">
-                Ctrl+,
+                {MOD_KEY}+,
               </span>
             </button>
           </div>
@@ -465,7 +468,7 @@ export function AdsReportView({
               </button>{' '}
               để gán icon câu chào (❤️, 🧡...) cho từng bài Ad, sau đó nhấn{' '}
               <strong className="font-semibold text-[#1E293B] dark:text-slate-200">
-                Quét báo cáo (Ctrl+R)
+                Quét báo cáo ({MOD_KEY}+R)
               </strong>
               .
             </p>

@@ -16,6 +16,82 @@ export interface SafeStorageAdapter {
   decryptString(encrypted: Buffer): string
 }
 
+export function encodeStoredTokens(
+  tokens: StoredTokens,
+  adapter: SafeStorageAdapter | null,
+  onWarn?: (message: string) => void
+): Buffer {
+  const serialized = JSON.stringify(tokens)
+  if (adapter && adapter.isEncryptionAvailable()) {
+    try {
+      return adapter.encryptString(serialized)
+    } catch (err) {
+      onWarn?.(
+        `safeStorage/Keychain không thể mã hóa phiên (${err instanceof Error ? err.message : String(err)}); dùng fallback lưu cục bộ.`
+      )
+    }
+  }
+  return Buffer.from(`PLAIN:${serialized}`, 'utf8')
+}
+
+export function decodeStoredTokens(
+  rawBuffer: Buffer,
+  adapter: SafeStorageAdapter | null,
+  onWarn?: (message: string) => void
+): { tokens: StoredTokens | null; shouldClear: boolean } {
+  if (rawBuffer.length === 0) {
+    return { tokens: null, shouldClear: true }
+  }
+
+  const asUtf8 = rawBuffer.toString('utf8')
+  let jsonStr = ''
+  if (asUtf8.startsWith('PLAIN:')) {
+    jsonStr = asUtf8.slice('PLAIN:'.length).trim()
+  } else {
+    if (!adapter || !adapter.isEncryptionAvailable()) {
+      return { tokens: null, shouldClear: false }
+    }
+    try {
+      jsonStr = adapter.decryptString(rawBuffer).trim()
+    } catch {
+      onWarn?.(
+        'Không thể giải mã phiên đăng nhập bằng safeStorage/Keychain; đã xóa phiên cũ để yêu cầu đăng nhập lại.'
+      )
+      return { tokens: null, shouldClear: true }
+    }
+  }
+
+  if (!jsonStr) {
+    return { tokens: null, shouldClear: true }
+  }
+
+  let parsed: Partial<StoredTokens> | null = null
+  try {
+    parsed = JSON.parse(jsonStr) as Partial<StoredTokens>
+  } catch {
+    onWarn?.('File phiên đăng nhập cục bộ (auth-session.enc) bị hỏng, đã tự động xóa.')
+    return { tokens: null, shouldClear: true }
+  }
+
+  if (
+    parsed &&
+    typeof parsed.access_token === 'string' &&
+    parsed.access_token.trim() &&
+    typeof parsed.refresh_token === 'string' &&
+    parsed.refresh_token.trim()
+  ) {
+    return {
+      tokens: {
+        access_token: parsed.access_token,
+        refresh_token: parsed.refresh_token
+      },
+      shouldClear: false
+    }
+  }
+
+  return { tokens: null, shouldClear: true }
+}
+
 async function resolveDefaultSafeStorage(): Promise<SafeStorageAdapter | null> {
   try {
     const electron = await import('electron')
@@ -327,68 +403,22 @@ export class SupabaseAuthService {
 
   private async saveStoredTokens(tokens: StoredTokens): Promise<void> {
     await mkdir(this.userDataDir, { recursive: true })
-    const serialized = JSON.stringify(tokens)
     const adapter = await this.getStorageAdapter()
-
-    if (adapter && adapter.isEncryptionAvailable()) {
-      const encrypted = adapter.encryptString(serialized)
-      await writeFile(this.getSessionFilePath(), encrypted)
-    } else {
-      // Fallback base64 obfuscated format when OS keychain/safeStorage unavailable (e.g. unit tests)
-      const fallback = Buffer.from(`PLAIN:${serialized}`, 'utf8')
-      await writeFile(this.getSessionFilePath(), fallback)
-    }
+    const payload = encodeStoredTokens(tokens, adapter, (msg) => this.logger.warn('Auth', msg))
+    await writeFile(this.getSessionFilePath(), payload)
   }
 
   private async loadStoredTokens(): Promise<StoredTokens | null> {
     try {
       const rawBuffer = await readFile(this.getSessionFilePath())
-      if (rawBuffer.length === 0) {
+      const adapter = await this.getStorageAdapter()
+      const { tokens, shouldClear } = decodeStoredTokens(rawBuffer, adapter, (msg) =>
+        this.logger.warn('Auth', msg)
+      )
+      if (shouldClear) {
         await this.clearStoredTokens()
-        return null
       }
-
-      const asUtf8 = rawBuffer.toString('utf8')
-      let jsonStr: string
-      if (asUtf8.startsWith('PLAIN:')) {
-        jsonStr = asUtf8.slice('PLAIN:'.length).trim()
-      } else {
-        const adapter = await this.getStorageAdapter()
-        if (!adapter || !adapter.isEncryptionAvailable()) {
-          return null
-        }
-        jsonStr = adapter.decryptString(rawBuffer).trim()
-      }
-
-      if (!jsonStr) {
-        await this.clearStoredTokens()
-        return null
-      }
-
-      let parsed: Partial<StoredTokens> | null = null
-      try {
-        parsed = JSON.parse(jsonStr) as Partial<StoredTokens>
-      } catch {
-        this.logger.warn('Auth', 'File phiên đăng nhập cục bộ (auth-session.enc) bị hỏng, đã tự động xóa.')
-        await this.clearStoredTokens()
-        return null
-      }
-
-      if (
-        parsed &&
-        typeof parsed.access_token === 'string' &&
-        parsed.access_token.trim() &&
-        typeof parsed.refresh_token === 'string' &&
-        parsed.refresh_token.trim()
-      ) {
-        return {
-          access_token: parsed.access_token,
-          refresh_token: parsed.refresh_token
-        }
-      }
-
-      await this.clearStoredTokens()
-      return null
+      return tokens
     } catch {
       return null
     }

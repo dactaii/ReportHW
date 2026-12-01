@@ -1,8 +1,11 @@
-# HW Manager (v1.8.2)
+# HW Manager (v1.8.3)
 
-Ứng dụng Desktop (**Windows 10/11 x64**) hỗ trợ quản lý vận hành **Happy Warriors (Kickboxing & Operations)** với giao diện **Dark Mode toàn hệ thống (`v1.8.2`)**, khởi động tối đa hóa cửa sổ mặc định, đồng bộ đám mây **thời gian thực (Supabase Realtime)** và **phân quyền vai trò (RBAC)** giữa máy tính **Quản lý (`admin`)** và máy tính **Lễ tân (`receptionist`)**.
+Ứng dụng Desktop (**Windows 10/11 x64 & macOS Apple Silicon / Intel**) hỗ trợ quản lý vận hành **Happy Warriors (Kickboxing & Operations)** với giao diện **Dark Mode toàn hệ thống (`v1.8.3`)**, khởi động tối đa hóa cửa sổ mặc định, đồng bộ đám mây **thời gian thực (Supabase Realtime)** và **phân quyền vai trò (RBAC)** giữa máy tính **Quản lý (`admin`)** và máy tính **Lễ tân (`receptionist`)**.
 
-## Tính năng nổi bật (v1.8.2)
+## Tính năng nổi bật (v1.8.3)
+- **Hỗ trợ đa nền tảng macOS `.dmg` & GitHub Actions (`v1.8.3`):**
+  - Đóng gói native **macOS `.dmg`** cho cả **Apple Silicon (`arm64`)** và **Intel (`x64`)** thông qua workflow tự động [`.github/workflows/build-mac.yml`](./.github/workflows/build-mac.yml) chạy trực tiếp từ GitHub Actions mà không cần máy Mac vật lý, giữ nguyên 100% tính năng, giao diện Dark Mode, RBAC và Supabase Realtime giống Windows.
+  - Tinh chỉnh menu gốc macOS (`Edit` hỗ trợ đầy đủ `Cmd+C`/`V`/`X`/`A`/`Z`), icon Dock & Menu Bar sắc nét (`18×18`), vòng đời cửa sổ (`activate` / `Cmd+Q`), fallback `safeStorage` Keychain an toàn và hiển thị nhãn phím tắt `Cmd` tự động trên macOS (`Ctrl` trên Windows). Xem hướng dẫn chi tiết tại [`MACOS_BUILD_GUIDE.md`](./MACOS_BUILD_GUIDE.md).
 - **Thương hiệu Happy Warriors & Trang chủ Visual Home Hub (`v1.8.1` → `v1.8.2`):**
   - **Đồng bộ nhận diện Happy Warriors trên toàn ứng dụng & Windows:** Logo chính thức (`icon.png`, `hw-logo-transparent.png`, `icon.ico` đa độ phân giải 16–256px) hiển thị sắc nét trên Header, Login, Taskbar, Titlebar, System Tray, Desktop shortcut và bộ cài NSIS; cửa sổ mở tối đa hóa mặc định và khóa vĩnh viễn giao diện Dark Mode.
   - **Trang chủ trung tâm điều hướng trực quan (`Trang chủ`):** Màn hình khởi động mặc định sau khi đăng nhập gồm Hero Banner chào mừng theo tên & vai trò, ngày chuẩn Việt Nam (`UTC+7`), nút tác vụ nhanh (`+ Check-in nhanh`, `+ Bán nước nhanh`), lưới thẻ vận hành (`Check-in học viên`, `Học viên & Gói tập`, `Chi và thu`, `Kiểm kê nước`, `Báo cáo Ads`) và khu vực **Quản trị hệ thống (Admin)** riêng biệt (`Bảng chấm công`, `Doanh thu` — ẩn hoàn toàn với Lễ tân).
@@ -87,5 +90,15 @@ npm.cmd run build:win
 ```
 
 Kết quả xuất ra tại thư mục `dist/`:
-1. `HW-Manager-Setup-1.8.2-x64.exe` — Bộ cài đặt **NSIS** chuẩn người dùng thường (`perMachine: false`, không cần quyền Admin).
-2. `HW-Manager-Portable-1.8.2-x64.exe` — Bản **Portable** chạy ngay không cần cài đặt.
+1. `HW-Manager-Setup-1.8.3-x64.exe` — Bộ cài đặt **NSIS** chuẩn người dùng thường (`perMachine: false`, không cần quyền Admin).
+2. `HW-Manager-Portable-1.8.3-x64.exe` — Bản **Portable** chạy ngay không cần cài đặt.
+
+---
+
+## 4. Đóng gói & cài đặt trên macOS (`.dmg`)
+
+- **Build tự động từ Windows qua GitHub Actions:** Chạy workflow **Build macOS (.dmg)** ([`.github/workflows/build-mac.yml`](./.github/workflows/build-mac.yml)) để xuất ra:
+  - `HW-Manager-1.8.3-arm64.dmg` (Mac chip Apple Silicon M1–M4)
+  - `HW-Manager-1.8.3-x64.dmg` (Mac chip Intel)
+- **Build trực tiếp trên máy Mac (nếu có):** `npm run build:mac` (cả 2 kiến trúc), `npm run build:mac:arm64` hoặc `npm run build:mac:x64`.
+- Xem chi tiết từng bước cài đặt & xử lý Gatekeeper tại [`MACOS_BUILD_GUIDE.md`](./MACOS_BUILD_GUIDE.md).

@@ -11,7 +11,10 @@ import {
   type QuickCashflowPreset
 } from '@shared/cashflow-helpers'
 import { getVnTodayDateString } from '@shared/checkin-constants'
+import { getModifierKeyLabel } from '@shared/platform'
 import type { CreateCashflowEntryPayload } from '@shared/types'
+
+const MOD_KEY = getModifierKeyLabel()
 
 export function QuickCashflowForm({
   defaultDate,
@@ -163,7 +166,7 @@ export function QuickCashflowForm({
           )
         })}
         <span className="ml-auto hidden text-[12px] text-[#64748B] xl:inline dark:text-slate-500">
-          Phím tắt lưu nhanh: <kbd className="hw-kbd">Ctrl</kbd> + <kbd className="hw-kbd">Enter</kbd>
+          Phím tắt lưu nhanh: <kbd className="hw-kbd">{MOD_KEY}</kbd> + <kbd className="hw-kbd">Enter</kbd>
         </span>
       </div>
 

@@ -418,7 +418,7 @@ export function App(): JSX.Element {
             authSession.configured ||
             Boolean(settings?.config.supabaseUrl && settings?.config.supabaseAnonKey)
           }
-          appVersion={settings?.appVersion ?? '1.8.2'}
+          appVersion={settings?.appVersion ?? '1.8.3'}
           onLoginSuccess={(session) => {
             setAuthSession(session)
             setActiveModule('home')
@@ -527,7 +527,7 @@ export function App(): JSX.Element {
         <Sidebar
           activeModule={activeModule}
           collapsed={sidebarCollapsed}
-          appVersion={settings?.appVersion ?? '1.8.2'}
+          appVersion={settings?.appVersion ?? '1.8.3'}
           userRole={currentUser.role}
           onSelectModule={navigateModule}
           onToggleCollapse={() => setSidebarCollapsed((c) => !c)}
