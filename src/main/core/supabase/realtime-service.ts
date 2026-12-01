@@ -4,6 +4,9 @@ import type {
   CheckinRealtimeEvent,
   InventoryRealtimeEvent,
   InventoryRealtimeTable,
+  PaymentConfirmationRealtimeEvent,
+  PaymentConfirmationSource,
+  PaymentConfirmationStatus,
   PayrollRealtimeEvent,
   PayrollRealtimeTable,
   RevenueRealtimeEvent,
@@ -66,6 +69,9 @@ export class SupabaseRealtimeService {
   private readonly onInventoryUpdateListeners = new Set<(event: InventoryRealtimeEvent) => void>()
   private readonly onPayrollUpdateListeners = new Set<(event: PayrollRealtimeEvent) => void>()
   private readonly onRevenueUpdateListeners = new Set<(event: RevenueRealtimeEvent) => void>()
+  private readonly onPaymentConfirmationListeners = new Set<
+    (event: PaymentConfirmationRealtimeEvent) => void
+  >()
 
   constructor(clientManager: SupabaseClientManager, logger: RollingLogger) {
     this.clientManager = clientManager
@@ -104,6 +110,13 @@ export class SupabaseRealtimeService {
   onRevenueUpdate(callback: (event: RevenueRealtimeEvent) => void): () => void {
     this.onRevenueUpdateListeners.add(callback)
     return () => this.onRevenueUpdateListeners.delete(callback)
+  }
+
+  onPaymentConfirmationUpdate(
+    callback: (event: PaymentConfirmationRealtimeEvent) => void
+  ): () => void {
+    this.onPaymentConfirmationListeners.add(callback)
+    return () => this.onPaymentConfirmationListeners.delete(callback)
   }
 
   private setStatus(next: SupabaseConnectionStatus): void {
@@ -308,6 +321,39 @@ export class SupabaseRealtimeService {
           }
         )
       }
+      channel.on(
+        'postgres_changes',
+        { event: '*', schema: 'public', table: 'payment_confirmations' },
+        (payload) => {
+          const row = (
+            payload.new && Object.keys(payload.new).length > 0 ? payload.new : payload.old
+          ) as Record<string, unknown> | undefined
+          const evt: PaymentConfirmationRealtimeEvent = {
+            eventType: payload.eventType ?? 'UPDATE',
+            timestamp: new Date().toISOString(),
+            recordId: row?.id ? String(row.id) : undefined,
+            status: row?.status ? (String(row.status) as PaymentConfirmationStatus) : undefined,
+            memberName: row?.member_name ? String(row.member_name) : undefined,
+            packageName: row?.package_name ? String(row.package_name) : undefined,
+            finalAmount:
+              row?.final_amount !== undefined && row?.final_amount !== null
+                ? Math.round(Number(row.final_amount) || 0)
+                : undefined,
+            sourceAction: row?.source_action
+              ? (String(row.source_action) as PaymentConfirmationSource)
+              : undefined,
+            createdBy: row?.created_by ? String(row.created_by) : null,
+            createdByName: row?.created_by_name ? String(row.created_by_name) : null
+          }
+          for (const cb of this.onPaymentConfirmationListeners) {
+            try {
+              cb(evt)
+            } catch {
+              // Ignore subscriber error
+            }
+          }
+        }
+      )
     }
 
     channel.subscribe((subscribeStatus, err) => {

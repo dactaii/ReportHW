@@ -7,6 +7,7 @@ import type {
   CashflowRealtimeEvent,
   CheckinHistoryFilters,
   CheckinRealtimeEvent,
+  ConfirmPaymentRequestPayload,
   CreateBatchInventoryTxInput,
   CreateBatchStocktakePayload,
   CreateCashDrawerEntryPayload,
@@ -15,6 +16,7 @@ import type {
   CreateInventoryTransactionPayload,
   CreateMemberCheckinPayload,
   CreateMemberWithPackagePayload,
+  CreatePaymentConfirmationPayload,
   CreateRefundVoucherPayload,
   CreateRevenueOrderPayload,
   CreateTrialCheckinPayload,
@@ -34,11 +36,14 @@ import type {
   MonthlyAttendanceMatrix,
   ParsedCashflowCsvEntry,
   PauseOrResumePackagePayload,
+  PaymentConfirmationRealtimeEvent,
+  PaymentConfirmationStatus,
   PayrollCsvImportFilesPayload,
   PayrollCsvPreviewResult,
   PayrollExportScope,
   PayrollRealtimeEvent,
   QuickCreateMemberPayload,
+  RejectPaymentRequestPayload,
   RenewOrUpgradePackagePayload,
   RevenueCsvImportFilesPayload,
   RevenueCsvPreviewResult,
@@ -379,7 +384,35 @@ const hwApi: HwDesktopApi & { getPathForFile: (file: File) => string } = {
   previewRevenueCsvImport: (files: RevenueCsvImportFilesPayload) =>
     ipcRenderer.invoke('revenue:preview-csv-import', files),
   commitRevenueCsvImport: (preview: RevenueCsvPreviewResult) =>
-    ipcRenderer.invoke('revenue:commit-csv-import', preview)
+    ipcRenderer.invoke('revenue:commit-csv-import', preview),
+
+  // Closed-Loop Membership Payment Confirmations (v1.8.5)
+  onPaymentConfirmationRealtimeUpdate: (
+    callback: (event: PaymentConfirmationRealtimeEvent) => void
+  ) => {
+    const handler = (
+      _event: Electron.IpcRendererEvent,
+      payload: PaymentConfirmationRealtimeEvent
+    ): void => {
+      callback(payload)
+    }
+    ipcRenderer.on('payment-confirmation:realtime-update', handler)
+    return () => {
+      ipcRenderer.removeListener('payment-confirmation:realtime-update', handler)
+    }
+  },
+  listPackagePrices: () => ipcRenderer.invoke('payment:list-package-prices'),
+  createPaymentConfirmation: (payload: CreatePaymentConfirmationPayload) =>
+    ipcRenderer.invoke('payment:create-confirmation', payload),
+  listPaymentConfirmations: (params?: {
+    status?: PaymentConfirmationStatus | 'all'
+    limit?: number
+  }) => ipcRenderer.invoke('payment:list-confirmations', params),
+  getPendingPaymentCount: () => ipcRenderer.invoke('payment:get-pending-count'),
+  confirmPaymentRequest: (payload: ConfirmPaymentRequestPayload) =>
+    ipcRenderer.invoke('payment:confirm-request', payload),
+  rejectPaymentRequest: (payload: RejectPaymentRequestPayload) =>
+    ipcRenderer.invoke('payment:reject-request', payload)
 }
 
 contextBridge.exposeInMainWorld('hwApi', hwApi)

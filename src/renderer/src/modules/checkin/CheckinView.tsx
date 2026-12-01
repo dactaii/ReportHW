@@ -14,12 +14,14 @@ export function CheckinView({
   supabaseStatus,
   realtimePulse,
   onOpenCsvImport,
+  onPaymentSubmitted,
   onNotify
 }: {
   userRole: UserRole
   supabaseStatus: SupabaseConnectionStatus
   realtimePulse: number
   onOpenCsvImport: () => void
+  onPaymentSubmitted?: () => void
   onNotify: (type: 'success' | 'error' | 'info', title: string, desc?: string) => void
 }): JSX.Element {
   const [activeTab, setActiveTab] = useState<CheckinSubTab>('quick')
@@ -114,6 +116,7 @@ export function CheckinView({
             prefillSlot={prefillSlot.slot}
             refreshTrigger={combinedRefresh}
             onClearPrefill={() => setPrefillSlot({})}
+            onPaymentSubmitted={onPaymentSubmitted}
             onNotify={onNotify}
           />
         )}

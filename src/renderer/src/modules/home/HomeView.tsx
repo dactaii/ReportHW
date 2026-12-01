@@ -38,12 +38,14 @@ export function HomeView({
   currentUser,
   supabaseStatus,
   isOffline,
+  pendingRevenueCount = 0,
   onNavigate,
   onCheckConnection
 }: {
   currentUser: AuthUserProfile
   supabaseStatus: SupabaseConnectionStatus
   isOffline: boolean
+  pendingRevenueCount?: number
   onNavigate: (moduleId: ModuleId) => void
   onCheckConnection: () => void
 }): JSX.Element {
@@ -248,7 +250,12 @@ export function HomeView({
 
             <div className="grid grid-cols-1 gap-5 md:grid-cols-2">
               {adminCards.map((card) => (
-                <HomeModuleCard key={card.id} card={card} onSelect={onNavigate} />
+                <HomeModuleCard
+                  key={card.id}
+                  card={card}
+                  pendingBadgeCount={card.id === 'admin-revenue' ? pendingRevenueCount : 0}
+                  onSelect={onNavigate}
+                />
               ))}
             </div>
           </section>
@@ -260,9 +267,11 @@ export function HomeView({
 
 function HomeModuleCard({
   card,
+  pendingBadgeCount = 0,
   onSelect
 }: {
   card: HomeCardSpec
+  pendingBadgeCount?: number
   onSelect: (id: ModuleId) => void
 }): JSX.Element {
   const Icon = MODULE_ICON_MAP[card.id] ?? BarChart3
@@ -313,9 +322,16 @@ function HomeModuleCard({
 
         {/* Bottom Action Bar */}
         <div className="mt-auto flex w-full items-center justify-between gap-3 border-t border-[#F1F5F9] pt-4 dark:border-slate-800/80">
-          <span className="truncate rounded-md bg-slate-100 px-2 py-0.5 text-[11px] font-medium text-slate-600 dark:bg-slate-800 dark:text-slate-300">
-            {card.hintTag}
-          </span>
+          {pendingBadgeCount > 0 ? (
+            <span className="inline-flex items-center gap-1.5 truncate rounded-full border border-rose-500/40 bg-rose-500/15 px-2.5 py-0.5 text-[11px] font-bold text-rose-600 dark:text-rose-300">
+              <span className="h-1.5 w-1.5 animate-pulse rounded-full bg-rose-500" />
+              <span>{pendingBadgeCount} khoản chờ xác nhận thu</span>
+            </span>
+          ) : (
+            <span className="truncate rounded-md bg-slate-100 px-2 py-0.5 text-[11px] font-medium text-slate-600 dark:bg-slate-800 dark:text-slate-300">
+              {card.hintTag}
+            </span>
+          )}
 
           <span
             className={`inline-flex shrink-0 items-center gap-1 whitespace-nowrap text-xs font-bold transition-transform duration-150 group-hover:translate-x-0.5 ${card.actionTextClass}`}

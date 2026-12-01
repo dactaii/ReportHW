@@ -1,10 +1,16 @@
-import { AlertCircle, CheckCircle2, Info, X } from 'lucide-react'
+import { AlertCircle, ArrowRight, CheckCircle2, Info, X } from 'lucide-react'
+
+export interface ToastAction {
+  label: string
+  onClick: () => void
+}
 
 export interface ToastItem {
   id: string
   type: 'success' | 'error' | 'info'
   title: string
   description?: string
+  action?: ToastAction
 }
 
 export function ToastHost({
@@ -17,7 +23,7 @@ export function ToastHost({
   if (toasts.length === 0) return null
 
   return (
-    <div className="pointer-events-none fixed right-4 bottom-11 z-50 flex w-80 max-w-sm flex-col gap-2">
+    <div className="pointer-events-none fixed right-4 bottom-11 z-50 flex w-84 max-w-sm flex-col gap-2">
       {toasts.map((toast) => {
         const Icon =
           toast.type === 'success'
@@ -47,6 +53,19 @@ export function ToastHost({
                 <p className="mt-0.5 text-xs text-[#64748B] select-text dark:text-slate-400">
                   {toast.description}
                 </p>
+              )}
+              {toast.action && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    toast.action?.onClick()
+                    onDismiss(toast.id)
+                  }}
+                  className="mt-2 inline-flex items-center gap-1 rounded-lg bg-[#1677FF] px-2.5 py-1 text-[11px] font-bold text-white transition-opacity hover:opacity-90"
+                >
+                  <span>{toast.action.label}</span>
+                  <ArrowRight className="h-3 w-3" />
+                </button>
               )}
             </div>
             <button

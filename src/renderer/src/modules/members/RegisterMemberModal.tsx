@@ -1,12 +1,27 @@
 import { useEffect, useState } from 'react'
 import { AlertCircle, AlertTriangle, Loader2, UserPlus, X } from 'lucide-react'
 import { getVnTodayDateString, PACKAGE_PRESETS } from '@shared/checkin-constants'
+import { calculatePackageEndDate } from '@shared/member-helpers'
 import {
-  calculatePackageEndDate,
-  PAYMENT_METHODS,
-  type PaymentMethod
-} from '@shared/member-helpers'
-import type { CoachRecord, MemberSummaryItem, PhoneDuplicateMatch } from '@shared/types'
+  createInitialPaymentCollectionState,
+  mapPaymentMethodToPackageNote,
+  recalculatePaymentForPackageChange,
+  shouldCreatePendingPaymentConfirmation,
+  validatePaymentCollection,
+  type PaymentCollectionState
+} from '@shared/payment-confirmation-helpers'
+import type {
+  CoachRecord,
+  MemberSummaryItem,
+  PackagePriceRecord,
+  PhoneDuplicateMatch
+} from '@shared/types'
+import { PaymentCollectionSection } from '@renderer/components/PaymentCollectionSection'
+
+export interface MemberPaymentSubmissionInfo {
+  submittedAmount: number
+  paymentError?: string
+}
 
 export function RegisterMemberModal({
   open,
@@ -17,7 +32,7 @@ export function RegisterMemberModal({
   open: boolean
   coaches: CoachRecord[]
   onClose: () => void
-  onCreated: (member: MemberSummaryItem) => void
+  onCreated: (member: MemberSummaryItem, paymentInfo?: MemberPaymentSubmissionInfo) => void
 }): JSX.Element | null {
   const initialStart = getVnTodayDateString()
   const [fullName, setFullName] = useState('')
@@ -31,8 +46,11 @@ export function RegisterMemberModal({
     () => calculatePackageEndDate(PACKAGE_PRESETS[0].packageType, initialStart) ?? ''
   )
   const [coachName, setCoachName] = useState('')
-  const [paymentMethod, setPaymentMethod] = useState<PaymentMethod>('Chuyển khoản QR')
   const [packageNotes, setPackageNotes] = useState('')
+  const [prices, setPrices] = useState<PackagePriceRecord[]>([])
+  const [payment, setPayment] = useState<PaymentCollectionState>(() =>
+    createInitialPaymentCollectionState(PACKAGE_PRESETS[0].packageType)
+  )
 
   const [phoneMatches, setPhoneMatches] = useState<PhoneDuplicateMatch[]>([])
   const [saving, setSaving] = useState(false)
@@ -40,11 +58,37 @@ export function RegisterMemberModal({
 
   useEffect(() => {
     if (!open) return
+    let active = true
+    const today = getVnTodayDateString()
+    setPresetIdx(0)
+    setStartDate(today)
+    setEndDate(calculatePackageEndDate(PACKAGE_PRESETS[0].packageType, today) ?? '')
+    setPayment(createInitialPaymentCollectionState(PACKAGE_PRESETS[0].packageType))
+    setError(null)
+
+    void window.hwApi.listPackagePrices().then((res) => {
+      if (!active || !res.success || !res.data) return
+      const loaded = res.data
+      setPrices(loaded)
+      setPayment((prev) =>
+        prev.manualFinalOverride
+          ? prev
+          : recalculatePaymentForPackageChange(
+              prev,
+              PACKAGE_PRESETS[0].packageType,
+              loaded
+            )
+      )
+    })
+
     const onKeyDown = (e: KeyboardEvent): void => {
       if (e.key === 'Escape') onClose()
     }
     window.addEventListener('keydown', onKeyDown)
-    return () => window.removeEventListener('keydown', onKeyDown)
+    return () => {
+      active = false
+      window.removeEventListener('keydown', onKeyDown)
+    }
   }, [open, onClose])
 
   // Debounced soft duplicate phone check (warns without blocking)
@@ -73,6 +117,9 @@ export function RegisterMemberModal({
     setPresetIdx(nextIdx)
     const nextPreset = PACKAGE_PRESETS[nextIdx] ?? PACKAGE_PRESETS[0]
     setEndDate(calculatePackageEndDate(nextPreset.packageType, startDate) ?? '')
+    setPayment((prev) =>
+      recalculatePaymentForPackageChange(prev, nextPreset.packageType, prices)
+    )
   }
 
   const handleStartDateChange = (nextStart: string): void => {
@@ -90,8 +137,8 @@ export function RegisterMemberModal({
     setStartDate(today)
     setEndDate(calculatePackageEndDate(PACKAGE_PRESETS[0].packageType, today) ?? '')
     setCoachName('')
-    setPaymentMethod('Chuyển khoản QR')
     setPackageNotes('')
+    setPayment(createInitialPaymentCollectionState(PACKAGE_PRESETS[0].packageType, prices))
     setPhoneMatches([])
     setError(null)
   }
@@ -104,8 +151,17 @@ export function RegisterMemberModal({
       return
     }
 
+    const validation = validatePaymentCollection(payment)
+    if (!validation.valid) {
+      setError(validation.error ?? 'Thông tin thu tiền không hợp lệ.')
+      return
+    }
+
     setSaving(true)
     try {
+      const combinedPkgNote =
+        packageNotes.trim() || payment.note.trim() || undefined
+
       const res = await window.hwApi.createMemberWithPackage({
         fullName: fullName.trim(),
         phone: phone.trim() || undefined,
@@ -117,8 +173,8 @@ export function RegisterMemberModal({
         startDate,
         endDate: endDate || null,
         coachName: coachName || undefined,
-        paymentMethod,
-        packageNotes: packageNotes.trim() || undefined
+        paymentMethod: mapPaymentMethodToPackageNote(payment.paymentMethod),
+        packageNotes: combinedPkgNote
       })
 
       if (!res.success || !res.data) {
@@ -126,7 +182,45 @@ export function RegisterMemberModal({
         return
       }
 
-      onCreated(res.data)
+      const createdMember = res.data
+      let submittedAmount = 0
+      let paymentError: string | undefined
+
+      if (
+        shouldCreatePendingPaymentConfirmation({
+          finalAmount: payment.finalAmount,
+          isFreeTrial: payment.isFreeTrial,
+          packageName: activePreset.packageType
+        })
+      ) {
+        const payRes = await window.hwApi.createPaymentConfirmation({
+          memberId: createdMember.id,
+          memberCode: createdMember.memberCode,
+          memberName: createdMember.fullName,
+          memberPhone: createdMember.phone,
+          sourceAction: 'register',
+          packageId: createdMember.primaryPackage?.id ?? null,
+          packageName: activePreset.packageType,
+          packageStartDate: startDate,
+          packageEndDate: endDate || null,
+          coachName: coachName || null,
+          originalPrice: payment.originalPrice,
+          discountAmount: payment.discountAmount,
+          discountReason: payment.discountReason.trim() || null,
+          finalAmount: payment.finalAmount,
+          paymentMethod: payment.paymentMethod,
+          note: payment.note.trim() || packageNotes.trim() || null,
+          isFreeTrial: false
+        })
+
+        if (payRes.success && payRes.data) {
+          submittedAmount = payRes.data.finalAmount
+        } else if (!payRes.success) {
+          paymentError = payRes.errorMessage
+        }
+      }
+
+      onCreated(createdMember, { submittedAmount, paymentError })
       resetForm()
       onClose()
     } catch (err) {
@@ -316,35 +410,27 @@ export function RegisterMemberModal({
 
               <div>
                 <label className="mb-1 block font-semibold text-[#1E293B] dark:text-slate-300">
-                  Hình thức thanh toán
-                </label>
-                <select
-                  value={paymentMethod}
-                  onChange={(e) => setPaymentMethod(e.target.value as PaymentMethod)}
-                  className="hw-input text-xs"
-                >
-                  {PAYMENT_METHODS.map((m) => (
-                    <option key={m} value={m}>
-                      {m}
-                    </option>
-                  ))}
-                </select>
-              </div>
-
-              <div className="sm:col-span-2">
-                <label className="mb-1 block font-semibold text-[#1E293B] dark:text-slate-300">
                   Ghi chú gói / Ưu đãi
                 </label>
                 <input
                   type="text"
                   value={packageNotes}
                   onChange={(e) => setPackageNotes(e.target.value)}
-                  placeholder="VD: MUA 2 TẶNG 2, tặng găng tay, khách chuyển khoản cọc..."
+                  placeholder="VD: MUA 2 TẶNG 2, tặng găng tay..."
                   className="hw-input text-xs"
                 />
               </div>
             </div>
           </div>
+
+          {/* Section 3: Thu học phí & Xác nhận Doanh thu */}
+          <PaymentCollectionSection
+            packageName={activePreset.packageType}
+            sourceAction="register"
+            value={payment}
+            onChange={setPayment}
+            prices={prices}
+          />
 
           {error && (
             <div className="flex items-start gap-2 rounded-xl border border-rose-200 bg-rose-50 px-3 py-2 text-xs text-rose-700 dark:border-rose-900/60 dark:bg-rose-950/40 dark:text-rose-300">

@@ -27,6 +27,7 @@ export function TopHeader({
   isOffline,
   currentUser,
   supabaseStatus,
+  pendingRevenueCount = 0,
   onSelectModule,
   onToggleSidebar,
   onCheckConnection,
@@ -37,6 +38,7 @@ export function TopHeader({
   isOffline: boolean
   currentUser: AuthUserProfile
   supabaseStatus: SupabaseConnectionStatus
+  pendingRevenueCount?: number
   onSelectModule: (id: ModuleId) => void
   onToggleSidebar: () => void
   onCheckConnection: () => void
@@ -203,6 +205,11 @@ export function TopHeader({
             >
               <ShieldCheck className="h-3.5 w-3.5 text-[#0D6EFD] dark:text-sky-400" />
               <span>ADMIN</span>
+              {pendingRevenueCount > 0 && (
+                <span className="rounded-full bg-rose-500 px-1.5 py-0 text-[10px] font-extrabold text-white tabular-nums">
+                  {pendingRevenueCount > 99 ? '99+' : pendingRevenueCount}
+                </span>
+              )}
               <ChevronDown
                 className={`h-3.5 w-3.5 transition-transform duration-150 ${
                   adminMenuOpen ? 'rotate-180 text-[#0D6EFD]' : 'text-slate-400'
@@ -252,6 +259,11 @@ export function TopHeader({
                     <TrendingUp className="h-3.5 w-3.5 text-[#1677FF] dark:text-sky-400" />
                     <span>Doanh thu</span>
                   </span>
+                  {pendingRevenueCount > 0 && (
+                    <span className="rounded-full bg-rose-500 px-1.5 py-0.5 text-[10px] font-extrabold text-white tabular-nums">
+                      {pendingRevenueCount}
+                    </span>
+                  )}
                 </button>
               </div>
             )}

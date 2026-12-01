@@ -134,3 +134,17 @@ Nếu bạn đã cài đặt Supabase từ phiên bản trước (`v1.3.0` – `
 
 > **Lưu ý bảo mật:** Tài khoản Lễ tân (`receptionist`) hoàn toàn không thể xem hay thao tác với doanh thu, công nợ 2 đợt, voucher giảm giá hoặc phiếu chi hoàn tiền ở cả giao diện, tiến trình chính (IPC) và cơ sở dữ liệu Supabase (RLS).
 > Nếu bạn cài mới hoàn toàn từ `v1.8.0`, file [`supabase/schema.sql`](./supabase/schema.sql) đã bao gồm đầy đủ toàn bộ bảng từ v1.3.0 đến v1.8.0.
+
+
+---
+
+## Nâng cấp v1.8.5: Kích hoạt Quy trình Thu tiền khép kín & Xác nhận Doanh thu (`payment_confirmations`)
+Nếu bạn đã cài đặt Supabase từ phiên bản trước (`v1.8.0` – `v1.8.4`), chỉ cần chạy thêm **1 script duy nhất**:
+1. Trong Supabase Project, chọn **SQL Editor** → **New query**.
+2. Mở file [`supabase/migrations/20261201_payment_confirmations.sql`](./supabase/migrations/20261201_payment_confirmations.sql), sao chép toàn bộ nội dung và dán vào SQL Editor.
+3. Nhấn **Run** (hoặc `Ctrl + Enter`). Script hoàn toàn **idempotent** và sẽ:
+   - Tạo bảng `payment_confirmations` kèm RLS & kích hoạt Supabase Realtime.
+   - Mở quyền đọc bảng giá (`package_prices`) cho Lễ tân khi thêm mới / gia hạn / nâng cấp gói.
+   - Tạo 2 hàm RPC nguyên tử chống trùng lặp (`confirm_payment_request` & `reject_payment_request`) để Admin bấm **Xác nhận đã thu** là tự động sinh đồng bộ phiếu thu ở cả **Doanh thu** (`revenue_orders`) lẫn **Chi và thu** (`cashflow_entries`).
+
+> Nếu bạn cài mới hoàn toàn từ `v1.8.5`, file [`supabase/schema.sql`](./supabase/schema.sql) đã tích hợp sẵn phần này.

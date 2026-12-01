@@ -26,6 +26,7 @@ import {
   type TimeSlot
 } from '@shared/checkin-constants'
 import { computeMemberStatus } from '@shared/member-helpers'
+import { buildPaymentSubmittedToastTitle } from '@shared/payment-confirmation-helpers'
 import { getModifierKeyLabel } from '@shared/platform'
 import type {
   CoachRecord,
@@ -110,6 +111,7 @@ export function QuickCheckinTab({
   prefillSlot,
   refreshTrigger,
   onClearPrefill,
+  onPaymentSubmitted,
   onNotify
 }: {
   coaches: CoachRecord[]
@@ -117,6 +119,7 @@ export function QuickCheckinTab({
   prefillSlot?: TimeSlot
   refreshTrigger: number
   onClearPrefill: () => void
+  onPaymentSubmitted?: () => void
   onNotify: (type: 'success' | 'error' | 'info', title: string, desc?: string) => void
 }): JSX.Element {
   const todayStr = getVnTodayDateString()
@@ -963,10 +966,25 @@ export function QuickCheckinTab({
         open={createMemberOpen}
         coaches={coaches}
         onClose={() => setCreateMemberOpen(false)}
-        onCreated={(m) => {
+        onCreated={(m, paymentInfo) => {
           setSelectedMember(m)
           setMemberQuery(`${m.memberCode} — ${m.fullName}`)
-          onNotify('success', `Đã thêm hội viên ${m.memberCode}`, m.fullName)
+          if (paymentInfo?.paymentError) {
+            onNotify(
+              'info',
+              `Đã thêm hội viên ${m.memberCode} — ${m.fullName}`,
+              `Chưa gửi được yêu cầu thu tiền: ${paymentInfo.paymentError}`
+            )
+          } else if (paymentInfo && paymentInfo.submittedAmount > 0) {
+            onNotify(
+              'success',
+              buildPaymentSubmittedToastTitle(paymentInfo.submittedAmount),
+              `${m.memberCode} — ${m.fullName}${m.activePackage ? ` · ${m.activePackage.packageType}` : ''}`
+            )
+            onPaymentSubmitted?.()
+          } else {
+            onNotify('success', `Đã thêm hội viên ${m.memberCode}`, m.fullName)
+          }
         }}
       />
     </div>

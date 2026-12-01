@@ -1,6 +1,8 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import {
+  AlertTriangle,
   BarChart3,
+  CheckCircle2,
   ChevronLeft,
   ChevronRight,
   Download,
@@ -14,11 +16,15 @@ import {
 } from 'lucide-react'
 import { getVnTodayDateString } from '@shared/checkin-constants'
 import { formatYearMonth } from '@shared/payroll-helpers'
+import { formatRevenueVnd } from '@shared/revenue-helpers'
 import type {
+  ConfirmPaymentRequestPayload,
   CreateRefundVoucherPayload,
   CreateRevenueOrderPayload,
   MarkRefundPaidPayload,
+  PaymentConfirmationRecord,
   RefundVoucherRecord,
+  RejectPaymentRequestPayload,
   RevenueExportScope,
   RevenueOrderRecord,
   RevenueOverviewResult,
@@ -28,22 +34,29 @@ import type {
   UpdateRevenueOrderPayload,
   UpsertRevenueFunnelPayload
 } from '@shared/types'
+import { ConfirmPaymentModal } from './ConfirmPaymentModal'
 import { ConfirmRefundPayoutModal } from './ConfirmRefundPayoutModal'
 import { PackagePriceModal } from './PackagePriceModal'
+import { PaymentConfirmationsPanel } from './PaymentConfirmationsPanel'
 import { RefundVoucherModal } from './RefundVoucherModal'
 import { RefundVouchersTab } from './RefundVouchersTab'
+import { RejectPaymentModal } from './RejectPaymentModal'
 import { RevenueCsvImportModal } from './RevenueCsvImportModal'
 import { RevenueDashboardTab } from './RevenueDashboardTab'
 import { RevenueOrderModal } from './RevenueOrderModal'
 import { RevenueOrdersTab, type OrdersFilterPill } from './RevenueOrdersTab'
 
-type RevenueSubTab = 'dashboard' | 'orders' | 'refunds'
+type RevenueSubTab = 'pending' | 'dashboard' | 'orders' | 'refunds'
 
 export function RevenueView({
   supabaseStatus,
+  focusPendingPulse = 0,
+  onPendingCountChange,
   onNotify
 }: {
   supabaseStatus: SupabaseConnectionStatus
+  focusPendingPulse?: number
+  onPendingCountChange?: (count: number) => void
   onNotify: (type: 'success' | 'error' | 'info', title: string, desc?: string) => void
 }): JSX.Element {
   const todayStr = getVnTodayDateString()
@@ -86,13 +99,50 @@ export function RevenueView({
   const [priceModalOpen, setPriceModalOpen] = useState(false)
   const [csvImportOpen, setCsvImportOpen] = useState(false)
 
-  // Subscribe to Admin-Only revenue realtime updates
+  // Pending payment confirmations queue (v1.8.5)
+  const [confirmations, setConfirmations] = useState<PaymentConfirmationRecord[]>([])
+  const [loadingConfirmations, setLoadingConfirmations] = useState(false)
+  const [confirmPaymentTarget, setConfirmPaymentTarget] =
+    useState<PaymentConfirmationRecord | null>(null)
+  const [rejectPaymentTarget, setRejectPaymentTarget] =
+    useState<PaymentConfirmationRecord | null>(null)
+
+  // Subscribe to Admin-Only revenue & payment confirmation realtime updates
   useEffect(() => {
-    const off = window.hwApi.onRevenueRealtimeUpdate(() => {
+    const offRev = window.hwApi.onRevenueRealtimeUpdate(() => {
       setRealtimePulse((p) => p + 1)
     })
-    return () => off()
+    const offPay = window.hwApi.onPaymentConfirmationRealtimeUpdate(() => {
+      setRealtimePulse((p) => p + 1)
+    })
+    return () => {
+      offRev()
+      offPay()
+    }
   }, [])
+
+  useEffect(() => {
+    if (focusPendingPulse > 0) {
+      setActiveTab('pending')
+    }
+  }, [focusPendingPulse])
+
+  const fetchConfirmations = useCallback(
+    async (silent = false) => {
+      if (!silent) setLoadingConfirmations(true)
+      try {
+        const res = await window.hwApi.listPaymentConfirmations({ status: 'all', limit: 300 })
+        if (res.success && res.data) {
+          setConfirmations(res.data)
+          const pending = res.data.filter((r) => r.status === 'pending').length
+          onPendingCountChange?.(pending)
+        }
+      } finally {
+        if (!silent) setLoadingConfirmations(false)
+      }
+    },
+    [onPendingCountChange]
+  )
 
   const fetchOverview = useCallback(
     async (silent = false) => {
@@ -113,13 +163,15 @@ export function RevenueView({
 
   useEffect(() => {
     void fetchOverview(false)
-  }, [fetchOverview])
+    void fetchConfirmations(false)
+  }, [fetchOverview, fetchConfirmations])
 
   useEffect(() => {
     if (realtimePulse > 0) {
       void fetchOverview(true)
+      void fetchConfirmations(true)
     }
-  }, [fetchOverview, realtimePulse])
+  }, [fetchOverview, fetchConfirmations, realtimePulse])
 
   const handlePrevMonth = (): void => {
     if (month === 1) {
@@ -331,9 +383,58 @@ export function RevenueView({
     }
   }
 
+  const handleConfirmPaymentRequest = async (
+    payload: ConfirmPaymentRequestPayload
+  ): Promise<void> => {
+    setSaving(true)
+    try {
+      const res = await window.hwApi.confirmPaymentRequest(payload)
+      if (res.success && res.data) {
+        onNotify(
+          'success',
+          `Đã xác nhận thu ${formatRevenueVnd(res.data.finalAmount)} — tự động tạo phiếu thu ở Doanh thu & Chi và thu`,
+          `${res.data.memberName} · ${res.data.packageName}`
+        )
+        setConfirmPaymentTarget(null)
+        await Promise.all([fetchOverview(true), fetchConfirmations(true)])
+      } else {
+        onNotify('error', 'Xác nhận thu tiền thất bại', res.errorMessage)
+        await fetchConfirmations(true)
+      }
+    } finally {
+      setSaving(false)
+    }
+  }
+
+  const handleRejectPaymentRequest = async (
+    payload: RejectPaymentRequestPayload
+  ): Promise<void> => {
+    setSaving(true)
+    try {
+      const res = await window.hwApi.rejectPaymentRequest(payload)
+      if (res.success && res.data) {
+        onNotify(
+          'info',
+          `Đã từ chối khoản thu của ${res.data.memberName}`,
+          res.data.rejectionReason ?? 'Không tạo phiếu Doanh thu hay Chi và thu.'
+        )
+        setRejectPaymentTarget(null)
+        await fetchConfirmations(true)
+      } else {
+        onNotify('error', 'Từ chối yêu cầu thất bại', res.errorMessage)
+      }
+    } finally {
+      setSaving(false)
+    }
+  }
+
   const unpaidDebtCount = overview?.installmentDebt.unpaidInstallmentCount ?? 0
   const pendingRefundsCount =
     overview?.refunds.filter((r) => r.payoutStatus === 'Chờ chi').length ?? 0
+  const pendingPaymentsCount = useMemo(
+    () => confirmations.filter((c) => c.status === 'pending').length,
+    [confirmations]
+  )
 
   return (
     <div className="flex h-full min-h-0 flex-col gap-3">
@@ -373,8 +474,16 @@ export function RevenueView({
             </button>
           )}
 
-          {/* 3 Focused Sub-Tabs */}
-          <div className="inline-flex rounded-xl border border-[#DCE4F0] bg-[#F8FAFC] p-0.5 text-xs dark:border-slate-700 dark:bg-slate-800">
+          {/* 4 Focused Sub-Tabs */}
+          <div className="inline-flex flex-wrap rounded-xl border border-[#DCE4F0] bg-[#F8FAFC] p-0.5 text-xs dark:border-slate-700 dark:bg-slate-800">
+            <SubTabButton
+              active={activeTab === 'pending'}
+              icon={CheckCircle2}
+              label="Chờ xác nhận thu tiền"
+              badge={pendingPaymentsCount > 0 ? pendingPaymentsCount : undefined}
+              badgeTone="rose"
+              onClick={() => setActiveTab('pending')}
+            />
             <SubTabButton
               active={activeTab === 'dashboard'}
               icon={BarChart3}
@@ -440,7 +549,10 @@ export function RevenueView({
 
           <button
             type="button"
-            onClick={() => void fetchOverview(false)}
+            onClick={() => {
+              void fetchOverview(false)
+              void fetchConfirmations(false)
+            }}
             disabled={loading}
             title={`Làm mới dữ liệu (${supabaseStatus})`}
             className="hw-btn-secondary p-2 text-xs"
@@ -450,9 +562,36 @@ export function RevenueView({
         </div>
       </div>
 
+      {/* High-visibility Pending Payment Alert Banner */}
+      {pendingPaymentsCount > 0 && activeTab !== 'pending' && (
+        <div className="flex flex-wrap items-center justify-between gap-2 rounded-2xl border border-rose-500/40 bg-rose-950/35 px-4 py-2.5 text-xs">
+          <div className="flex items-center gap-2 text-rose-200">
+            <AlertTriangle className="h-4 w-4 shrink-0 text-amber-400" />
+            <span>
+              Đang có <strong className="text-white">{pendingPaymentsCount} khoản thu học phí</strong>{' '}
+              từ Check-in / Học viên chờ Quản lý xác nhận để ghi nhận Doanh thu &amp; Chi và thu.
+            </span>
+          </div>
+          <button
+            type="button"
+            onClick={() => setActiveTab('pending')}
+            className="rounded-lg bg-rose-500 px-3 py-1 text-xs font-bold text-white transition-colors hover:bg-rose-600"
+          >
+            Xác nhận ngay ({pendingPaymentsCount})
+          </button>
+        </div>
+      )}
+
       {/* Main Content Area */}
       <div className="min-h-0 flex-1 overflow-y-auto">
-        {loading && !overview ? (
+        {activeTab === 'pending' ? (
+          <PaymentConfirmationsPanel
+            items={confirmations}
+            loading={loadingConfirmations}
+            onOpenConfirm={(item) => setConfirmPaymentTarget(item)}
+            onOpenReject={(item) => setRejectPaymentTarget(item)}
+          />
+        ) : loading && !overview ? (
           <div className="flex h-64 flex-col items-center justify-center gap-2 text-sm text-[#64748B]">
             <Loader2 className="h-6 w-6 animate-spin text-[#1677FF]" />
             <span>Đang tải dữ liệu Doanh thu từ Supabase...</span>
@@ -564,6 +703,20 @@ export function RevenueView({
           )
           void fetchOverview(true)
         }}
+      />
+
+      <ConfirmPaymentModal
+        item={confirmPaymentTarget}
+        saving={saving}
+        onClose={() => setConfirmPaymentTarget(null)}
+        onConfirm={handleConfirmPaymentRequest}
+      />
+
+      <RejectPaymentModal
+        item={rejectPaymentTarget}
+        saving={saving}
+        onClose={() => setRejectPaymentTarget(null)}
+        onReject={handleRejectPaymentRequest}
       />
     </div>
   )

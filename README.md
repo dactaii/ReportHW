@@ -1,8 +1,12 @@
-# HW Manager (v1.8.4)
+# HW Manager (v1.8.5)
 
-Ứng dụng Desktop (**Windows 10/11 x64 & macOS Apple Silicon / Intel**) hỗ trợ quản lý vận hành **Happy Warriors (Kickboxing & Operations)** với giao diện **Dark Mode toàn hệ thống (`v1.8.4`)**, khởi động tối đa hóa cửa sổ mặc định, đồng bộ đám mây **thời gian thực (Supabase Realtime)** và **phân quyền vai trò (RBAC)** giữa máy tính **Quản lý (`admin`)** và máy tính **Lễ tân (`receptionist`)**.
+Ứng dụng Desktop (**Windows 10/11 x64 & macOS Apple Silicon / Intel**) hỗ trợ quản lý vận hành **Happy Warriors (Kickboxing & Operations)** với giao diện **Dark Mode toàn hệ thống (`v1.8.5`)**, khởi động tối đa hóa cửa sổ mặc định, đồng bộ đám mây **thời gian thực (Supabase Realtime)** và **phân quyền vai trò (RBAC)** giữa máy tính **Quản lý (`admin`)** và máy tính **Lễ tân (`receptionist`)**.
 
-## Tính năng nổi bật (v1.8.4)
+## Tính năng nổi bật (v1.8.5)
+- **Quy trình Thu tiền khép kín & Xác nhận Doanh thu (`v1.8.5`):**
+  - Tự động hiển thị giá gói niêm yết, cho phép chỉnh số tiền thực thu / giảm trừ tùy chỉnh và **nút bấm 1 chạm `-1.000.000đ (Trừ cọc Challenge)`** ngay tại cả 3 điểm phát sinh (**Check-in học viên → Thêm học viên nhanh**, **Học viên & Gói tập → Đăng ký học viên**, **Gia hạn & Nâng cấp gói**), đồng thời bỏ qua phiếu 0đ cho khách tập thử Trial.
+  - Tự động gửi yêu cầu **Chờ xác nhận thu** theo thời gian thực (**Supabase Realtime**) lên huy hiệu đếm số trực tiếp tại mục **Doanh thu**, menu **ADMIN**, **Trang chủ** và thông báo **Xem ngay** trên máy Quản lý (`admin`).
+  - Khi Quản lý bấm **Xác nhận đã thu**, hệ thống thực thi giao dịch nguyên tử chống trùng lặp (`confirm_payment_request` RPC), tự động sinh đồng thời **Phiếu thu ở Doanh thu** (`revenue_orders`) và **Phiếu Thu ở Chi và thu** (`cashflow_entries`). Xem hướng dẫn chạy SQL migration tại [`SUPABASE_SETUP.md`](./SUPABASE_SETUP.md) ([`supabase/migrations/20261201_payment_confirmations.sql`](./supabase/migrations/20261201_payment_confirmations.sql)).
 - **Hỗ trợ đa nền tảng macOS `.dmg` & GitHub Actions (`v1.8.3` → `v1.8.4`):**
   - Đóng gói native **macOS `.dmg`** cho cả **Apple Silicon (`arm64`)** và **Intel (`x64`)** thông qua workflow tự động [`.github/workflows/build-mac.yml`](./.github/workflows/build-mac.yml) chạy trực tiếp từ GitHub Actions mà không cần máy Mac vật lý, giữ nguyên 100% tính năng, giao diện Dark Mode, RBAC và Supabase Realtime giống Windows.
   - Tinh chỉnh menu gốc macOS (`Edit` hỗ trợ đầy đủ `Cmd+C`/`V`/`X`/`A`/`Z`), icon Dock & Menu Bar sắc nét (`18×18`), vòng đời cửa sổ (`activate` / `Cmd+Q`), fallback `safeStorage` Keychain an toàn và hiển thị nhãn phím tắt `Cmd` tự động trên macOS (`Ctrl` trên Windows). Xem hướng dẫn chi tiết tại [`MACOS_BUILD_GUIDE.md`](./MACOS_BUILD_GUIDE.md).
@@ -90,15 +94,15 @@ npm.cmd run build:win
 ```
 
 Kết quả xuất ra tại thư mục `dist/`:
-1. `HW-Manager-Setup-1.8.4-x64.exe` — Bộ cài đặt **NSIS** chuẩn người dùng thường (`perMachine: false`, không cần quyền Admin).
-2. `HW-Manager-Portable-1.8.4-x64.exe` — Bản **Portable** chạy ngay không cần cài đặt.
+1. `HW-Manager-Setup-1.8.5-x64.exe` — Bộ cài đặt **NSIS** chuẩn người dùng thường (`perMachine: false`, không cần quyền Admin).
+2. `HW-Manager-Portable-1.8.5-x64.exe` — Bản **Portable** chạy ngay không cần cài đặt.
 
 ---
 
 ## 4. Đóng gói & cài đặt trên macOS (`.dmg`)
 
 - **Build tự động từ Windows qua GitHub Actions:** Chạy workflow **Build macOS (.dmg)** ([`.github/workflows/build-mac.yml`](./.github/workflows/build-mac.yml)) để xuất ra:
-  - `HW-Manager-1.8.4-arm64.dmg` (Mac chip Apple Silicon M1–M4)
-  - `HW-Manager-1.8.4-x64.dmg` (Mac chip Intel)
+  - `HW-Manager-1.8.5-arm64.dmg` (Mac chip Apple Silicon M1–M4)
+  - `HW-Manager-1.8.5-x64.dmg` (Mac chip Intel)
 - **Build trực tiếp trên máy Mac (nếu có):** `npm run build:mac` (cả 2 kiến trúc), `npm run build:mac:arm64` hoặc `npm run build:mac:x64`.
 - Xem chi tiết từng bước cài đặt & xử lý Gatekeeper tại [`MACOS_BUILD_GUIDE.md`](./MACOS_BUILD_GUIDE.md).

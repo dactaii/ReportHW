@@ -20,6 +20,17 @@ import type {
   RevenueTotalsStat
 } from './revenue-helpers'
 import type {
+  PaymentConfirmationMethod,
+  PaymentConfirmationSource,
+  PaymentConfirmationStatus
+} from './payment-confirmation-helpers'
+
+export type {
+  PaymentConfirmationMethod,
+  PaymentConfirmationSource,
+  PaymentConfirmationStatus
+}
+import type {
   CashflowEntryType,
   CashflowSummary,
   PaymentSource
@@ -1176,6 +1187,87 @@ export interface RevenueCsvCommitResult {
   errorMessage?: string
 }
 
+// ---------------------------------------------------------------------------
+// Closed-Loop Membership Payment Confirmations ("Chờ xác nhận thu", v1.8.5)
+// ---------------------------------------------------------------------------
+
+export interface PaymentConfirmationRecord {
+  id: string
+  memberId: string | null
+  memberCode: string | null
+  memberName: string
+  memberPhone: string | null
+  sourceAction: PaymentConfirmationSource
+  packageId: string | null
+  packageName: string
+  packageStartDate: string | null
+  packageEndDate: string | null
+  coachName: string | null
+  originalPrice: number
+  discountAmount: number
+  discountReason: string | null
+  finalAmount: number
+  paymentMethod: PaymentConfirmationMethod
+  note: string | null
+  status: PaymentConfirmationStatus
+  createdBy: string | null
+  createdByName: string | null
+  createdAt: string
+  confirmedBy: string | null
+  confirmedByName: string | null
+  confirmedAt: string | null
+  rejectionReason: string | null
+  revenueRecordId: string | null
+  cashflowRecordId: string | null
+  updatedAt: string
+}
+
+export interface CreatePaymentConfirmationPayload {
+  memberId?: string | null
+  memberCode?: string | null
+  memberName: string
+  memberPhone?: string | null
+  sourceAction: PaymentConfirmationSource
+  packageId?: string | null
+  packageName: string
+  packageStartDate?: string | null
+  packageEndDate?: string | null
+  coachName?: string | null
+  originalPrice: number
+  discountAmount: number
+  discountReason?: string | null
+  finalAmount: number
+  paymentMethod: PaymentConfirmationMethod
+  note?: string | null
+  isFreeTrial?: boolean
+}
+
+export interface ConfirmPaymentRequestPayload {
+  requestId: string
+  finalAmount?: number
+  paymentMethod?: PaymentConfirmationMethod
+  note?: string | null
+  transactionDate?: string
+}
+
+export interface RejectPaymentRequestPayload {
+  requestId: string
+  reason?: string | null
+}
+
+export interface PaymentConfirmationRealtimeEvent {
+  eventType: string
+  timestamp: string
+  recordId?: string
+  status?: PaymentConfirmationStatus
+  memberName?: string
+  packageName?: string
+  finalAmount?: number
+  sourceAction?: PaymentConfirmationSource
+  createdBy?: string | null
+  createdByName?: string | null
+}
+
 export interface CashflowEntryRecord {
   id: string
   entryDate: string // YYYY-MM-DD
@@ -1757,4 +1849,24 @@ export interface HwDesktopApi {
     files: RevenueCsvImportFilesPayload
   ): Promise<ServiceActionResult<RevenueCsvPreviewResult>>
   commitRevenueCsvImport(preview: RevenueCsvPreviewResult): Promise<RevenueCsvCommitResult>
+
+  // Closed-Loop Membership Payment Confirmations (v1.8.5)
+  onPaymentConfirmationRealtimeUpdate(
+    callback: (event: PaymentConfirmationRealtimeEvent) => void
+  ): () => void
+  listPackagePrices(): Promise<ServiceActionResult<PackagePriceRecord[]>>
+  createPaymentConfirmation(
+    payload: CreatePaymentConfirmationPayload
+  ): Promise<ServiceActionResult<PaymentConfirmationRecord | null>>
+  listPaymentConfirmations(params?: {
+    status?: PaymentConfirmationStatus | 'all'
+    limit?: number
+  }): Promise<ServiceActionResult<PaymentConfirmationRecord[]>>
+  getPendingPaymentCount(): Promise<ServiceActionResult<number>>
+  confirmPaymentRequest(
+    payload: ConfirmPaymentRequestPayload
+  ): Promise<ServiceActionResult<PaymentConfirmationRecord>>
+  rejectPaymentRequest(
+    payload: RejectPaymentRequestPayload
+  ): Promise<ServiceActionResult<PaymentConfirmationRecord>>
 }

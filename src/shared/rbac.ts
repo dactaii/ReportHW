@@ -62,6 +62,14 @@ export function canImportCashflowCsv(role: UserRole | null | undefined): boolean
   return role === 'admin'
 }
 
+export function canSubmitPaymentConfirmation(role: UserRole | null | undefined): boolean {
+  return role === 'admin' || role === 'receptionist'
+}
+
+export function canManagePaymentConfirmations(role: UserRole | null | undefined): boolean {
+  return role === 'admin'
+}
+
 export function canManageInventoryCatalog(role: UserRole | null | undefined): boolean {
   return role === 'admin' || role === 'receptionist'
 }

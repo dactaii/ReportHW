@@ -8,6 +8,7 @@ import type {
   CashflowCsvPreviewRequest,
   CashflowEntryRecord,
   CheckinHistoryFilters,
+  ConfirmPaymentRequestPayload,
   CreateBatchInventoryTxInput,
   CreateBatchStocktakePayload,
   CreateCashDrawerEntryPayload,
@@ -16,6 +17,7 @@ import type {
   CreateInventoryTransactionPayload,
   CreateMemberCheckinPayload,
   CreateMemberWithPackagePayload,
+  CreatePaymentConfirmationPayload,
   CreateRefundVoucherPayload,
   CreateRevenueOrderPayload,
   CreateTrialCheckinPayload,
@@ -33,10 +35,12 @@ import type {
   MonthlyAttendanceMatrix,
   ParsedCashflowCsvEntry,
   PauseOrResumePackagePayload,
+  PaymentConfirmationStatus,
   PayrollCsvImportFilesPayload,
   PayrollCsvPreviewResult,
   PayrollExportScope,
   QuickCreateMemberPayload,
+  RejectPaymentRequestPayload,
   RenewOrUpgradePackagePayload,
   RevenueCsvImportFilesPayload,
   RevenueCsvPreviewResult,
@@ -99,6 +103,7 @@ import {
   buildMembersCsvContent,
   type MemberService
 } from './core/supabase/member-service'
+import type { PaymentConfirmationService } from './core/supabase/payment-confirmation-service'
 import {
   commitPayrollCsvImport,
   previewPayrollCsvImport
@@ -129,6 +134,7 @@ export interface RegisterIpcOptions {
   inventoryService: InventoryService
   payrollService: PayrollService
   revenueService: RevenueService
+  paymentConfirmationService: PaymentConfirmationService
   getMainWindow: () => BrowserWindow | null
   onConfigUpdated: (config: AppConfig) => void
 }
@@ -146,6 +152,7 @@ export function registerIpcHandlers(options: RegisterIpcOptions): () => void {
     inventoryService,
     payrollService,
     revenueService,
+    paymentConfirmationService,
     getMainWindow,
     onConfigUpdated
   } = options
@@ -218,6 +225,17 @@ export function registerIpcHandlers(options: RegisterIpcOptions): () => void {
       win.webContents.send('revenue:realtime-update', event)
     }
   })
+
+  const unsubscribePaymentConfirmationRealtime = realtimeService.onPaymentConfirmationUpdate(
+    (event) => {
+      const user = authService.getCurrentUser()
+      if (!user || !isAdminRole(user.role)) return
+      const win = getMainWindow()
+      if (win && !win.isDestroyed()) {
+        win.webContents.send('payment-confirmation:realtime-update', event)
+      }
+    }
+  )
 
   // --------------------------------------------------------------------------
   // Existing v1.2.1 Settings, Ads Report & System IPC Handlers
@@ -1549,6 +1567,58 @@ export function registerIpcHandlers(options: RegisterIpcOptions): () => void {
     }
   )
 
+  // --------------------------------------------------------------------------
+  // v1.8.5 Closed-Loop Membership Payment Confirmations IPC Handlers
+  // --------------------------------------------------------------------------
+
+  ipcMain.handle('payment:list-package-prices', async () => {
+    const check = requireAuthenticated()
+    if (!check.ok) return { success: false, errorMessage: check.errorMessage }
+    return paymentConfirmationService.listPackagePrices()
+  })
+
+  ipcMain.handle(
+    'payment:create-confirmation',
+    async (_event, payload: CreatePaymentConfirmationPayload) => {
+      const check = requireAuthenticated()
+      if (!check.ok) return { success: false, errorMessage: check.errorMessage }
+      return paymentConfirmationService.createPendingConfirmation(payload)
+    }
+  )
+
+  ipcMain.handle(
+    'payment:list-confirmations',
+    async (_event, params?: { status?: PaymentConfirmationStatus | 'all'; limit?: number }) => {
+      const check = requireAdmin()
+      if (!check.ok) return { success: false, errorMessage: check.errorMessage }
+      return paymentConfirmationService.listPaymentConfirmations(params)
+    }
+  )
+
+  ipcMain.handle('payment:get-pending-count', async () => {
+    const check = requireAdmin()
+    if (!check.ok) return { success: false, errorMessage: check.errorMessage }
+    return paymentConfirmationService.getPendingCount()
+  })
+
+  ipcMain.handle(
+    'payment:confirm-request',
+    async (_event, payload: ConfirmPaymentRequestPayload) => {
+      const check = requireAdmin()
+      if (!check.ok) return { success: false, errorMessage: check.errorMessage }
+      return paymentConfirmationService.confirmPaymentRequest(payload)
+    }
+  )
+
+  ipcMain.handle(
+    'payment:reject-request',
+    async (_event, payload: RejectPaymentRequestPayload) => {
+      const check = requireAdmin()
+      if (!check.ok) return { success: false, errorMessage: check.errorMessage }
+      return paymentConfirmationService.rejectPaymentRequest(payload)
+    }
+  )
+
   return () => {
     unsubscribeLogger()
     unsubscribeSupabaseStatus()
@@ -1557,6 +1627,7 @@ export function registerIpcHandlers(options: RegisterIpcOptions): () => void {
     unsubscribeInventoryRealtimeUpdate()
     unsubscribePayrollRealtimeUpdate()
     unsubscribeRevenueRealtimeUpdate()
+    unsubscribePaymentConfirmationRealtime()
     activeScanController?.abort()
   }
 }

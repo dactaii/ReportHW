@@ -6,6 +6,7 @@ import {
   UserPlus,
   Users
 } from 'lucide-react'
+import { buildPaymentSubmittedToastTitle } from '@shared/payment-confirmation-helpers'
 import type {
   CoachRecord,
   MemberAggregateStats,
@@ -36,12 +37,14 @@ export function MembersView({
   supabaseStatus,
   realtimePulse,
   onCopyText,
+  onPaymentSubmitted,
   onNotify
 }: {
   userRole: UserRole
   supabaseStatus: SupabaseConnectionStatus
   realtimePulse: number
   onCopyText: (label: string, text: string) => void
+  onPaymentSubmitted?: () => void
   onNotify: (type: 'success' | 'error' | 'info', title: string, desc?: string) => void
 }): JSX.Element {
   const [activeTab, setActiveTab] = useState<MembersSubTab>('list')
@@ -240,12 +243,27 @@ export function MembersView({
         open={registerOpen}
         coaches={coaches}
         onClose={() => setRegisterOpen(false)}
-        onCreated={(created) => {
-          onNotify(
-            'success',
-            `Đã đăng ký ${created.memberCode} — ${created.fullName}`,
-            created.primaryPackage ? `Gói: ${created.primaryPackage.packageType}` : undefined
-          )
+        onCreated={(created, paymentInfo) => {
+          if (paymentInfo?.paymentError) {
+            onNotify(
+              'info',
+              `Đã đăng ký ${created.memberCode} — ${created.fullName}`,
+              `Chưa gửi được yêu cầu thu tiền: ${paymentInfo.paymentError}`
+            )
+          } else if (paymentInfo && paymentInfo.submittedAmount > 0) {
+            onNotify(
+              'success',
+              buildPaymentSubmittedToastTitle(paymentInfo.submittedAmount),
+              `${created.memberCode} — ${created.fullName}${created.primaryPackage ? ` · ${created.primaryPackage.packageType}` : ''}`
+            )
+            onPaymentSubmitted?.()
+          } else {
+            onNotify(
+              'success',
+              `Đã đăng ký ${created.memberCode} — ${created.fullName}`,
+              created.primaryPackage ? `Gói: ${created.primaryPackage.packageType}` : undefined
+            )
+          }
           setManualRefresh((n) => n + 1)
         }}
       />
@@ -255,12 +273,26 @@ export function MembersView({
         member={renewTarget}
         coaches={coaches}
         onClose={() => setRenewTarget(null)}
-        onRenewed={(pkg) => {
-          onNotify(
-            'success',
-            `Đã lưu gói mới: ${pkg.packageType}`,
-            renewTarget ? `${renewTarget.memberCode} — ${renewTarget.fullName}` : undefined
-          )
+        onRenewed={(pkg, paymentInfo) => {
+          const memberLabel = renewTarget
+            ? `${renewTarget.memberCode} — ${renewTarget.fullName}`
+            : undefined
+          if (paymentInfo?.paymentError) {
+            onNotify(
+              'info',
+              `Đã lưu gói mới: ${pkg.packageType}`,
+              `Chưa gửi được yêu cầu thu tiền: ${paymentInfo.paymentError}`
+            )
+          } else if (paymentInfo && paymentInfo.submittedAmount > 0) {
+            onNotify(
+              'success',
+              buildPaymentSubmittedToastTitle(paymentInfo.submittedAmount),
+              memberLabel ? `${memberLabel} · ${pkg.packageType}` : pkg.packageType
+            )
+            onPaymentSubmitted?.()
+          } else {
+            onNotify('success', `Đã lưu gói mới: ${pkg.packageType}`, memberLabel)
+          }
           setManualRefresh((n) => n + 1)
         }}
       />

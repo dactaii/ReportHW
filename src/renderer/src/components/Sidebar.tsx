@@ -20,6 +20,7 @@ export function Sidebar({
   collapsed,
   appVersion,
   userRole,
+  pendingRevenueCount = 0,
   onSelectModule,
   onToggleCollapse
 }: {
@@ -27,6 +28,7 @@ export function Sidebar({
   collapsed: boolean
   appVersion: string
   userRole: UserRole
+  pendingRevenueCount?: number
   onSelectModule: (id: ModuleId) => void
   onToggleCollapse: () => void
 }): JSX.Element {
@@ -135,6 +137,7 @@ export function Sidebar({
                 icon={TrendingUp}
                 label="Doanh thu"
                 active={activeModule === 'admin-revenue'}
+                badge={pendingRevenueCount > 0 ? pendingRevenueCount : undefined}
                 collapsed={collapsed}
                 onClick={() => onSelectModule('admin-revenue')}
               />
@@ -191,6 +194,7 @@ function SidebarItem({
   label,
   active,
   soon,
+  badge,
   collapsed,
   onClick
 }: {
@@ -198,6 +202,7 @@ function SidebarItem({
   label: string
   active?: boolean
   soon?: boolean
+  badge?: number
   collapsed: boolean
   onClick: () => void
 }): JSX.Element {
@@ -205,22 +210,33 @@ function SidebarItem({
     <button
       type="button"
       onClick={onClick}
-      title={collapsed ? `${label}${soon ? ' (Soon)' : ''}` : undefined}
-      className={`group flex w-full items-center gap-2.5 px-3 py-2 text-left text-[13.5px] font-medium transition-all duration-150 ${
+      title={
+        collapsed
+          ? `${label}${soon ? ' (Soon)' : ''}${badge ? ` (${badge} chờ xác nhận thu)` : ''}`
+          : undefined
+      }
+      className={`group relative flex w-full items-center gap-2.5 px-3 py-2 text-left text-[13.5px] font-medium transition-all duration-150 ${
         active
           ? 'hw-nav-pill-active rounded-full font-semibold'
           : 'rounded-xl text-[#1E293B] hover:bg-[#F3F6FA] dark:text-slate-200 dark:hover:bg-slate-800/70'
       } ${collapsed ? 'justify-center px-0' : ''}`}
     >
-      <Icon
-        className={`h-4 w-4 shrink-0 ${
-          active
-            ? 'text-white'
-            : soon
-              ? 'text-[#38BDF8] dark:text-sky-500/80'
-              : 'text-[#1677FF] dark:text-sky-400'
-        }`}
-      />
+      <div className="relative flex shrink-0 items-center justify-center">
+        <Icon
+          className={`h-4 w-4 shrink-0 ${
+            active
+              ? 'text-white'
+              : soon
+                ? 'text-[#38BDF8] dark:text-sky-500/80'
+                : 'text-[#1677FF] dark:text-sky-400'
+          }`}
+        />
+        {collapsed && badge !== undefined && badge > 0 && (
+          <span className="absolute -top-1.5 -right-2 flex h-4 min-w-4 items-center justify-center rounded-full bg-rose-500 px-1 text-[9.5px] font-extrabold text-white shadow">
+            {badge > 99 ? '99+' : badge}
+          </span>
+        )}
+      </div>
 
       {!collapsed && (
         <>
@@ -231,6 +247,18 @@ function SidebarItem({
           >
             {label}
           </span>
+
+          {badge !== undefined && badge > 0 && (
+            <span
+              className={`rounded-full px-1.5 py-0.5 text-[11px] font-extrabold tabular-nums ${
+                active
+                  ? 'bg-rose-500 text-white'
+                  : 'bg-rose-500/90 text-white dark:bg-rose-600'
+              }`}
+            >
+              {badge > 99 ? '99+' : badge}
+            </span>
+          )}
 
           {soon && (
             <span

@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { ChevronsRight, Loader2, RefreshCw, WifiOff } from 'lucide-react'
 import { canImportLegacyCsv, resolveSafeModule } from '@shared/rbac'
+import { formatRevenueVnd } from '@shared/revenue-helpers'
 import type {
   AdMarkerRule,
   AppConfig,
@@ -15,7 +16,7 @@ import type {
   UserRole
 } from '@shared/types'
 import { Sidebar } from './components/Sidebar'
-import { ToastHost, type ToastItem } from './components/ToastHost'
+import { ToastHost, type ToastAction, type ToastItem } from './components/ToastHost'
 import { TopHeader } from './components/TopHeader'
 import { AdsReportView } from './modules/ads-report/AdsReportView'
 import { getVnDatePreset } from './modules/ads-report/kpi'
@@ -72,14 +73,25 @@ export function App(): JSX.Element {
   const [isOffline, setIsOffline] = useState(false)
   const [logs, setLogs] = useState<LogEntry[]>([])
   const [toasts, setToasts] = useState<ToastItem[]>([])
+  const [pendingPaymentCount, setPendingPaymentCount] = useState(0)
+  const [focusPendingPulse, setFocusPendingPulse] = useState(0)
+  const seenPendingIdsRef = useRef<Set<string>>(new Set())
 
   const pushToast = useCallback(
-    (type: ToastItem['type'], title: string, description?: string) => {
+    (
+      type: ToastItem['type'],
+      title: string,
+      description?: string,
+      action?: ToastAction
+    ) => {
       const id = `${Date.now()}-${Math.random().toString(36).slice(2, 7)}`
-      setToasts((prev) => [...prev.slice(-3), { id, type, title, description }])
-      setTimeout(() => {
-        setToasts((prev) => prev.filter((item) => item.id !== id))
-      }, 4500)
+      setToasts((prev) => [...prev.slice(-3), { id, type, title, description, action }])
+      setTimeout(
+        () => {
+          setToasts((prev) => prev.filter((item) => item.id !== id))
+        },
+        action ? 8000 : 4500
+      )
     },
     []
   )
@@ -91,6 +103,54 @@ export function App(): JSX.Element {
   const currentUser = authSession.user
   const currentUserRoleRef = useRef<UserRole | undefined>(currentUser?.role)
   currentUserRoleRef.current = currentUser?.role
+
+  const refreshPendingPaymentCount = useCallback(async () => {
+    if (currentUserRoleRef.current !== 'admin') {
+      setPendingPaymentCount(0)
+      return
+    }
+    const res = await window.hwApi.getPendingPaymentCount()
+    if (res.success && typeof res.data === 'number') {
+      setPendingPaymentCount(res.data)
+    }
+  }, [])
+
+  // Admin-only pending payment badge & realtime arrival toast
+  useEffect(() => {
+    if (!currentUser || currentUser.role !== 'admin') {
+      setPendingPaymentCount(0)
+      return
+    }
+
+    void refreshPendingPaymentCount()
+
+    const offPay = window.hwApi.onPaymentConfirmationRealtimeUpdate((evt) => {
+      void refreshPendingPaymentCount()
+      if (evt.eventType === 'INSERT' && evt.status === 'pending') {
+        if (evt.recordId) {
+          if (seenPendingIdsRef.current.has(evt.recordId)) return
+          seenPendingIdsRef.current.add(evt.recordId)
+        }
+        const memberLabel = evt.memberName ?? 'Học viên'
+        const amountLabel = formatRevenueVnd(evt.finalAmount ?? 0)
+        const byLabel = evt.createdByName ? ` · Tạo bởi ${evt.createdByName}` : ''
+        pushToast(
+          'info',
+          'Có khoản thu mới cần xác nhận',
+          `${memberLabel} · ${amountLabel}${byLabel}`,
+          {
+            label: 'Xem ngay',
+            onClick: () => {
+              setActiveModule('admin-revenue')
+              setFocusPendingPulse((n) => n + 1)
+            }
+          }
+        )
+      }
+    })
+
+    return () => offPay()
+  }, [currentUser, pushToast, refreshPendingPaymentCount])
 
   // Safe RBAC navigation helper
   const navigateModule = useCallback(
@@ -383,6 +443,8 @@ export function App(): JSX.Element {
       }
     )
     setSupabaseStatus('disconnected')
+    setPendingPaymentCount(0)
+    seenPendingIdsRef.current.clear()
     pushToast('info', 'Đã đăng xuất khỏi hệ thống')
   }
 
@@ -418,7 +480,7 @@ export function App(): JSX.Element {
             authSession.configured ||
             Boolean(settings?.config.supabaseUrl && settings?.config.supabaseAnonKey)
           }
-          appVersion={settings?.appVersion ?? '1.8.4'}
+          appVersion={settings?.appVersion ?? '1.8.5'}
           onLoginSuccess={(session) => {
             setAuthSession(session)
             setActiveModule('home')
@@ -452,6 +514,7 @@ export function App(): JSX.Element {
         isOffline={isOffline}
         currentUser={currentUser}
         supabaseStatus={supabaseStatus}
+        pendingRevenueCount={currentUser.role === 'admin' ? pendingPaymentCount : 0}
         onSelectModule={navigateModule}
         onToggleSidebar={() => setSidebarCollapsed((c) => !c)}
         onCheckConnection={() => void handleCheckConnection()}
@@ -527,8 +590,9 @@ export function App(): JSX.Element {
         <Sidebar
           activeModule={activeModule}
           collapsed={sidebarCollapsed}
-          appVersion={settings?.appVersion ?? '1.8.4'}
+          appVersion={settings?.appVersion ?? '1.8.5'}
           userRole={currentUser.role}
+          pendingRevenueCount={currentUser.role === 'admin' ? pendingPaymentCount : 0}
           onSelectModule={navigateModule}
           onToggleCollapse={() => setSidebarCollapsed((c) => !c)}
         />
@@ -539,6 +603,7 @@ export function App(): JSX.Element {
               currentUser={currentUser}
               supabaseStatus={supabaseStatus}
               isOffline={isOffline}
+              pendingRevenueCount={currentUser.role === 'admin' ? pendingPaymentCount : 0}
               onNavigate={navigateModule}
               onCheckConnection={() => void handleCheckConnection()}
             />
@@ -589,6 +654,7 @@ export function App(): JSX.Element {
                   setCsvImportOpen(true)
                 }
               }}
+              onPaymentSubmitted={() => void refreshPendingPaymentCount()}
               onNotify={pushToast}
             />
           )}
@@ -599,6 +665,7 @@ export function App(): JSX.Element {
               supabaseStatus={supabaseStatus}
               realtimePulse={realtimePulse}
               onCopyText={handleCopyText}
+              onPaymentSubmitted={() => void refreshPendingPaymentCount()}
               onNotify={pushToast}
             />
           )}
@@ -628,7 +695,12 @@ export function App(): JSX.Element {
           )}
 
           {activeModule === 'admin-revenue' && currentUser.role === 'admin' && (
-            <RevenueView supabaseStatus={supabaseStatus} onNotify={pushToast} />
+            <RevenueView
+              supabaseStatus={supabaseStatus}
+              focusPendingPulse={focusPendingPulse}
+              onPendingCountChange={setPendingPaymentCount}
+              onNotify={pushToast}
+            />
           )}
 
           {activeModule === 'settings' && (

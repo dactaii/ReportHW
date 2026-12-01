@@ -8,11 +8,28 @@ import {
 import {
   calculatePackageEndDate,
   calculateRenewalStartDate,
-  isChallengePackageType,
-  PAYMENT_METHODS,
-  type PaymentMethod
+  isChallengePackageType
 } from '@shared/member-helpers'
-import type { CoachRecord, MemberPackageRecord, MemberSummaryItem } from '@shared/types'
+import {
+  createInitialPaymentCollectionState,
+  mapPaymentMethodToPackageNote,
+  recalculatePaymentForPackageChange,
+  shouldCreatePendingPaymentConfirmation,
+  validatePaymentCollection,
+  type PaymentCollectionState
+} from '@shared/payment-confirmation-helpers'
+import type {
+  CoachRecord,
+  MemberPackageRecord,
+  MemberSummaryItem,
+  PackagePriceRecord
+} from '@shared/types'
+import { PaymentCollectionSection } from '@renderer/components/PaymentCollectionSection'
+
+export interface RenewPaymentSubmissionInfo {
+  submittedAmount: number
+  paymentError?: string
+}
 
 export function RenewPackageModal({
   open,
@@ -25,25 +42,30 @@ export function RenewPackageModal({
   member: MemberSummaryItem | null
   coaches: CoachRecord[]
   onClose: () => void
-  onRenewed: (pkg: MemberPackageRecord) => void
+  onRenewed: (pkg: MemberPackageRecord, paymentInfo?: RenewPaymentSubmissionInfo) => void
 }): JSX.Element | null {
   const currentPkg = member?.primaryPackage ?? null
   const isUpgradingFromChallenge = Boolean(
     currentPkg && isChallengePackageType(currentPkg.packageType)
   )
 
+  const [actionMode, setActionMode] = useState<'renew' | 'upgrade'>('renew')
   const [presetIdx, setPresetIdx] = useState(0)
   const [startDate, setStartDate] = useState(getVnTodayDateString())
   const [endDate, setEndDate] = useState('')
   const [coachName, setCoachName] = useState('')
-  const [paymentMethod, setPaymentMethod] = useState<PaymentMethod>('Chuyển khoản QR')
   const [promoNote, setPromoNote] = useState('')
   const [replacePrevious, setReplacePrevious] = useState(false)
+  const [prices, setPrices] = useState<PackagePriceRecord[]>([])
+  const [payment, setPayment] = useState<PaymentCollectionState>(() =>
+    createInitialPaymentCollectionState(PACKAGE_PRESETS[0].packageType)
+  )
   const [saving, setSaving] = useState(false)
   const [error, setError] = useState<string | null>(null)
 
   useEffect(() => {
     if (!open || !member) return
+    let active = true
     const today = getVnTodayDateString()
     const pkg = member.primaryPackage
     const upgradingChallenge = Boolean(pkg && isChallengePackageType(pkg.packageType))
@@ -58,20 +80,36 @@ export function RenewPackageModal({
       defaultIdx = matchedIdx >= 0 ? matchedIdx : 0
     }
 
+    const defaultPkgType = PACKAGE_PRESETS[defaultIdx].packageType
     const nextStart = calculateRenewalStartDate(pkg, today)
-    const nextEnd =
-      calculatePackageEndDate(PACKAGE_PRESETS[defaultIdx].packageType, nextStart) ?? ''
+    const nextEnd = calculatePackageEndDate(defaultPkgType, nextStart) ?? ''
 
+    setActionMode(upgradingChallenge ? 'upgrade' : 'renew')
     setPresetIdx(defaultIdx)
     setStartDate(nextStart)
     setEndDate(nextEnd)
     setCoachName('') // Always default empty per gym rule
-    setPaymentMethod('Chuyển khoản QR')
     setPromoNote('')
     setReplacePrevious(
       Boolean(pkg && upgradingChallenge && pkg.status === 'Đang hoạt động')
     )
+    setPayment(createInitialPaymentCollectionState(defaultPkgType))
     setError(null)
+
+    void window.hwApi.listPackagePrices().then((res) => {
+      if (!active || !res.success || !res.data) return
+      const loaded = res.data
+      setPrices(loaded)
+      setPayment((prev) =>
+        prev.manualFinalOverride
+          ? prev
+          : recalculatePaymentForPackageChange(prev, defaultPkgType, loaded)
+      )
+    })
+
+    return () => {
+      active = false
+    }
   }, [open, member])
 
   useEffect(() => {
@@ -91,6 +129,9 @@ export function RenewPackageModal({
     setPresetIdx(nextIdx)
     const nextPreset = PACKAGE_PRESETS[nextIdx] ?? PACKAGE_PRESETS[0]
     setEndDate(calculatePackageEndDate(nextPreset.packageType, startDate) ?? '')
+    setPayment((prev) =>
+      recalculatePaymentForPackageChange(prev, nextPreset.packageType, prices)
+    )
   }
 
   const handleStartDateChange = (nextStart: string): void => {
@@ -101,20 +142,30 @@ export function RenewPackageModal({
   const handleSubmit = async (e: React.FormEvent): Promise<void> => {
     e.preventDefault()
     setError(null)
+
+    const validation = validatePaymentCollection(payment)
+    if (!validation.valid) {
+      setError(validation.error ?? 'Thông tin thu tiền không hợp lệ.')
+      return
+    }
+
     setSaving(true)
     try {
+      const effectiveReplace = Boolean(
+        currentPkg && (replacePrevious || actionMode === 'upgrade')
+      )
       const res = await window.hwApi.renewOrUpgradePackage({
         memberId: member.id,
         previousPackageId: currentPkg?.id ?? null,
-        replacePrevious: Boolean(currentPkg && replacePrevious),
+        replacePrevious: effectiveReplace && currentPkg?.status === 'Đang hoạt động',
         packageType: activePreset.packageType,
         isUnlimited: activePreset.isUnlimited,
         totalSessions: activePreset.totalSessions,
         startDate,
         endDate: endDate || null,
         coachName: coachName || undefined,
-        paymentMethod,
-        promoNote: promoNote.trim() || undefined
+        paymentMethod: mapPaymentMethodToPackageNote(payment.paymentMethod),
+        promoNote: promoNote.trim() || payment.note.trim() || undefined
       })
 
       if (!res.success || !res.data) {
@@ -122,7 +173,45 @@ export function RenewPackageModal({
         return
       }
 
-      onRenewed(res.data)
+      const createdPkg = res.data
+      let submittedAmount = 0
+      let paymentError: string | undefined
+
+      if (
+        shouldCreatePendingPaymentConfirmation({
+          finalAmount: payment.finalAmount,
+          isFreeTrial: payment.isFreeTrial,
+          packageName: activePreset.packageType
+        })
+      ) {
+        const payRes = await window.hwApi.createPaymentConfirmation({
+          memberId: member.id,
+          memberCode: member.memberCode,
+          memberName: member.fullName,
+          memberPhone: member.phone,
+          sourceAction: actionMode,
+          packageId: createdPkg.id,
+          packageName: activePreset.packageType,
+          packageStartDate: startDate,
+          packageEndDate: endDate || null,
+          coachName: coachName || null,
+          originalPrice: payment.originalPrice,
+          discountAmount: payment.discountAmount,
+          discountReason: payment.discountReason.trim() || null,
+          finalAmount: payment.finalAmount,
+          paymentMethod: payment.paymentMethod,
+          note: payment.note.trim() || promoNote.trim() || null,
+          isFreeTrial: false
+        })
+
+        if (payRes.success && payRes.data) {
+          submittedAmount = payRes.data.finalAmount
+        } else if (!payRes.success) {
+          paymentError = payRes.errorMessage
+        }
+      }
+
+      onRenewed(createdPkg, { submittedAmount, paymentError })
       onClose()
     } catch (err) {
       setError(err instanceof Error ? err.message : String(err))
@@ -138,7 +227,7 @@ export function RenewPackageModal({
         if (e.target === e.currentTarget) onClose()
       }}
     >
-      <div className="hw-card max-h-[92vh] w-full max-w-lg overflow-y-auto p-5">
+      <div className="hw-card max-h-[92vh] w-full max-w-xl overflow-y-auto p-5">
         <div className="flex items-center justify-between border-b border-[#EEF2F7] pb-3 dark:border-slate-800">
           <div className="flex items-center gap-2">
             <div className="flex h-8 w-8 items-center justify-center rounded-xl bg-emerald-50 text-emerald-600 dark:bg-emerald-950/60 dark:text-emerald-400">
@@ -191,6 +280,37 @@ export function RenewPackageModal({
         </div>
 
         <form onSubmit={(e) => void handleSubmit(e)} className="mt-4 space-y-3.5 text-xs">
+          {/* Action Type Toggle (Gia hạn | Nâng cấp) */}
+          <div className="grid grid-cols-2 gap-2 rounded-xl bg-[#F3F6FA] p-1 dark:bg-slate-950">
+            <button
+              type="button"
+              onClick={() => setActionMode('renew')}
+              className={`rounded-lg py-1.5 text-xs font-bold transition-colors ${
+                actionMode === 'renew'
+                  ? 'bg-white text-[#0D6EFD] shadow-sm dark:bg-slate-800 dark:text-sky-400'
+                  : 'text-[#64748B] hover:text-[#1E293B] dark:text-slate-400'
+              }`}
+            >
+              Gia hạn gói
+            </button>
+            <button
+              type="button"
+              onClick={() => {
+                setActionMode('upgrade')
+                if (currentPkg && currentPkg.status === 'Đang hoạt động') {
+                  setReplacePrevious(true)
+                }
+              }}
+              className={`rounded-lg py-1.5 text-xs font-bold transition-colors ${
+                actionMode === 'upgrade'
+                  ? 'bg-white text-emerald-600 shadow-sm dark:bg-slate-800 dark:text-emerald-400'
+                  : 'text-[#64748B] hover:text-[#1E293B] dark:text-slate-400'
+              }`}
+            >
+              Nâng cấp gói
+            </button>
+          </div>
+
           <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
             <div className="sm:col-span-2">
               <label className="mb-1 block font-semibold text-[#1E293B] dark:text-slate-300">
@@ -254,23 +374,6 @@ export function RenewPackageModal({
 
             <div>
               <label className="mb-1 block font-semibold text-[#1E293B] dark:text-slate-300">
-                Hình thức thanh toán
-              </label>
-              <select
-                value={paymentMethod}
-                onChange={(e) => setPaymentMethod(e.target.value as PaymentMethod)}
-                className="hw-input text-xs"
-              >
-                {PAYMENT_METHODS.map((m) => (
-                  <option key={m} value={m}>
-                    {m}
-                  </option>
-                ))}
-              </select>
-            </div>
-
-            <div className="sm:col-span-2">
-              <label className="mb-1 block font-semibold text-[#1E293B] dark:text-slate-300">
                 Ghi chú gia hạn
               </label>
               <input
@@ -295,6 +398,15 @@ export function RenewPackageModal({
             )}
           </div>
 
+          <PaymentCollectionSection
+            packageName={activePreset.packageType}
+            sourceAction={actionMode}
+            value={payment}
+            onChange={setPayment}
+            prices={prices}
+            isUpgradingFromChallenge={isUpgradingFromChallenge}
+          />
+
           {error && (
             <div className="flex items-start gap-2 rounded-xl border border-rose-200 bg-rose-50 px-3 py-2 text-xs text-rose-700 dark:border-rose-900/60 dark:bg-rose-950/40 dark:text-rose-300">
               <AlertCircle className="mt-0.5 h-3.5 w-3.5 shrink-0" />
@@ -315,7 +427,9 @@ export function RenewPackageModal({
               ) : (
                 <>
                   <ArrowUpCircle className="h-3.5 w-3.5" />
-                  <span>Xác nhận gia hạn / nâng cấp</span>
+                  <span>
+                    {actionMode === 'upgrade' ? 'Xác nhận nâng cấp gói' : 'Xác nhận gia hạn gói'}
+                  </span>
                 </>
               )}
             </button>

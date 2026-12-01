@@ -21,6 +21,7 @@ import { CheckinService } from './core/supabase/checkin-service'
 import { SupabaseClientManager } from './core/supabase/client-manager'
 import { InventoryService } from './core/supabase/inventory-service'
 import { MemberService } from './core/supabase/member-service'
+import { PaymentConfirmationService } from './core/supabase/payment-confirmation-service'
 import { PayrollService } from './core/supabase/payroll-service'
 import { SupabaseRealtimeService } from './core/supabase/realtime-service'
 import { RevenueService } from './core/supabase/revenue-service'
@@ -371,6 +372,11 @@ if (!gotLock) {
       authService,
       logger
     })
+    const paymentConfirmationService = new PaymentConfirmationService({
+      clientManager: supabaseClientManager,
+      authService,
+      logger
+    })
 
     const offAuthState = authService.onAuthStateChanged((state) => {
       if (state.authenticated) {
@@ -392,6 +398,7 @@ if (!gotLock) {
       inventoryService,
       payrollService,
       revenueService,
+      paymentConfirmationService,
       getMainWindow: () => mainWindow,
       onConfigUpdated: (updated) => {
         currentConfig = updated

@@ -1,11 +1,30 @@
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { AlertCircle, Loader2, UserPlus, X } from 'lucide-react'
 import {
   computeDefaultPackageEndDate,
   getVnTodayDateString,
   PACKAGE_PRESETS
 } from '@shared/checkin-constants'
-import type { CoachRecord, MemberWithActivePackage } from '@shared/types'
+import { buildPackageActionNote } from '@shared/member-helpers'
+import {
+  createInitialPaymentCollectionState,
+  mapPaymentMethodToPackageNote,
+  recalculatePaymentForPackageChange,
+  shouldCreatePendingPaymentConfirmation,
+  validatePaymentCollection,
+  type PaymentCollectionState
+} from '@shared/payment-confirmation-helpers'
+import type {
+  CoachRecord,
+  MemberWithActivePackage,
+  PackagePriceRecord
+} from '@shared/types'
+import { PaymentCollectionSection } from '@renderer/components/PaymentCollectionSection'
+
+export interface QuickCreatePaymentResult {
+  submittedAmount: number
+  paymentError?: string
+}
 
 export function QuickCreateMemberModal({
   open,
@@ -16,7 +35,7 @@ export function QuickCreateMemberModal({
   open: boolean
   coaches: CoachRecord[]
   onClose: () => void
-  onCreated: (member: MemberWithActivePackage) => void
+  onCreated: (member: MemberWithActivePackage, paymentInfo?: QuickCreatePaymentResult) => void
 }): JSX.Element | null {
   const initialStart = getVnTodayDateString()
   const [fullName, setFullName] = useState('')
@@ -29,8 +48,42 @@ export function QuickCreateMemberModal({
   )
   const [coachName, setCoachName] = useState('')
   const [notes, setNotes] = useState('')
+  const [prices, setPrices] = useState<PackagePriceRecord[]>([])
+  const [payment, setPayment] = useState<PaymentCollectionState>(() =>
+    createInitialPaymentCollectionState(PACKAGE_PRESETS[0].packageType)
+  )
   const [saving, setSaving] = useState(false)
   const [error, setError] = useState<string | null>(null)
+
+  useEffect(() => {
+    if (!open) return
+    let active = true
+    const today = getVnTodayDateString()
+    setPresetIdx(0)
+    setStartDate(today)
+    setEndDate(computeDefaultPackageEndDate(PACKAGE_PRESETS[0].packageType, today))
+    setPayment(createInitialPaymentCollectionState(PACKAGE_PRESETS[0].packageType))
+    setError(null)
+
+    void window.hwApi.listPackagePrices().then((res) => {
+      if (!active || !res.success || !res.data) return
+      const loadedPrices = res.data
+      setPrices(loadedPrices)
+      setPayment((prev) =>
+        prev.manualFinalOverride
+          ? prev
+          : recalculatePaymentForPackageChange(
+              prev,
+              PACKAGE_PRESETS[0].packageType,
+              loadedPrices
+            )
+      )
+    })
+
+    return () => {
+      active = false
+    }
+  }, [open])
 
   if (!open) return null
 
@@ -40,6 +93,9 @@ export function QuickCreateMemberModal({
     setPresetIdx(nextIdx)
     const nextPreset = PACKAGE_PRESETS[nextIdx] ?? PACKAGE_PRESETS[0]
     setEndDate(computeDefaultPackageEndDate(nextPreset.packageType, startDate))
+    setPayment((prev) =>
+      recalculatePaymentForPackageChange(prev, nextPreset.packageType, prices)
+    )
   }
 
   const handleStartDateChange = (nextStart: string): void => {
@@ -55,8 +111,22 @@ export function QuickCreateMemberModal({
       return
     }
 
+    const validation = validatePaymentCollection(payment)
+    if (!validation.valid) {
+      setError(validation.error ?? 'Thông tin thu tiền không hợp lệ.')
+      return
+    }
+
     setSaving(true)
     try {
+      const packageNotes = payment.isFreeTrial
+        ? 'Học thử 0đ'
+        : buildPackageActionNote({
+            actionLabel: 'Thêm nhanh',
+            paymentMethod: mapPaymentMethodToPackageNote(payment.paymentMethod),
+            note: payment.note.trim() || notes.trim() || undefined
+          }) ?? undefined
+
       const res = await window.hwApi.quickCreateMember({
         fullName: fullName.trim(),
         phone: phone.trim() || undefined,
@@ -68,7 +138,8 @@ export function QuickCreateMemberModal({
         startDate,
         endDate: endDate || null,
         coachName: coachName || undefined,
-        notes: notes.trim() || undefined
+        notes: notes.trim() || undefined,
+        packageNotes
       })
 
       if (!res.success || !res.data) {
@@ -76,7 +147,45 @@ export function QuickCreateMemberModal({
         return
       }
 
-      onCreated(res.data)
+      const createdMember = res.data
+      let submittedAmount = 0
+      let paymentError: string | undefined
+
+      if (
+        shouldCreatePendingPaymentConfirmation({
+          finalAmount: payment.finalAmount,
+          isFreeTrial: payment.isFreeTrial,
+          packageName: activePreset.packageType
+        })
+      ) {
+        const payRes = await window.hwApi.createPaymentConfirmation({
+          memberId: createdMember.id,
+          memberCode: createdMember.memberCode,
+          memberName: createdMember.fullName,
+          memberPhone: createdMember.phone,
+          sourceAction: 'quick_add',
+          packageId: createdMember.activePackage?.id ?? null,
+          packageName: activePreset.packageType,
+          packageStartDate: startDate,
+          packageEndDate: endDate || null,
+          coachName: coachName || null,
+          originalPrice: payment.originalPrice,
+          discountAmount: payment.discountAmount,
+          discountReason: payment.discountReason.trim() || null,
+          finalAmount: payment.finalAmount,
+          paymentMethod: payment.paymentMethod,
+          note: payment.note.trim() || notes.trim() || null,
+          isFreeTrial: payment.isFreeTrial
+        })
+
+        if (payRes.success && payRes.data) {
+          submittedAmount = payRes.data.finalAmount
+        } else if (!payRes.success) {
+          paymentError = payRes.errorMessage
+        }
+      }
+
+      onCreated(createdMember, { submittedAmount, paymentError })
       setFullName('')
       setPhone('')
       setDob('')
@@ -92,7 +201,7 @@ export function QuickCreateMemberModal({
 
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/45 p-4 backdrop-blur-[1px]">
-      <div className="hw-card max-h-[90vh] w-full max-w-lg overflow-y-auto p-5">
+      <div className="hw-card max-h-[92vh] w-full max-w-xl overflow-y-auto p-5">
         <div className="flex items-center justify-between border-b border-[#EEF2F7] pb-3 dark:border-slate-800">
           <div className="flex items-center gap-2">
             <UserPlus className="h-4 w-4 text-[#1677FF] dark:text-sky-400" />
@@ -224,7 +333,7 @@ export function QuickCreateMemberModal({
 
               <div className="sm:col-span-2">
                 <label className="mb-1 block font-semibold text-[#1E293B] dark:text-slate-300">
-                  Ghi chú
+                  Ghi chú hồ sơ
                 </label>
                 <input
                   type="text"
@@ -236,6 +345,15 @@ export function QuickCreateMemberModal({
               </div>
             </div>
           </div>
+
+          <PaymentCollectionSection
+            packageName={activePreset.packageType}
+            sourceAction="quick_add"
+            value={payment}
+            onChange={setPayment}
+            prices={prices}
+            showFreeTrialToggle
+          />
 
           {error && (
             <div className="flex items-start gap-2 rounded-xl border border-rose-200 bg-rose-50 px-3 py-2 text-xs text-rose-700 dark:border-rose-900/60 dark:bg-rose-950/40 dark:text-rose-300">
