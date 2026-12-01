@@ -73,7 +73,7 @@ mac:
         - x64
 
 dmg:
-  title: HW Manager — Happy Warriors
+  title: HW Manager
   artifactName: HW-Manager-${version}-${arch}.dmg
   contents:
     - x: 130

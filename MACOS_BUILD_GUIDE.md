@@ -26,8 +26,8 @@ Không cần mượn máy Mac để build — GitHub cung cấp runner `macos-la
 3. **Tải file cài đặt `.dmg`:**
    - Khi workflow báo tích xanh, cuộn xuống mục **Artifacts** ở cuối trang và tải gói **`HW-Manager-macOS-dmg`**.
    - Giải nén file `.zip` vừa tải để lấy đúng file cho máy Mac của bạn:
-     - **`HW-Manager-1.8.3-arm64.dmg`** → dành cho Mac dùng chip **Apple Silicon (M1, M2, M3, M4)**.
-     - **`HW-Manager-1.8.3-x64.dmg`** → dành cho Mac dùng chip **Intel**.
+     - **`HW-Manager-1.8.4-arm64.dmg`** → dành cho Mac dùng chip **Apple Silicon (M1, M2, M3, M4)**.
+     - **`HW-Manager-1.8.4-x64.dmg`** → dành cho Mac dùng chip **Intel**.
 
 ---
 
