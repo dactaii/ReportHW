@@ -86,7 +86,7 @@ describe('Payroll Calculation Engine (v1.7.0 — Real Gym BLT8/BLT9/BLT10 Cases)
     expect(res010.netPay).toBe(160_000)
   })
 
-  it('calculates Lễ as 300% daily wage (NV003: 5.5M/26*3 = 634,615đ; NV007: 7.5M/26*3 = 865,385đ)', () => {
+  it('calculates Lễ as 1.0 workday + exact 3× daily wage total without 4× double-counting', () => {
     const nv003 = makeEmployee({ empCode: 'NV003', baseSalary: 5_500_000 })
     const res003 = computeEmployeePayroll(
       nv003,
@@ -94,8 +94,10 @@ describe('Payroll Calculation Engine (v1.7.0 — Real Gym BLT8/BLT9/BLT10 Cases)
       null,
       DEFAULT_PAYROLL_CONFIG
     )
-    expect(res003.convertedWorkdays).toBe(0)
+    expect(res003.convertedWorkdays).toBe(1)
+    expect(res003.regularWorkdays).toBe(0)
     expect(res003.countHoliday).toBe(1)
+    expect(res003.baseSalaryEarned).toBe(0)
     expect(res003.holidayPay).toBe(634_615)
     expect(res003.netPay).toBe(634_615)
 
@@ -106,8 +108,37 @@ describe('Payroll Calculation Engine (v1.7.0 — Real Gym BLT8/BLT9/BLT10 Cases)
       null,
       DEFAULT_PAYROLL_CONFIG
     )
+    expect(res007.convertedWorkdays).toBe(1)
     expect(res007.holidayPay).toBe(865_385)
     expect(res007.netPay).toBe(865_385)
+
+    // 25 X days + 1 Lễ day = 26 worked days, paid (25*1 + 1*3) = 28× dailyRate (never 29×!)
+    const nvMixed = makeEmployee({ empCode: 'NV099', baseSalary: 7_800_000 })
+    const mixedRecords = makeRecords([
+      ...Array<AttendanceCode>(25).fill('x'),
+      'Lễ'
+    ])
+    const resMixed = computeEmployeePayroll(nvMixed, mixedRecords, null, DEFAULT_PAYROLL_CONFIG)
+    expect(resMixed.countXDisplay).toBe(25)
+    expect(resMixed.countHoliday).toBe(1)
+    expect(resMixed.regularWorkdays).toBe(25)
+    expect(resMixed.convertedWorkdays).toBe(26)
+    // dailyWage = 7,800,000 / 26 = 300,000; 25 regular = 7,500,000; 1 Lễ (3×) = 900,000 -> total 8,400,000
+    expect(resMixed.baseSalaryEarned).toBe(7_500_000)
+    expect(resMixed.holidayPay).toBe(900_000)
+    expect(resMixed.grossPay).toBe(8_400_000)
+    expect(resMixed.netPay).toBe(8_400_000)
+
+    // With half-day N: 24 X + 1 N (0.5) + 1 Lễ (1.0) = 25.5 worked days; pay = 24.5*300k + 3*300k = 8,250,000
+    const halfMixed = makeRecords([
+      ...Array<AttendanceCode>(24).fill('x'),
+      'N',
+      'Lễ'
+    ])
+    const resHalfMixed = computeEmployeePayroll(nvMixed, halfMixed, null, DEFAULT_PAYROLL_CONFIG)
+    expect(resHalfMixed.regularWorkdays).toBe(24.5)
+    expect(resHalfMixed.convertedWorkdays).toBe(25.5)
+    expect(resHalfMixed.grossPay).toBe(8_250_000)
   })
 
   it('calculates N as +0.5 workday (NV006: 19 x + 3 N = 20.5 công, 7.5M/26*20.5 - 200k = 5,713,462đ)', () => {

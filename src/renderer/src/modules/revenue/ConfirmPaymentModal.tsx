@@ -5,6 +5,7 @@ import {
   buildCashflowIncomeDescription,
   getSourceActionLabel,
   PAYMENT_METHOD_OPTIONS,
+  validatePositiveVndAmount,
   type PaymentConfirmationMethod
 } from '@shared/payment-confirmation-helpers'
 import { formatRevenueVnd } from '@shared/revenue-helpers'
@@ -60,13 +61,17 @@ export function ConfirmPaymentModal({
   const handleSubmit = async (e: React.FormEvent): Promise<void> => {
     e.preventDefault()
     setError(null)
-    if (!Number.isFinite(parsedAmount) || parsedAmount <= 0) {
-      setError('Số tiền thực thu phải lớn hơn 0đ.')
+    const validation = validatePositiveVndAmount(
+      finalAmountInput,
+      'Số tiền thực thu phải lớn hơn 0 đ'
+    )
+    if (!validation.valid) {
+      setError(validation.error)
       return
     }
     await onConfirm({
       requestId: item.id,
-      finalAmount: parsedAmount,
+      finalAmount: validation.amount,
       paymentMethod,
       transactionDate: transactionDate || getVnTodayDateString(),
       note: note.trim() || null
@@ -150,11 +155,14 @@ export function ConfirmPaymentModal({
               </label>
               <input
                 type="number"
-                min={1}
-                step={50000}
+                min={0}
+                step={1}
                 required
                 value={finalAmountInput}
-                onChange={(e) => setFinalAmountInput(e.target.value)}
+                onChange={(e) => {
+                  setFinalAmountInput(e.target.value)
+                  if (error) setError(null)
+                }}
                 onFocus={(e) => e.target.select()}
                 className="hw-input border-emerald-400 py-1.5 font-mono text-xs font-extrabold text-emerald-700 tabular-nums dark:border-emerald-700 dark:text-emerald-300"
               />
@@ -247,7 +255,7 @@ export function ConfirmPaymentModal({
             </button>
             <button
               type="submit"
-              disabled={saving || parsedAmount <= 0}
+              disabled={saving}
               className="hw-btn-emerald text-xs"
             >
               {saving ? (

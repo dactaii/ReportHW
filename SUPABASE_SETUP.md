@@ -148,3 +148,17 @@ Nếu bạn đã cài đặt Supabase từ phiên bản trước (`v1.8.0` – `
    - Tạo 2 hàm RPC nguyên tử chống trùng lặp (`confirm_payment_request` & `reject_payment_request`) để Admin bấm **Xác nhận đã thu** là tự động sinh đồng bộ phiếu thu ở cả **Doanh thu** (`revenue_orders`) lẫn **Chi và thu** (`cashflow_entries`).
 
 > Nếu bạn cài mới hoàn toàn từ `v1.8.5`, file [`supabase/schema.sql`](./supabase/schema.sql) đã tích hợp sẵn phần này.
+
+
+---
+
+## Nâng cấp v1.8.6: Phễu chuyển đổi thực tế (`member_lifecycle_events`) & Quản lý Bảng giá an toàn (`package_prices`, `package_price_history`)
+Nếu bạn đã cài đặt Supabase từ phiên bản trước (`v1.8.5` trở về trước), hãy chạy thêm **1 script duy nhất**:
+1. Trong Supabase Project, chọn **SQL Editor** → **New query**.
+2. Mở file [`supabase/migrations/20261202_funnel_and_package_pricing.sql`](./supabase/migrations/20261202_funnel_and_package_pricing.sql), sao chép toàn bộ nội dung và dán vào SQL Editor.
+3. Nhấn **Run** (hoặc `Ctrl + Enter`). Script hoàn toàn **idempotent** và sẽ:
+   - Mở rộng an toàn bảng `package_prices` (thêm cột `category`, `is_unlimited`, `notes`, seed sẵn gói `Trial` 0đ và bật Realtime cho Lễ tân).
+   - Tạo bảng `package_price_history` lưu nhật ký thay đổi giá/gói của Quản lý (Admin).
+   - Tạo bảng `member_lifecycle_events` (bật RLS + Realtime) và tự động backfill dữ liệu chuyển đổi thực tế `Trial → Challenge → Gói chính thức` và `Trial → Gói chính thức` từ dữ liệu lịch sử.
+
+> Nếu bạn cài mới hoàn toàn từ `v1.8.6`, file [`supabase/schema.sql`](./supabase/schema.sql) đã tích hợp sẵn toàn bộ phần này.

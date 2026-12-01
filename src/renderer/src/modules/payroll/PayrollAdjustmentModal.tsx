@@ -133,7 +133,11 @@ export function PayrollAdjustmentModal({
               </h3>
               <p className="text-xs text-[#64748B] dark:text-slate-400">
                 Kỳ lương {yearMonth} · Công quy đổi: <strong>{livePreview.convertedWorkdays}</strong>{' '}
-                công · Lương hồ sơ: {formatVnd(employee.baseSalary)}
+                công
+                {livePreview.countHoliday > 0
+                  ? ` (${livePreview.regularWorkdays} thường + ${livePreview.countHoliday} Lễ ×3)`
+                  : ''}{' '}
+                · Lương hồ sơ: {formatVnd(employee.baseSalary)}
               </p>
             </div>
           </div>
@@ -156,7 +160,7 @@ export function PayrollAdjustmentModal({
             <input
               type="number"
               min={0}
-              step={100000}
+              step={1}
               placeholder={`Mặc định: ${employee.baseSalary}`}
               value={salarySnapshot}
               onChange={(e) => setSalarySnapshot(e.target.value)}
@@ -263,7 +267,7 @@ function MoneyField({
       <input
         type="number"
         min={0}
-        step={10000}
+        step={1}
         value={value}
         onChange={(e) => onChange(e.target.value)}
         className="hw-input tabular-nums"

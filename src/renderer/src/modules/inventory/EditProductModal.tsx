@@ -72,7 +72,7 @@ export function EditProductModal({
             <input
               type="number"
               min={0}
-              step={1000}
+              step={1}
               required
               value={costPrice}
               onChange={(e) => setCostPrice(e.target.value)}
@@ -93,7 +93,7 @@ export function EditProductModal({
             <input
               type="number"
               min={0}
-              step={1000}
+              step={1}
               required
               value={sellPrice}
               onChange={(e) => setSellPrice(e.target.value)}

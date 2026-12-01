@@ -140,7 +140,7 @@ export function EditInventoryTxModal({
               <input
                 type="number"
                 min={0}
-                step={1000}
+                step={1}
                 disabled={txType === 'Điều chỉnh' || (txType === 'Bán hàng' && paymentMethod === 'Miễn phí')}
                 value={effectiveUnitPrice}
                 onChange={(e) => setUnitPrice(e.target.value)}

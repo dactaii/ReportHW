@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react'
-import { Loader2, X } from 'lucide-react'
+import { AlertCircle, Loader2, X } from 'lucide-react'
+import { validatePositiveVndAmount } from '@shared/payment-confirmation-helpers'
 import {
   REFUND_METHODS,
   REFUND_PAYOUT_STATUSES,
@@ -41,9 +42,11 @@ export function RefundVoucherModal({
   const [refundDate, setRefundDate] = useState('')
   const [refundMonth, setRefundMonth] = useState('')
   const [notes, setNotes] = useState('')
+  const [error, setError] = useState<string | null>(null)
 
   useEffect(() => {
     if (!open) return
+    setError(null)
     if (mode === 'edit' && voucher) {
       setEnrollmentMonth(voucher.enrollmentMonth)
       setMemberCode(voucher.memberCode)
@@ -73,8 +76,17 @@ export function RefundVoucherModal({
 
   const handleSubmit = async (e: React.FormEvent): Promise<void> => {
     e.preventDefault()
+    setError(null)
     if (!memberCode.trim() || !memberName.trim()) return
-    const amt = Math.max(1, Math.round(Number(refundAmount) || 1_000_000))
+    const validation = validatePositiveVndAmount(
+      refundAmount,
+      'Số tiền thực thu phải lớn hơn 0 đ'
+    )
+    if (!validation.valid) {
+      setError(validation.error)
+      return
+    }
+    const amt = validation.amount
 
     if (mode === 'create') {
       await onCreate({
@@ -185,11 +197,14 @@ export function RefundVoucherModal({
               </label>
               <input
                 type="number"
-                min={1000}
-                step={50000}
+                min={0}
+                step={1}
                 required
                 value={refundAmount}
-                onChange={(e) => setRefundAmount(e.target.value)}
+                onChange={(e) => {
+                  setRefundAmount(e.target.value)
+                  if (error) setError(null)
+                }}
                 className="hw-input py-1.5 text-xs font-bold tabular-nums"
               />
             </div>
@@ -267,6 +282,13 @@ export function RefundVoucherModal({
               className="hw-input py-1.5 text-xs"
             />
           </div>
+
+          {error && (
+            <div className="flex items-start gap-2 rounded-xl border border-rose-200 bg-rose-50 px-3 py-2 text-xs text-rose-700 dark:border-rose-900/60 dark:bg-rose-950/40 dark:text-rose-300">
+              <AlertCircle className="mt-0.5 h-3.5 w-3.5 shrink-0" />
+              <span>{error}</span>
+            </div>
+          )}
 
           <div className="flex justify-end gap-2 pt-2">
             <button type="button" onClick={onClose} className="hw-btn-secondary text-xs">

@@ -479,9 +479,14 @@ export function AttendanceMatrixTab({
                       {/* Single solid opaque sticky-right cell: Quy đổi */}
                       <td
                         title={breakdownTooltip}
-                        className="sticky right-0 z-20 min-w-[68px] border-b border-l border-[#DCE4F0] bg-white px-2 py-1.5 text-center font-extrabold tabular-nums text-[#0D6EFD] shadow-[-6px_0_12px_-4px_rgba(15,23,42,0.08)] group-hover:bg-[#F8FAFF] dark:border-slate-700/80 dark:bg-[#0c1424] dark:text-sky-300 dark:shadow-[-6px_0_12px_-4px_rgba(0,0,0,0.45)] dark:group-hover:bg-[#131f36]"
+                        className="sticky right-0 z-20 min-w-[78px] border-b border-l border-[#DCE4F0] bg-white px-2 py-1.5 text-center font-extrabold tabular-nums text-[#0D6EFD] shadow-[-6px_0_12px_-4px_rgba(15,23,42,0.08)] group-hover:bg-[#F8FAFF] dark:border-slate-700/80 dark:bg-[#0c1424] dark:text-sky-300 dark:shadow-[-6px_0_12px_-4px_rgba(0,0,0,0.45)] dark:group-hover:bg-[#131f36]"
                       >
-                        {row.convertedWorkdays}
+                        <div>{row.convertedWorkdays}</div>
+                        {row.countHoliday > 0 && (
+                          <div className="text-[10px] font-semibold text-rose-400">
+                            {row.regularWorkdays}X+{row.countHoliday} Lễ
+                          </div>
+                        )}
                       </td>
                     </tr>
                   )

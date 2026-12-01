@@ -136,7 +136,7 @@ export function CashDrawerTab({
             <div className="mt-1.5 flex items-center gap-1.5">
               <input
                 type="number"
-                step={1000}
+                step={1}
                 value={openingInput}
                 onChange={(e) => setOpeningInput(e.target.value)}
                 className="hw-input py-1 font-mono text-xs font-bold tabular-nums"
@@ -331,7 +331,7 @@ export function CashDrawerTab({
               <input
                 type="number"
                 min={0}
-                step={1000}
+                step={1}
                 required
                 value={cashIn}
                 onChange={(e) => setCashIn(e.target.value)}
@@ -349,7 +349,7 @@ export function CashDrawerTab({
               <input
                 type="number"
                 min={0}
-                step={1000}
+                step={1}
                 required
                 value={cashOut}
                 onChange={(e) => setCashOut(e.target.value)}
@@ -366,7 +366,7 @@ export function CashDrawerTab({
             <input
               type="number"
               min={0}
-              step={1000}
+              step={1}
               required={mode === 'audit'}
               value={countedCash}
               onChange={(e) => setCountedCash(e.target.value)}

@@ -100,7 +100,11 @@ export function PayslipModal({
               <KV label="Ngày nghỉ (OFF)" value={`${row.countOFF} ngày`} />
               <KV
                 label="Tổng công quy đổi"
-                value={`${row.convertedWorkdays} công`}
+                value={
+                  row.countHoliday > 0
+                    ? `${row.convertedWorkdays} công (${row.regularWorkdays} + ${row.countHoliday} Lễ)`
+                    : `${row.convertedWorkdays} công`
+                }
                 highlight
               />
               <KV label="Tiền lương 1 ngày" value={formatVnd(row.dailyWageRounded)} />
@@ -120,9 +124,23 @@ export function PayslipModal({
                   value={formatVnd(row.effectiveBaseSalary)}
                   muted
                 />
-                <LineItem label="Lương theo công" value={formatVnd(row.baseSalaryEarned)} />
+                <LineItem
+                  label={
+                    row.countHoliday > 0
+                      ? `Lương công thường (${row.regularWorkdays} công)`
+                      : 'Lương theo công'
+                  }
+                  value={formatVnd(row.baseSalaryEarned)}
+                />
                 <LineItem label="Lương tăng ca (OT1/TC1/TC2)" value={formatVnd(row.overtimePay)} />
-                <LineItem label="Tiền OT ngày Lễ" value={formatVnd(row.holidayPay)} />
+                <LineItem
+                  label={
+                    row.countHoliday > 0
+                      ? `Lương ngày Lễ (${row.countHoliday} ngày ×${config.holidayMultiplier})`
+                      : 'Lương ngày Lễ'
+                  }
+                  value={formatVnd(row.holidayPay)}
+                />
                 <LineItem label="Phụ cấp" value={formatVnd(row.allowance)} />
                 <LineItem label="Thưởng KPI" value={formatVnd(row.kpiBonus)} />
                 <LineItem label="Thưởng Lễ / Tết" value={formatVnd(row.holidayBonus)} />

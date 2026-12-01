@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'react'
+import { useCallback, useEffect, useMemo, useState } from 'react'
 import {
   AlertCircle,
   ArrowUpCircle,
@@ -19,18 +19,23 @@ import {
 } from 'lucide-react'
 import {
   formatYmdToDmy,
-  PACKAGE_PRESETS,
   PACKAGE_STATUSES,
   type PackageStatus
 } from '@shared/checkin-constants'
+import {
+  buildDropdownOptionsWithCurrent,
+  toSelectableCatalogOptions
+} from '@shared/package-catalog-helpers'
 import { canDeleteMembersOrPackages, canEditPackageAdmin } from '@shared/rbac'
 import type {
   CoachRecord,
   MemberDetailResult,
   MemberPackageRecord,
   MemberSummaryItem,
+  PackagePriceRecord,
   UserRole
 } from '@shared/types'
+import { ConfirmActionModal } from '@renderer/components/ConfirmActionModal'
 import {
   formatDaysRemainingTag,
   formatPackageDateRange,
@@ -76,6 +81,7 @@ export function MemberDetailDrawer({
   const [savingProfile, setSavingProfile] = useState(false)
 
   // Admin package edit state
+  const [catalogPrices, setCatalogPrices] = useState<PackagePriceRecord[]>([])
   const [editingPkg, setEditingPkg] = useState<MemberPackageRecord | null>(null)
   const [pkgType, setPkgType] = useState('')
   const [pkgUnlimited, setPkgUnlimited] = useState(true)
@@ -88,17 +94,29 @@ export function MemberDetailDrawer({
   const [pkgNotes, setPkgNotes] = useState('')
   const [savingPkg, setSavingPkg] = useState(false)
 
-  // Confirmation modal for Admin delete member
+  // Confirmation modal for Admin delete member & delete package
   const [confirmDeleteMember, setConfirmDeleteMember] = useState(false)
   const [deletingMember, setDeletingMember] = useState(false)
+  const [pendingDeletePkg, setPendingDeletePkg] = useState<MemberPackageRecord | null>(null)
   const [deletingPkgId, setDeletingPkgId] = useState<string | null>(null)
+
+  const adminPkgOptions = useMemo(
+    () => buildDropdownOptionsWithCurrent(toSelectableCatalogOptions(catalogPrices), pkgType),
+    [catalogPrices, pkgType]
+  )
 
   const loadDetail = useCallback(async () => {
     if (!memberId) return
     setLoading(true)
     setError(null)
     try {
-      const res = await window.hwApi.getMemberDetail(memberId)
+      const [res, pricesRes] = await Promise.all([
+        window.hwApi.getMemberDetail(memberId),
+        window.hwApi.listPackagePrices()
+      ])
+      if (pricesRes.success && pricesRes.data) {
+        setCatalogPrices(pricesRes.data)
+      }
       if (res.success && res.data) {
         setDetail(res.data)
       } else {
@@ -115,6 +133,9 @@ export function MemberDetailDrawer({
       setEditingProfile(false)
       setEditingPkg(null)
       setConfirmDeleteMember(false)
+      setPendingDeletePkg(null)
+      document.body.style.pointerEvents = ''
+      document.body.style.overflow = ''
       return
     }
     void loadDetail()
@@ -124,8 +145,8 @@ export function MemberDetailDrawer({
     if (!memberId) return
     const onKeyDown = (e: KeyboardEvent): void => {
       if (e.key === 'Escape') {
-        if (confirmDeleteMember) {
-          setConfirmDeleteMember(false)
+        if (confirmDeleteMember || pendingDeletePkg) {
+          return
         } else if (editingPkg) {
           setEditingPkg(null)
         } else {
@@ -135,7 +156,7 @@ export function MemberDetailDrawer({
     }
     window.addEventListener('keydown', onKeyDown)
     return () => window.removeEventListener('keydown', onKeyDown)
-  }, [memberId, confirmDeleteMember, editingPkg, onClose])
+  }, [memberId, confirmDeleteMember, pendingDeletePkg, editingPkg, onClose])
 
   if (!memberId) return null
 
@@ -214,21 +235,18 @@ export function MemberDetailDrawer({
     }
   }
 
-  const handleDeletePackageAdmin = async (pkg: MemberPackageRecord): Promise<void> => {
-    if (
-      !window.confirm(
-        `Xóa gói "${pkg.packageType}" (${formatYmdToDmy(pkg.startDate)})? Các lượt check-in liên kết sẽ được giữ lại nhưng bỏ liên kết gói.`
-      )
-    ) {
-      return
-    }
+  const handleConfirmDeletePackageAdmin = async (): Promise<void> => {
+    const pkg = pendingDeletePkg
+    if (!pkg) return
     setDeletingPkgId(pkg.id)
     try {
       const res = await window.hwApi.deletePackageAdmin(pkg.id)
       if (!res.success) {
         onNotify('error', 'Xóa gói tập thất bại', res.errorMessage)
+        setPendingDeletePkg(null)
         return
       }
+      setPendingDeletePkg(null)
       onNotify('info', `Đã xóa gói "${pkg.packageType}"`)
       void loadDetail()
       onMemberMutated()
@@ -247,10 +265,27 @@ export function MemberDetailDrawer({
         setConfirmDeleteMember(false)
         return
       }
-      onNotify('info', `Đã xóa học viên ${detail.member.memberCode} — ${detail.member.fullName}`)
+      const deletedCode = detail.member.memberCode
+      const deletedName = detail.member.fullName
       setConfirmDeleteMember(false)
-      onMemberMutated()
+      setPendingDeletePkg(null)
+      setEditingPkg(null)
+      setEditingProfile(false)
+      setDetail(null)
       onClose()
+      onMemberMutated()
+      onNotify('info', `Đã xóa học viên ${deletedCode} — ${deletedName}`)
+      window.requestAnimationFrame(() => {
+        document.body.style.pointerEvents = ''
+        document.body.style.overflow = ''
+        if (
+          document.activeElement instanceof HTMLElement &&
+          !document.activeElement.isConnected
+        ) {
+          document.activeElement.blur()
+        }
+        window.focus()
+      })
     } finally {
       setDeletingMember(false)
     }
@@ -643,33 +678,25 @@ export function MemberDetailDrawer({
                       <div>
                         <label className="mb-1 block text-[12.5px] font-semibold">Loại gói</label>
                         <select
-                          value={
-                            PACKAGE_PRESETS.some((p) => p.packageType === pkgType)
-                              ? pkgType
-                              : '__custom__'
-                          }
+                          value={pkgType}
                           onChange={(e) => {
                             const val = e.target.value
-                            if (val === '__custom__') return
-                            const preset = PACKAGE_PRESETS.find((p) => p.packageType === val)
+                            const opt = adminPkgOptions.find((o) => o.packageType === val)
                             setPkgType(val)
-                            if (preset) {
-                              setPkgUnlimited(preset.isUnlimited)
+                            if (opt && !opt.isArchived) {
+                              setPkgUnlimited(opt.isUnlimited)
                               setPkgTotalSessions(
-                                preset.totalSessions !== null ? String(preset.totalSessions) : ''
+                                opt.totalSessions !== null ? String(opt.totalSessions) : ''
                               )
                             }
                           }}
                           className="hw-input text-xs"
                         >
-                          {PACKAGE_PRESETS.map((p) => (
-                            <option key={p.packageType} value={p.packageType}>
-                              {p.label}
+                          {adminPkgOptions.map((opt) => (
+                            <option key={opt.packageType} value={opt.packageType}>
+                              {opt.label}
                             </option>
                           ))}
-                          {!PACKAGE_PRESETS.some((p) => p.packageType === pkgType) && (
-                            <option value="__custom__">{pkgType} (Gói cũ)</option>
-                          )}
                         </select>
                       </div>
                       <div>
@@ -841,7 +868,7 @@ export function MemberDetailDrawer({
                                 <button
                                   type="button"
                                   disabled={deletingPkgId === pkg.id}
-                                  onClick={() => void handleDeletePackageAdmin(pkg)}
+                                  onClick={() => setPendingDeletePkg(pkg)}
                                   title="Xóa gói (Admin)"
                                   className="rounded p-1 text-slate-400 hover:bg-rose-50 hover:text-rose-600 dark:hover:bg-rose-950/50"
                                 >
@@ -937,54 +964,44 @@ export function MemberDetailDrawer({
       </aside>
 
       {/* Admin Delete Member Confirmation Modal */}
-      {confirmDeleteMember && detail && (
-        <div
-          className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/60 p-4"
-          onMouseDown={(e) => {
-            if (e.target === e.currentTarget) setConfirmDeleteMember(false)
-          }}
-        >
-          <div className="hw-card w-full max-w-md p-5">
-            <h3 className="text-sm font-bold text-rose-700 dark:text-rose-400">
-              Xác nhận xóa học viên?
-            </h3>
-            <p className="mt-2 text-xs text-[#475569] dark:text-slate-300">
+      <ConfirmActionModal
+        open={confirmDeleteMember && Boolean(detail)}
+        title="Xác nhận xóa học viên?"
+        description={
+          detail ? (
+            <>
               Bạn chắc chắn muốn xóa hồ sơ{' '}
               <strong>
                 {detail.member.memberCode} — {detail.member.fullName}
               </strong>{' '}
               và toàn bộ các gói tập thuộc học viên này?
-              <br />
-              <span className="mt-1 inline-block text-[12.5px] text-[#64748B] dark:text-slate-400">
-                Lưu ý: Hệ thống sẽ tự động chặn xóa nếu học viên đã có lịch sử Check-in để bảo toàn
-                dữ liệu điểm danh.
-              </span>
-            </p>
-            <div className="mt-4 flex justify-end gap-2">
-              <button
-                type="button"
-                onClick={() => setConfirmDeleteMember(false)}
-                className="hw-btn-secondary text-xs"
-              >
-                Hủy
-              </button>
-              <button
-                type="button"
-                disabled={deletingMember}
-                onClick={() => void handleDeleteMemberAdmin()}
-                className="hw-btn-danger text-xs"
-              >
-                {deletingMember ? (
-                  <Loader2 className="h-3.5 w-3.5 animate-spin" />
-                ) : (
-                  <Trash2 className="h-3.5 w-3.5" />
-                )}
-                <span>Xóa học viên</span>
-              </button>
-            </div>
-          </div>
-        </div>
-      )}
+              {'\n'}Lưu ý: Hệ thống sẽ tự động chặn xóa nếu học viên đã có lịch sử Check-in để bảo toàn
+              dữ liệu điểm danh.
+            </>
+          ) : (
+            ''
+          )
+        }
+        confirmLabel="Xóa học viên"
+        busy={deletingMember}
+        onCancel={() => setConfirmDeleteMember(false)}
+        onConfirm={handleDeleteMemberAdmin}
+      />
+
+      {/* Admin Delete Package Confirmation Modal */}
+      <ConfirmActionModal
+        open={Boolean(pendingDeletePkg)}
+        title="Xác nhận xóa gói tập?"
+        description={
+          pendingDeletePkg
+            ? `Xóa gói "${pendingDeletePkg.packageType}" (${formatYmdToDmy(pendingDeletePkg.startDate)})? Các lượt check-in liên kết sẽ được giữ lại nhưng bỏ liên kết gói.`
+            : ''
+        }
+        confirmLabel="Xóa gói tập"
+        busy={Boolean(pendingDeletePkg && deletingPkgId === pendingDeletePkg.id)}
+        onCancel={() => setPendingDeletePkg(null)}
+        onConfirm={handleConfirmDeletePackageAdmin}
+      />
     </div>
   )
 }

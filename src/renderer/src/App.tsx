@@ -480,7 +480,7 @@ export function App(): JSX.Element {
             authSession.configured ||
             Boolean(settings?.config.supabaseUrl && settings?.config.supabaseAnonKey)
           }
-          appVersion={settings?.appVersion ?? '1.8.5'}
+          appVersion={settings?.appVersion ?? '1.8.6'}
           onLoginSuccess={(session) => {
             setAuthSession(session)
             setActiveModule('home')
@@ -590,7 +590,7 @@ export function App(): JSX.Element {
         <Sidebar
           activeModule={activeModule}
           collapsed={sidebarCollapsed}
-          appVersion={settings?.appVersion ?? '1.8.5'}
+          appVersion={settings?.appVersion ?? '1.8.6'}
           userRole={currentUser.role}
           pendingRevenueCount={currentUser.role === 'admin' ? pendingPaymentCount : 0}
           onSelectModule={navigateModule}

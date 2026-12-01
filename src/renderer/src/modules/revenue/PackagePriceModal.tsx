@@ -115,7 +115,7 @@ export function PackagePriceModal({
                     <input
                       type="number"
                       min={0}
-                      step={100000}
+                      step={1}
                       value={r.listedPrice}
                       onChange={(e) => updateRowField(r.id, 'listedPrice', e.target.value)}
                       className="hw-input py-1.5 text-xs font-semibold tabular-nums"

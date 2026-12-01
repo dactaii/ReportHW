@@ -29,14 +29,14 @@ import type {
   RevenueOrderRecord,
   RevenueOverviewResult,
   SupabaseConnectionStatus,
-  UpdatePackagePricePayload,
   UpdateRefundVoucherPayload,
   UpdateRevenueOrderPayload,
   UpsertRevenueFunnelPayload
 } from '@shared/types'
+import { ConfirmActionModal } from '@renderer/components/ConfirmActionModal'
+import { PackageCatalogModal } from '@renderer/modules/members/PackageCatalogModal'
 import { ConfirmPaymentModal } from './ConfirmPaymentModal'
 import { ConfirmRefundPayoutModal } from './ConfirmRefundPayoutModal'
-import { PackagePriceModal } from './PackagePriceModal'
 import { PaymentConfirmationsPanel } from './PaymentConfirmationsPanel'
 import { RefundVoucherModal } from './RefundVoucherModal'
 import { RefundVouchersTab } from './RefundVouchersTab'
@@ -96,6 +96,10 @@ export function RevenueView({
   }>({ open: false, mode: 'create', voucher: null })
 
   const [confirmPayoutVoucher, setConfirmPayoutVoucher] = useState<RefundVoucherRecord | null>(null)
+  const [confirmDeleteOrderTarget, setConfirmDeleteOrderTarget] =
+    useState<RevenueOrderRecord | null>(null)
+  const [confirmDeleteVoucherTarget, setConfirmDeleteVoucherTarget] =
+    useState<RefundVoucherRecord | null>(null)
   const [priceModalOpen, setPriceModalOpen] = useState(false)
   const [csvImportOpen, setCsvImportOpen] = useState(false)
 
@@ -251,17 +255,21 @@ export function RevenueView({
     }
   }
 
-  const handleDeleteOrder = async (order: RevenueOrderRecord): Promise<void> => {
-    const confirmed = window.confirm(
-      `Bạn chắc chắn muốn xóa đơn doanh thu của ${order.memberName} (${order.memberCode} — ${order.packageType})?`
-    )
-    if (!confirmed) return
-    const res = await window.hwApi.deleteRevenueOrder(order.id)
-    if (res.success) {
-      onNotify('success', `Đã xóa đơn ${order.memberCode}`)
-      await fetchOverview(true)
-    } else {
-      onNotify('error', 'Xóa đơn thất bại', res.errorMessage)
+  const handleConfirmDeleteOrder = async (): Promise<void> => {
+    const order = confirmDeleteOrderTarget
+    if (!order) return
+    setSaving(true)
+    try {
+      const res = await window.hwApi.deleteRevenueOrder(order.id)
+      if (res.success) {
+        onNotify('success', `Đã xóa đơn ${order.memberCode}`)
+        setConfirmDeleteOrderTarget(null)
+        await fetchOverview(true)
+      } else {
+        onNotify('error', 'Xóa đơn thất bại', res.errorMessage)
+      }
+    } finally {
+      setSaving(false)
     }
   }
 
@@ -313,17 +321,21 @@ export function RevenueView({
     }
   }
 
-  const handleDeleteVoucher = async (voucher: RefundVoucherRecord): Promise<void> => {
-    const confirmed = window.confirm(
-      `Bạn chắc chắn muốn xóa phiếu chi ${voucher.voucherCode} (${voucher.memberName})?`
-    )
-    if (!confirmed) return
-    const res = await window.hwApi.deleteRefundVoucher(voucher.id)
-    if (res.success) {
-      onNotify('success', `Đã xóa phiếu ${voucher.voucherCode}`)
-      await fetchOverview(true)
-    } else {
-      onNotify('error', 'Xóa phiếu thất bại', res.errorMessage)
+  const handleConfirmDeleteVoucher = async (): Promise<void> => {
+    const voucher = confirmDeleteVoucherTarget
+    if (!voucher) return
+    setSaving(true)
+    try {
+      const res = await window.hwApi.deleteRefundVoucher(voucher.id)
+      if (res.success) {
+        onNotify('success', `Đã xóa phiếu ${voucher.voucherCode}`)
+        setConfirmDeleteVoucherTarget(null)
+        await fetchOverview(true)
+      } else {
+        onNotify('error', 'Xóa phiếu thất bại', res.errorMessage)
+      }
+    } finally {
+      setSaving(false)
     }
   }
 
@@ -344,16 +356,6 @@ export function RevenueView({
       }
     } finally {
       setSaving(false)
-    }
-  }
-
-  const handleSavePackagePrice = async (payload: UpdatePackagePricePayload): Promise<void> => {
-    const res = await window.hwApi.updatePackagePrice(payload)
-    if (res.success && res.data) {
-      onNotify('success', `Đã cập nhật giá gói ${res.data.packageType}`)
-      await fetchOverview(true)
-    } else {
-      onNotify('error', 'Cập nhật bảng giá thất bại', res.errorMessage)
     }
   }
 
@@ -624,7 +626,7 @@ export function RevenueView({
                 yearMonth={yearMonth}
                 initialFilterPill={ordersInitialPill}
                 onEditOrder={(order) => setOrderModal({ open: true, mode: 'edit', order })}
-                onDeleteOrder={(order) => void handleDeleteOrder(order)}
+                onDeleteOrder={(order) => setConfirmDeleteOrderTarget(order)}
                 onMarkInstallment2Paid={handleMarkInstallment2Paid}
               />
             )}
@@ -641,7 +643,7 @@ export function RevenueView({
                 onEditVoucher={(voucher) =>
                   setVoucherModal({ open: true, mode: 'edit', voucher })
                 }
-                onDeleteVoucher={(voucher) => void handleDeleteVoucher(voucher)}
+                onDeleteVoucher={(voucher) => setConfirmDeleteVoucherTarget(voucher)}
                 onOpenConfirmPayout={(voucher) => setConfirmPayoutVoucher(voucher)}
               />
             )}
@@ -685,11 +687,13 @@ export function RevenueView({
         onConfirm={handleConfirmPayout}
       />
 
-      <PackagePriceModal
+      <PackageCatalogModal
         open={priceModalOpen}
-        prices={overview?.prices ?? []}
         onClose={() => setPriceModalOpen(false)}
-        onSaveRow={handleSavePackagePrice}
+        onCatalogChanged={() => {
+          void fetchOverview(true)
+        }}
+        onNotify={onNotify}
       />
 
       <RevenueCsvImportModal
@@ -717,6 +721,34 @@ export function RevenueView({
         saving={saving}
         onClose={() => setRejectPaymentTarget(null)}
         onReject={handleRejectPaymentRequest}
+      />
+
+      <ConfirmActionModal
+        open={Boolean(confirmDeleteOrderTarget)}
+        title="Xác nhận xóa đơn doanh thu?"
+        description={
+          confirmDeleteOrderTarget
+            ? `Bạn chắc chắn muốn xóa đơn doanh thu của ${confirmDeleteOrderTarget.memberName} (${confirmDeleteOrderTarget.memberCode} — ${confirmDeleteOrderTarget.packageType})?`
+            : ''
+        }
+        confirmLabel="Xóa đơn"
+        busy={saving}
+        onCancel={() => setConfirmDeleteOrderTarget(null)}
+        onConfirm={handleConfirmDeleteOrder}
+      />
+
+      <ConfirmActionModal
+        open={Boolean(confirmDeleteVoucherTarget)}
+        title="Xác nhận xóa phiếu chi?"
+        description={
+          confirmDeleteVoucherTarget
+            ? `Bạn chắc chắn muốn xóa phiếu chi ${confirmDeleteVoucherTarget.voucherCode} (${confirmDeleteVoucherTarget.memberName})?`
+            : ''
+        }
+        confirmLabel="Xóa phiếu"
+        busy={saving}
+        onCancel={() => setConfirmDeleteVoucherTarget(null)}
+        onConfirm={handleConfirmDeleteVoucher}
       />
     </div>
   )

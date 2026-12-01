@@ -20,6 +20,11 @@ import type {
   RevenueTotalsStat
 } from './revenue-helpers'
 import type {
+  DetailedFunnelMetrics,
+  FunnelDrilldownMember,
+  FunnelDrilldownStage
+} from './funnel-helpers'
+import type {
   PaymentConfirmationMethod,
   PaymentConfirmationSource,
   PaymentConfirmationStatus
@@ -195,6 +200,7 @@ export interface CreateMemberWithPackagePayload {
   coachName?: string
   paymentMethod?: PaymentMethod
   packageNotes?: string
+  packageCategory?: PackageCatalogCategory
 }
 
 export interface UpdateMemberProfilePayload {
@@ -216,6 +222,7 @@ export interface RenewOrUpgradePackagePayload {
   coachName?: string
   paymentMethod?: PaymentMethod
   promoNote?: string
+  packageCategory?: PackageCatalogCategory
 }
 
 export interface PauseOrResumePackagePayload {
@@ -260,6 +267,8 @@ export interface QuickCreateMemberPayload {
   endDate?: string | null
   coachName?: string
   packageNotes?: string
+  packageCategory?: PackageCatalogCategory
+  isFreeTrial?: boolean
 }
 
 export interface MemberCheckinRecord {
@@ -444,7 +453,7 @@ export interface UnifiedCheckinHistoryItem {
 }
 
 export interface CheckinRealtimeEvent {
-  table: 'members' | 'member_packages' | 'member_checkins' | 'trial_checkins'
+  table: 'members' | 'member_packages' | 'member_checkins' | 'trial_checkins' | 'package_prices'
   eventType: string
   timestamp: string
 }
@@ -907,12 +916,22 @@ export type RevenueRealtimeTable =
   | 'revenue_orders'
   | 'refund_vouchers'
   | 'revenue_funnel_stats'
+  | 'member_lifecycle_events'
 
 export interface RevenueRealtimeEvent {
   table: RevenueRealtimeTable
   eventType: string
   timestamp: string
 }
+
+export type PackageCatalogCategory = 'trial' | 'challenge' | 'official'
+
+export type PackagePriceHistoryAction =
+  | 'create'
+  | 'update_price'
+  | 'update_info'
+  | 'archive'
+  | 'restore'
 
 export interface PackagePriceRecord {
   id: string
@@ -923,7 +942,76 @@ export interface PackagePriceRecord {
   defaultDurationDays: number | null
   isActive: boolean
   displayOrder: number
+  category?: PackageCatalogCategory
+  isUnlimited?: boolean
+  notes?: string | null
   updatedAt: string
+}
+
+export interface PackagePriceHistoryRecord {
+  id: string
+  packageId: string | null
+  packageName: string
+  oldPrice: number | null
+  newPrice: number | null
+  action: PackagePriceHistoryAction
+  reason: string | null
+  changedBy: string | null
+  changedByName: string
+  changedAt: string
+}
+
+export interface CreatePackageCatalogPayload {
+  packageType: string
+  category: PackageCatalogCategory
+  listedPrice: number
+  isUnlimited: boolean
+  totalSessions: number | null
+  defaultDurationDays: number | null
+  notes?: string | null
+  reason?: string | null
+}
+
+export interface UpdatePackageCatalogPayload {
+  id: string
+  packageType?: string
+  category?: PackageCatalogCategory
+  listedPrice: number
+  isUnlimited?: boolean
+  totalSessions: number | null
+  defaultDurationDays: number | null
+  notes?: string | null
+  reason?: string | null
+}
+
+export interface TogglePackageActivePayload {
+  id: string
+  isActive: boolean
+  reason?: string | null
+}
+
+export type LifecycleStage = 'trial' | 'challenge' | 'official'
+export type LifecycleFromStage = 'none' | LifecycleStage
+export type LifecycleSourceAction =
+  | 'quick_add'
+  | 'checkin'
+  | 'register'
+  | 'renew'
+  | 'upgrade'
+  | 'revenue_order'
+  | 'backfill'
+
+export interface MemberLifecycleEventRecord {
+  id: string
+  memberId: string | null
+  memberName: string
+  memberPhone: string | null
+  fromStage: LifecycleFromStage | null
+  toStage: LifecycleStage
+  packageName: string
+  sourceAction: LifecycleSourceAction
+  eventDate: string
+  createdAt: string
 }
 
 export interface RevenueOrderRecord {
@@ -992,7 +1080,10 @@ export interface RevenueFunnelRecord {
   notes: string | null
   updatedAt: string | null
   computed: ComputedFunnelStats
+  detailed?: DetailedFunnelMetrics
 }
+
+export type { DetailedFunnelMetrics, FunnelDrilldownMember, FunnelDrilldownStage }
 
 export interface RevenueOverviewResult {
   yearMonth: string
@@ -1869,4 +1960,21 @@ export interface HwDesktopApi {
   rejectPaymentRequest(
     payload: RejectPaymentRequestPayload
   ): Promise<ServiceActionResult<PaymentConfirmationRecord>>
+
+  // Safe Package & Price Catalog Manager (v1.8.6 — Snapshot-Isolated, Admin Write / Active Read)
+  listPackageCatalog(params?: {
+    includeInactive?: boolean
+  }): Promise<ServiceActionResult<PackagePriceRecord[]>>
+  createPackageCatalogItem(
+    payload: CreatePackageCatalogPayload
+  ): Promise<ServiceActionResult<PackagePriceRecord>>
+  updatePackageCatalogItem(
+    payload: UpdatePackageCatalogPayload
+  ): Promise<ServiceActionResult<PackagePriceRecord>>
+  togglePackageCatalogActive(
+    payload: TogglePackageActivePayload
+  ): Promise<ServiceActionResult<PackagePriceRecord>>
+  listPackagePriceHistory(
+    limit?: number
+  ): Promise<ServiceActionResult<PackagePriceHistoryRecord[]>>
 }

@@ -20,7 +20,8 @@ const WATCHED_CHECKIN_TABLES = [
   'member_checkins',
   'trial_checkins',
   'members',
-  'member_packages'
+  'member_packages',
+  'package_prices'
 ] as const
 
 const WATCHED_INVENTORY_TABLES: readonly InventoryRealtimeTable[] = [
@@ -42,7 +43,8 @@ const WATCHED_REVENUE_TABLES: readonly RevenueRealtimeTable[] = [
   'package_prices',
   'revenue_orders',
   'refund_vouchers',
-  'revenue_funnel_stats'
+  'revenue_funnel_stats',
+  'member_lifecycle_events'
 ] as const
 
 type WatchedCheckinTable = (typeof WATCHED_CHECKIN_TABLES)[number]

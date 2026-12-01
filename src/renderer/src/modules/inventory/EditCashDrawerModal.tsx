@@ -100,7 +100,7 @@ export function EditCashDrawerModal({
               <input
                 type="number"
                 min={0}
-                step={1000}
+                step={1}
                 value={cashIn}
                 onChange={(e) => setCashIn(e.target.value)}
                 className="hw-input font-mono font-bold tabular-nums"
@@ -113,7 +113,7 @@ export function EditCashDrawerModal({
               <input
                 type="number"
                 min={0}
-                step={1000}
+                step={1}
                 value={cashOut}
                 onChange={(e) => setCashOut(e.target.value)}
                 className="hw-input font-mono font-bold tabular-nums"
@@ -126,7 +126,7 @@ export function EditCashDrawerModal({
               <input
                 type="number"
                 min={0}
-                step={1000}
+                step={1}
                 value={countedCash}
                 onChange={(e) => setCountedCash(e.target.value)}
                 placeholder="Để trống nếu không đếm"

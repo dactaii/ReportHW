@@ -1,7 +1,10 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import { AlertCircle, AlertTriangle, Loader2, UserPlus, X } from 'lucide-react'
-import { getVnTodayDateString, PACKAGE_PRESETS } from '@shared/checkin-constants'
-import { calculatePackageEndDate } from '@shared/member-helpers'
+import { getVnTodayDateString } from '@shared/checkin-constants'
+import {
+  computeCatalogPackageEndDate,
+  toSelectableCatalogOptions
+} from '@shared/package-catalog-helpers'
 import {
   createInitialPaymentCollectionState,
   mapPaymentMethodToPackageNote,
@@ -10,6 +13,7 @@ import {
   validatePaymentCollection,
   type PaymentCollectionState
 } from '@shared/payment-confirmation-helpers'
+import { formatRevenueVnd } from '@shared/revenue-helpers'
 import type {
   CoachRecord,
   MemberSummaryItem,
@@ -26,59 +30,99 @@ export interface MemberPaymentSubmissionInfo {
 export function RegisterMemberModal({
   open,
   coaches,
+  refreshTrigger = 0,
   onClose,
   onCreated
 }: {
   open: boolean
   coaches: CoachRecord[]
+  refreshTrigger?: number
   onClose: () => void
   onCreated: (member: MemberSummaryItem, paymentInfo?: MemberPaymentSubmissionInfo) => void
 }): JSX.Element | null {
   const initialStart = getVnTodayDateString()
+  const initialOptions = toSelectableCatalogOptions()
+  const initialPkg =
+    initialOptions.find((o) => o.packageType === '1 tháng') ?? initialOptions[0]
+
   const [fullName, setFullName] = useState('')
   const [phone, setPhone] = useState('')
   const [dob, setDob] = useState('')
   const [notes, setNotes] = useState('')
 
-  const [presetIdx, setPresetIdx] = useState(0) // Default: 1 tháng
+  const [selectedPkgType, setSelectedPkgType] = useState<string>(initialPkg.packageType)
   const [startDate, setStartDate] = useState(initialStart)
-  const [endDate, setEndDate] = useState(
-    () => calculatePackageEndDate(PACKAGE_PRESETS[0].packageType, initialStart) ?? ''
+  const [endDate, setEndDate] = useState(() =>
+    computeCatalogPackageEndDate(initialPkg, initialStart)
   )
   const [coachName, setCoachName] = useState('')
   const [packageNotes, setPackageNotes] = useState('')
   const [prices, setPrices] = useState<PackagePriceRecord[]>([])
   const [payment, setPayment] = useState<PaymentCollectionState>(() =>
-    createInitialPaymentCollectionState(PACKAGE_PRESETS[0].packageType)
+    createInitialPaymentCollectionState(initialPkg.packageType)
   )
 
   const [phoneMatches, setPhoneMatches] = useState<PhoneDuplicateMatch[]>([])
   const [saving, setSaving] = useState(false)
   const [error, setError] = useState<string | null>(null)
 
+  const selectedPkgRef = useRef(selectedPkgType)
+  selectedPkgRef.current = selectedPkgType
+  const startDateRef = useRef(startDate)
+  startDateRef.current = startDate
+
+  const activeOptions = useMemo(() => toSelectableCatalogOptions(prices), [prices])
+
+  useEffect(() => {
+    if (!open) return
+    const today = getVnTodayDateString()
+    const opts = toSelectableCatalogOptions(prices)
+    const defaultOpt = opts.find((o) => o.packageType === '1 tháng') ?? opts[0]
+    const freeTrial =
+      defaultOpt.category === 'trial' || defaultOpt.listedPrice === 0
+    setSelectedPkgType(defaultOpt.packageType)
+    setStartDate(today)
+    setEndDate(computeCatalogPackageEndDate(defaultOpt, today))
+    setPayment(
+      createInitialPaymentCollectionState(defaultOpt.packageType, prices, {
+        isFreeTrial: freeTrial
+      })
+    )
+    setError(null)
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [open])
+
   useEffect(() => {
     if (!open) return
     let active = true
-    const today = getVnTodayDateString()
-    setPresetIdx(0)
-    setStartDate(today)
-    setEndDate(calculatePackageEndDate(PACKAGE_PRESETS[0].packageType, today) ?? '')
-    setPayment(createInitialPaymentCollectionState(PACKAGE_PRESETS[0].packageType))
-    setError(null)
 
     void window.hwApi.listPackagePrices().then((res) => {
       if (!active || !res.success || !res.data) return
       const loaded = res.data
       setPrices(loaded)
-      setPayment((prev) =>
-        prev.manualFinalOverride
-          ? prev
-          : recalculatePaymentForPackageChange(
-              prev,
-              PACKAGE_PRESETS[0].packageType,
-              loaded
-            )
-      )
+      const opts = toSelectableCatalogOptions(loaded)
+      const matched =
+        opts.find((o) => o.packageType === selectedPkgRef.current) ??
+        opts.find((o) => o.packageType === '1 tháng') ??
+        opts[0]
+      if (!matched) return
+      if (matched.packageType !== selectedPkgRef.current) {
+        setSelectedPkgType(matched.packageType)
+        setEndDate(computeCatalogPackageEndDate(matched, startDateRef.current))
+      }
+      setPayment((prev) => {
+        if (prev.manualFinalOverride) return prev
+        const rec = recalculatePaymentForPackageChange(prev, matched.packageType, loaded)
+        if ((matched.category === 'trial' || matched.listedPrice === 0) && !rec.isFreeTrial) {
+          return {
+            ...rec,
+            isFreeTrial: true,
+            finalAmount: 0,
+            discountAmount: rec.originalPrice
+          }
+        }
+        return rec
+      })
     })
 
     const onKeyDown = (e: KeyboardEvent): void => {
@@ -89,7 +133,7 @@ export function RegisterMemberModal({
       active = false
       window.removeEventListener('keydown', onKeyDown)
     }
-  }, [open, onClose])
+  }, [open, refreshTrigger, onClose])
 
   // Debounced soft duplicate phone check (warns without blocking)
   useEffect(() => {
@@ -111,34 +155,51 @@ export function RegisterMemberModal({
 
   if (!open) return null
 
-  const activePreset = PACKAGE_PRESETS[presetIdx] ?? PACKAGE_PRESETS[0]
+  const activeOption =
+    activeOptions.find((o) => o.packageType === selectedPkgType) ?? activeOptions[0]
 
-  const handlePackageChange = (nextIdx: number): void => {
-    setPresetIdx(nextIdx)
-    const nextPreset = PACKAGE_PRESETS[nextIdx] ?? PACKAGE_PRESETS[0]
-    setEndDate(calculatePackageEndDate(nextPreset.packageType, startDate) ?? '')
-    setPayment((prev) =>
-      recalculatePaymentForPackageChange(prev, nextPreset.packageType, prices)
-    )
+  const handlePackageChange = (nextPkgType: string): void => {
+    setSelectedPkgType(nextPkgType)
+    const nextOpt =
+      activeOptions.find((o) => o.packageType === nextPkgType) ?? activeOptions[0]
+    setEndDate(computeCatalogPackageEndDate(nextOpt, startDate))
+    setPayment((prev) => {
+      const rec = recalculatePaymentForPackageChange(prev, nextOpt.packageType, prices)
+      if ((nextOpt.category === 'trial' || nextOpt.listedPrice === 0) && !rec.isFreeTrial) {
+        return {
+          ...rec,
+          isFreeTrial: true,
+          finalAmount: 0,
+          discountAmount: rec.originalPrice
+        }
+      }
+      return rec
+    })
   }
 
   const handleStartDateChange = (nextStart: string): void => {
     setStartDate(nextStart)
-    setEndDate(calculatePackageEndDate(activePreset.packageType, nextStart) ?? '')
+    setEndDate(computeCatalogPackageEndDate(activeOption, nextStart))
   }
 
   const resetForm = (): void => {
     const today = getVnTodayDateString()
+    const defaultOpt =
+      activeOptions.find((o) => o.packageType === '1 tháng') ?? activeOptions[0]
     setFullName('')
     setPhone('')
     setDob('')
     setNotes('')
-    setPresetIdx(0)
+    setSelectedPkgType(defaultOpt.packageType)
     setStartDate(today)
-    setEndDate(calculatePackageEndDate(PACKAGE_PRESETS[0].packageType, today) ?? '')
+    setEndDate(computeCatalogPackageEndDate(defaultOpt, today))
     setCoachName('')
     setPackageNotes('')
-    setPayment(createInitialPaymentCollectionState(PACKAGE_PRESETS[0].packageType, prices))
+    setPayment(
+      createInitialPaymentCollectionState(defaultOpt.packageType, prices, {
+        isFreeTrial: defaultOpt.category === 'trial' || defaultOpt.listedPrice === 0
+      })
+    )
     setPhoneMatches([])
     setError(null)
   }
@@ -167,14 +228,15 @@ export function RegisterMemberModal({
         phone: phone.trim() || undefined,
         dob: dob || undefined,
         notes: notes.trim() || undefined,
-        packageType: activePreset.packageType,
-        isUnlimited: activePreset.isUnlimited,
-        totalSessions: activePreset.totalSessions,
+        packageType: activeOption.packageType,
+        isUnlimited: activeOption.isUnlimited,
+        totalSessions: activeOption.totalSessions,
         startDate,
         endDate: endDate || null,
         coachName: coachName || undefined,
         paymentMethod: mapPaymentMethodToPackageNote(payment.paymentMethod),
-        packageNotes: combinedPkgNote
+        packageNotes: combinedPkgNote,
+        packageCategory: activeOption.category
       })
 
       if (!res.success || !res.data) {
@@ -190,7 +252,7 @@ export function RegisterMemberModal({
         shouldCreatePendingPaymentConfirmation({
           finalAmount: payment.finalAmount,
           isFreeTrial: payment.isFreeTrial,
-          packageName: activePreset.packageType
+          packageName: activeOption.packageType
         })
       ) {
         const payRes = await window.hwApi.createPaymentConfirmation({
@@ -200,7 +262,7 @@ export function RegisterMemberModal({
           memberPhone: createdMember.phone,
           sourceAction: 'register',
           packageId: createdMember.primaryPackage?.id ?? null,
-          packageName: activePreset.packageType,
+          packageName: activeOption.packageType,
           packageStartDate: startDate,
           packageEndDate: endDate || null,
           coachName: coachName || null,
@@ -210,7 +272,7 @@ export function RegisterMemberModal({
           finalAmount: payment.finalAmount,
           paymentMethod: payment.paymentMethod,
           note: payment.note.trim() || packageNotes.trim() || null,
-          isFreeTrial: false
+          isFreeTrial: payment.isFreeTrial
         })
 
         if (payRes.success && payRes.data) {
@@ -348,20 +410,22 @@ export function RegisterMemberModal({
                   Loại gói <span className="text-rose-500">*</span>
                 </label>
                 <select
-                  value={presetIdx}
-                  onChange={(e) => handlePackageChange(Number(e.target.value))}
+                  value={activeOption.packageType}
+                  onChange={(e) => handlePackageChange(e.target.value)}
                   className="hw-input text-xs font-semibold"
                 >
-                  {PACKAGE_PRESETS.map((p, idx) => (
-                    <option key={p.packageType} value={idx}>
-                      {p.label}
+                  {activeOptions.map((opt) => (
+                    <option key={opt.packageType} value={opt.packageType}>
+                      {opt.label} — {formatRevenueVnd(opt.listedPrice)}
                     </option>
                   ))}
                 </select>
                 <p className="mt-1 text-[12.5px] text-[#64748B] dark:text-slate-400">
-                  {activePreset.isUnlimited
+                  {activeOption.isUnlimited
                     ? 'Không giới hạn số buổi trong thời hạn gói.'
-                    : `Gói theo buổi: ${activePreset.totalSessions} buổi${activePreset.packageType === 'Challenge' ? ' · tự động đặt hạn 14 ngày' : ' · ngày hết hạn tùy chọn'}.`}
+                    : activeOption.totalSessions !== null
+                      ? `Gói theo buổi: ${activeOption.totalSessions} buổi${activeOption.defaultDurationDays ? ` · tự động đặt hạn ${activeOption.defaultDurationDays} ngày` : ' · ngày hết hạn tùy chọn'}.`
+                      : 'Thời hạn và số buổi theo cấu hình gói.'}
                 </p>
               </div>
 
@@ -380,7 +444,10 @@ export function RegisterMemberModal({
 
               <div>
                 <label className="mb-1 block font-semibold text-[#1E293B] dark:text-slate-300">
-                  Ngày hết hạn {activePreset.category === 'sessions' ? '(tùy chọn)' : ''}
+                  Ngày hết hạn{' '}
+                  {!activeOption.isUnlimited && activeOption.defaultDurationDays === null
+                    ? '(tùy chọn)'
+                    : ''}
                 </label>
                 <input
                   type="date"
@@ -425,11 +492,14 @@ export function RegisterMemberModal({
 
           {/* Section 3: Thu học phí & Xác nhận Doanh thu */}
           <PaymentCollectionSection
-            packageName={activePreset.packageType}
+            packageName={activeOption.packageType}
             sourceAction="register"
             value={payment}
             onChange={setPayment}
             prices={prices}
+            showFreeTrialToggle={
+              activeOption.category === 'trial' || activeOption.listedPrice === 0
+            }
           />
 
           {error && (

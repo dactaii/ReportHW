@@ -251,7 +251,7 @@ export function EmployeeFormModal({
               <input
                 type="number"
                 min={0}
-                step={100000}
+                step={1}
                 value={baseSalary}
                 onChange={(e) => setBaseSalary(e.target.value)}
                 className="hw-input tabular-nums"
@@ -265,7 +265,7 @@ export function EmployeeFormModal({
               <input
                 type="number"
                 min={0}
-                step={1000}
+                step={1}
                 value={hourlyRate}
                 onChange={(e) => setHourlyRate(e.target.value)}
                 className="hw-input tabular-nums"

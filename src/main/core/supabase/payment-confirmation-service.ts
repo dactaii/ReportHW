@@ -1,4 +1,5 @@
 import { getVnTodayDateString } from '@shared/checkin-constants'
+import { buildFallbackPackagePriceRecords } from '@shared/package-catalog-helpers'
 import {
   PAYMENT_CONFIRMATION_METHODS,
   PAYMENT_CONFIRMATION_SOURCES,
@@ -13,10 +14,7 @@ import {
   canManagePaymentConfirmations,
   canSubmitPaymentConfirmation
 } from '@shared/rbac'
-import {
-  DEFAULT_PACKAGE_PRICES,
-  normalizeRevenuePackageType
-} from '@shared/revenue-helpers'
+import { normalizeRevenuePackageType } from '@shared/revenue-helpers'
 import type {
   ConfirmPaymentRequestPayload,
   CreatePaymentConfirmationPayload,
@@ -29,6 +27,7 @@ import type { RollingLogger } from '../logger'
 import { checkInternetConnectivity } from '../network'
 import type { SupabaseAuthService } from './auth-service'
 import type { SupabaseClientManager } from './client-manager'
+import { mapCatalogPriceRow, type RawCatalogPriceRow } from './package-catalog-service'
 
 export interface RawPaymentConfirmationRow {
   id: string
@@ -121,18 +120,7 @@ export function mapPaymentConfirmationRow(
 }
 
 function buildFallbackPackagePrices(): PackagePriceRecord[] {
-  const now = new Date().toISOString()
-  return DEFAULT_PACKAGE_PRICES.map((p) => ({
-    id: `seed-${p.packageType}`,
-    packageType: p.packageType,
-    serviceType: p.serviceType,
-    listedPrice: p.listedPrice,
-    totalSessions: p.totalSessions,
-    defaultDurationDays: p.defaultDurationDays,
-    isActive: true,
-    displayOrder: p.displayOrder,
-    updatedAt: now
-  }))
+  return buildFallbackPackagePriceRecords()
 }
 
 export class PaymentConfirmationService {
@@ -242,22 +230,9 @@ export class PaymentConfirmationService {
         return { success: true, data: buildFallbackPackagePrices() }
       }
 
-      const mapped: PackagePriceRecord[] = (data as Array<Record<string, unknown>>).map((row) => ({
-        id: String(row.id),
-        packageType: String(row.package_type),
-        serviceType: String(row.service_type || 'MEMBER'),
-        listedPrice: toInt(row.listed_price as number | string),
-        totalSessions: row.total_sessions !== null && row.total_sessions !== undefined
-          ? Number(row.total_sessions)
-          : null,
-        defaultDurationDays:
-          row.default_duration_days !== null && row.default_duration_days !== undefined
-            ? Number(row.default_duration_days)
-            : null,
-        isActive: Boolean(row.is_active),
-        displayOrder: Number(row.display_order) || 0,
-        updatedAt: String(row.updated_at ?? new Date().toISOString())
-      }))
+      const mapped: PackagePriceRecord[] = (data as unknown as RawCatalogPriceRow[]).map(
+        mapCatalogPriceRow
+      )
       return { success: true, data: mapped }
     } catch {
       return { success: true, data: buildFallbackPackagePrices() }

@@ -193,7 +193,7 @@ export function PayrollSummaryTab({
                     Tiền tăng ca
                   </th>
                   <th className="whitespace-nowrap border-b border-[#E6ECF5] bg-[#F8FAFC] px-2.5 py-2.5 text-right font-bold dark:border-slate-800 dark:bg-slate-900">
-                    Tiền OT Lễ
+                    Lương Lễ (×3)
                   </th>
                   <th className="whitespace-nowrap border-b border-[#E6ECF5] bg-[#F8FAFC] px-2.5 py-2.5 text-right font-bold dark:border-slate-800 dark:bg-slate-900">
                     Phụ cấp &amp; Thưởng
@@ -251,9 +251,14 @@ export function PayrollSummaryTab({
                       </td>
                       <td
                         className="whitespace-nowrap border-b border-[#EEF2F7] px-2.5 py-2.5 text-center font-bold tabular-nums text-[#0D6EFD] dark:border-slate-800 dark:text-sky-400"
-                        title={`x+OT1: ${row.countXDisplay} · N: ${row.countN} · OT: ${row.countOT} · OFF: ${row.countOFF}`}
+                        title={`x+OT1: ${row.countXDisplay} · N: ${row.countN} · OT: ${row.countOT} · Lễ: ${row.countHoliday} · OFF: ${row.countOFF}`}
                       >
-                        {row.convertedWorkdays}
+                        <div>{row.convertedWorkdays}</div>
+                        {row.countHoliday > 0 && (
+                          <div className="text-[10.5px] font-semibold text-rose-400">
+                            ({row.regularWorkdays} + {row.countHoliday} Lễ)
+                          </div>
+                        )}
                       </td>
                       <td
                         className="whitespace-nowrap border-b border-[#EEF2F7] px-2.5 py-2.5 text-center font-mono text-[11px] tabular-nums text-[#64748B] dark:border-slate-800 dark:text-slate-400"

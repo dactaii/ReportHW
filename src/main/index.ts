@@ -21,6 +21,7 @@ import { CheckinService } from './core/supabase/checkin-service'
 import { SupabaseClientManager } from './core/supabase/client-manager'
 import { InventoryService } from './core/supabase/inventory-service'
 import { MemberService } from './core/supabase/member-service'
+import { PackageCatalogService } from './core/supabase/package-catalog-service'
 import { PaymentConfirmationService } from './core/supabase/payment-confirmation-service'
 import { PayrollService } from './core/supabase/payroll-service'
 import { SupabaseRealtimeService } from './core/supabase/realtime-service'
@@ -76,6 +77,12 @@ function resolveAppIcon(preferIco = process.platform === 'win32'): NativeImage {
   )
 }
 
+function restoreWindowFocus(win: BrowserWindow | null = mainWindow): void {
+  if (!win || win.isDestroyed()) return
+  win.focus()
+  win.webContents.focus()
+}
+
 function showAndFocusWindow(): void {
   if (!mainWindow || mainWindow.isDestroyed()) {
     createMainWindow()
@@ -88,7 +95,7 @@ function showAndFocusWindow(): void {
   if (wasMaximizedBeforeHide && !mainWindow.isMaximized()) {
     mainWindow.maximize()
   }
-  mainWindow.focus()
+  restoreWindowFocus(mainWindow)
 }
 
 function setupApplicationMenu(): void {
@@ -270,6 +277,7 @@ function installGlobalErrorHandlers(): void {
         'HW Manager — Cảnh báo hệ thống',
         `Ứng dụng vừa gặp lỗi ngoài dự kiến nhưng dữ liệu của bạn vẫn an toàn.\n\nChi tiết: ${logger ? logger.maskSensitive(error.message) : error.message}\n\nBạn có thể mở thư mục Logs trong mục Cài đặt để kiểm tra chi tiết.`
       )
+      restoreWindowFocus(mainWindow)
     }
   })
 
@@ -277,13 +285,17 @@ function installGlobalErrorHandlers(): void {
     const message = reason instanceof Error ? reason.message : String(reason)
     logger?.error('MainProcess', 'Lỗi bất đồng bộ chưa xử lý (unhandledRejection)', reason)
     if (app.isReady() && mainWindow && !mainWindow.isDestroyed()) {
-      void dialog.showMessageBox(mainWindow, {
-        type: 'warning',
-        title: 'HW Manager — Thông báo',
-        message: 'Một tác vụ chạy ngầm vừa gặp sự cố.',
-        detail: logger ? logger.maskSensitive(message) : message,
-        buttons: ['Đã hiểu']
-      })
+      void dialog
+        .showMessageBox(mainWindow, {
+          type: 'warning',
+          title: 'HW Manager — Thông báo',
+          message: 'Một tác vụ chạy ngầm vừa gặp sự cố.',
+          detail: logger ? logger.maskSensitive(message) : message,
+          buttons: ['Đã hiểu']
+        })
+        .finally(() => {
+          restoreWindowFocus(mainWindow)
+        })
     }
   })
 }
@@ -377,6 +389,11 @@ if (!gotLock) {
       authService,
       logger
     })
+    const packageCatalogService = new PackageCatalogService({
+      clientManager: supabaseClientManager,
+      authService,
+      logger
+    })
 
     const offAuthState = authService.onAuthStateChanged((state) => {
       if (state.authenticated) {
@@ -399,6 +416,7 @@ if (!gotLock) {
       payrollService,
       revenueService,
       paymentConfirmationService,
+      packageCatalogService,
       getMainWindow: () => mainWindow,
       onConfigUpdated: (updated) => {
         currentConfig = updated

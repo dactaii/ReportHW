@@ -3,10 +3,12 @@ import {
   BellRing,
   Download,
   RefreshCw,
+  Tag,
   UserPlus,
   Users
 } from 'lucide-react'
 import { buildPaymentSubmittedToastTitle } from '@shared/payment-confirmation-helpers'
+import { isAdminRole } from '@shared/rbac'
 import type {
   CoachRecord,
   MemberAggregateStats,
@@ -17,6 +19,7 @@ import type {
 import { ExpiryWatchlistTab } from './ExpiryWatchlistTab'
 import { MemberDetailDrawer } from './MemberDetailDrawer'
 import { MemberListTab } from './MemberListTab'
+import { PackageCatalogModal } from './PackageCatalogModal'
 import { PausePackageModal } from './PausePackageModal'
 import { RegisterMemberModal } from './RegisterMemberModal'
 import { RenewPackageModal } from './RenewPackageModal'
@@ -57,9 +60,12 @@ export function MembersView({
 
   // Modals & Slide-over Drawer
   const [registerOpen, setRegisterOpen] = useState(false)
+  const [catalogOpen, setCatalogOpen] = useState(false)
+  const [catalogRefresh, setCatalogRefresh] = useState(0)
   const [detailMemberId, setDetailMemberId] = useState<string | null>(null)
   const [renewTarget, setRenewTarget] = useState<MemberSummaryItem | null>(null)
   const [pauseTarget, setPauseTarget] = useState<MemberSummaryItem | null>(null)
+  const isAdmin = isAdminRole(userRole)
 
   const loadData = useCallback(async () => {
     setLoading(true)
@@ -190,6 +196,18 @@ export function MembersView({
             <span>Xuất CSV</span>
           </button>
 
+          {isAdmin && (
+            <button
+              type="button"
+              onClick={() => setCatalogOpen(true)}
+              className="hw-btn-secondary px-3 py-1.5 text-xs"
+              title="Quản lý bảng giá & danh mục gói tập (chỉ Admin)"
+            >
+              <Tag className="h-3.5 w-3.5 text-sky-400" />
+              <span>Quản lý bảng giá &amp; Gói tập</span>
+            </button>
+          )}
+
           <button
             type="button"
             onClick={() => setRegisterOpen(true)}
@@ -229,7 +247,7 @@ export function MembersView({
         memberId={detailMemberId}
         userRole={userRole}
         coaches={coaches}
-        refreshTrigger={combinedRefresh}
+        refreshTrigger={combinedRefresh + catalogRefresh}
         onClose={() => setDetailMemberId(null)}
         onOpenRenew={(m) => setRenewTarget(m)}
         onOpenPause={(m) => setPauseTarget(m)}
@@ -242,6 +260,7 @@ export function MembersView({
       <RegisterMemberModal
         open={registerOpen}
         coaches={coaches}
+        refreshTrigger={combinedRefresh + catalogRefresh}
         onClose={() => setRegisterOpen(false)}
         onCreated={(created, paymentInfo) => {
           if (paymentInfo?.paymentError) {
@@ -272,6 +291,7 @@ export function MembersView({
         open={Boolean(renewTarget)}
         member={renewTarget}
         coaches={coaches}
+        refreshTrigger={combinedRefresh + catalogRefresh}
         onClose={() => setRenewTarget(null)}
         onRenewed={(pkg, paymentInfo) => {
           const memberLabel = renewTarget
@@ -309,6 +329,16 @@ export function MembersView({
           )
           setManualRefresh((n) => n + 1)
         }}
+      />
+
+      <PackageCatalogModal
+        open={catalogOpen}
+        onClose={() => setCatalogOpen(false)}
+        onCatalogChanged={() => {
+          setCatalogRefresh((n) => n + 1)
+          setManualRefresh((n) => n + 1)
+        }}
+        onNotify={onNotify}
       />
     </div>
   )

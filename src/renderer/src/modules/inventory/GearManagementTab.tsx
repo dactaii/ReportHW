@@ -363,7 +363,7 @@ export function GearManagementTab({
             <input
               type="number"
               min={0}
-              step={5000}
+              step={1}
               disabled={txType === 'Bán hàng' && paymentMethod === 'Miễn phí'}
               value={effectiveUnitPrice}
               onChange={(e) => setUnitPrice(Math.max(0, Math.round(Number(e.target.value) || 0)))}

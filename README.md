@@ -1,8 +1,13 @@
-# HW Manager (v1.8.5)
+# HW Manager (v1.8.6)
 
-Ứng dụng Desktop (**Windows 10/11 x64 & macOS Apple Silicon / Intel**) hỗ trợ quản lý vận hành **Happy Warriors (Kickboxing & Operations)** với giao diện **Dark Mode toàn hệ thống (`v1.8.5`)**, khởi động tối đa hóa cửa sổ mặc định, đồng bộ đám mây **thời gian thực (Supabase Realtime)** và **phân quyền vai trò (RBAC)** giữa máy tính **Quản lý (`admin`)** và máy tính **Lễ tân (`receptionist`)**.
+Ứng dụng Desktop (**Windows 10/11 x64 & macOS Apple Silicon / Intel**) hỗ trợ quản lý vận hành **Happy Warriors (Kickboxing & Operations)** với giao diện **Dark Mode toàn hệ thống (`v1.8.6`)**, khởi động tối đa hóa cửa sổ mặc định, đồng bộ đám mây **thời gian thực (Supabase Realtime)** và **phân quyền vai trò (RBAC)** giữa máy tính **Quản lý (`admin`)** và máy tính **Lễ tân (`receptionist`)**.
 
-## Tính năng nổi bật (v1.8.5)
+## Tính năng nổi bật (v1.8.6)
+- **Nâng cấp Vận hành, Chấm công Lễ 3×, Phễu chuyển đổi thực tế & Quản lý Bảng giá an toàn (`v1.8.6`):**
+  - **Sửa lỗi nhập tiền VND & lỗi kẹt bàn phím Windows sau khi xóa học viên:** Chuẩn hóa toàn bộ ô nhập tiền VND (`min={0} step={1}`) nhận mọi số tiền chẵn/lẻ (như `7.200.000₫`, `6.200.000₫`), thay thế 100% hộp thoại `window.confirm` bằng modal React Dark Mode (`ConfirmActionModal`) kèm khôi phục focus cửa sổ.
+  - **Bảng chấm công & Tính lương ngày Lễ (`Lễ`):** Mỗi ngày `Lễ` được cộng đủ **1,0 ngày công** vào Tổng công (ví dụ `25 X + 1 Lễ = 26 ngày công`) và tính hưởng **3× lương ngày** (không cộng trùng thành 4×).
+  - **Phễu chuyển đổi 2 nhánh theo hành trình thực tế (`Doanh thu`):** Tự động ghi nhận và phân tách **Trial → Challenge → Gói chính thức** và **Trial → Lên thẳng gói chính thức**, loại trừ gia hạn HV cũ và hỗ trợ bấm vào từng tầng phễu để xem chi tiết SĐT/lộ trình từng học viên.
+  - **Quản lý Bảng giá & Danh mục Gói tập an toàn (Admin):** Thêm gói chiến dịch mới, điều chỉnh giá kèm lịch sử thay đổi, ẩn/mở bán lại gói cũ (chỉ áp dụng cho giao dịch mới, giữ nguyên snapshot học viên & doanh thu lịch sử). Xem script SQL tại [`supabase/migrations/20261202_funnel_and_package_pricing.sql`](./supabase/migrations/20261202_funnel_and_package_pricing.sql).
 - **Quy trình Thu tiền khép kín & Xác nhận Doanh thu (`v1.8.5`):**
   - Tự động hiển thị giá gói niêm yết, cho phép chỉnh số tiền thực thu / giảm trừ tùy chỉnh và **nút bấm 1 chạm `-1.000.000đ (Trừ cọc Challenge)`** ngay tại cả 3 điểm phát sinh (**Check-in học viên → Thêm học viên nhanh**, **Học viên & Gói tập → Đăng ký học viên**, **Gia hạn & Nâng cấp gói**), đồng thời bỏ qua phiếu 0đ cho khách tập thử Trial.
   - Tự động gửi yêu cầu **Chờ xác nhận thu** theo thời gian thực (**Supabase Realtime**) lên huy hiệu đếm số trực tiếp tại mục **Doanh thu**, menu **ADMIN**, **Trang chủ** và thông báo **Xem ngay** trên máy Quản lý (`admin`).
@@ -94,15 +99,15 @@ npm.cmd run build:win
 ```
 
 Kết quả xuất ra tại thư mục `dist/`:
-1. `HW-Manager-Setup-1.8.5-x64.exe` — Bộ cài đặt **NSIS** chuẩn người dùng thường (`perMachine: false`, không cần quyền Admin).
-2. `HW-Manager-Portable-1.8.5-x64.exe` — Bản **Portable** chạy ngay không cần cài đặt.
+1. `HW-Manager-Setup-1.8.6-x64.exe` — Bộ cài đặt **NSIS** chuẩn người dùng thường (`perMachine: false`, không cần quyền Admin).
+2. `HW-Manager-Portable-1.8.6-x64.exe` — Bản **Portable** chạy ngay không cần cài đặt.
 
 ---
 
 ## 4. Đóng gói & cài đặt trên macOS (`.dmg`)
 
 - **Build tự động từ Windows qua GitHub Actions:** Chạy workflow **Build macOS (.dmg)** ([`.github/workflows/build-mac.yml`](./.github/workflows/build-mac.yml)) để xuất ra:
-  - `HW-Manager-1.8.5-arm64.dmg` (Mac chip Apple Silicon M1–M4)
-  - `HW-Manager-1.8.5-x64.dmg` (Mac chip Intel)
+  - `HW-Manager-1.8.6-arm64.dmg` (Mac chip Apple Silicon M1–M4)
+  - `HW-Manager-1.8.6-x64.dmg` (Mac chip Intel)
 - **Build trực tiếp trên máy Mac (nếu có):** `npm run build:mac` (cả 2 kiến trúc), `npm run build:mac:arm64` hoặc `npm run build:mac:x64`.
 - Xem chi tiết từng bước cài đặt & xử lý Gatekeeper tại [`MACOS_BUILD_GUIDE.md`](./MACOS_BUILD_GUIDE.md).

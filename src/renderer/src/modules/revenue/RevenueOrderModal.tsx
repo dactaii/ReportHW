@@ -1,16 +1,17 @@
-import { useEffect, useState } from 'react'
-import { Loader2, Search, Sparkles, X } from 'lucide-react'
+import { useEffect, useMemo, useState } from 'react'
+import { AlertCircle, Loader2, Search, Sparkles, X } from 'lucide-react'
+import { getVnTodayDateString } from '@shared/checkin-constants'
 import {
-  addDaysToYmd,
-  computeDefaultPackageEndDate,
-  getVnTodayDateString
-} from '@shared/checkin-constants'
+  buildDropdownOptionsWithCurrent,
+  computeCatalogPackageEndDate,
+  toSelectableCatalogOptions
+} from '@shared/package-catalog-helpers'
+import { validatePositiveVndAmount } from '@shared/payment-confirmation-helpers'
 import {
   DEFAULT_PACKAGE_PRICES,
   formatRevenueVnd,
   INSTALLMENT2_STATUSES,
   isChallengeRevenueOrder,
-  OFFICIAL_REVENUE_PACKAGES,
   REFUND_REWARD_TYPES,
   REVENUE_PAYMENT_METHODS,
   REVENUE_PAYMENT_PLANS,
@@ -95,21 +96,48 @@ export function RevenueOrderModal({
   // Notes & Sync
   const [notes, setNotes] = useState('')
   const [syncToMembersPackage, setSyncToMembersPackage] = useState(false)
+  const [error, setError] = useState<string | null>(null)
+
+  const activeOrderOptions = useMemo(() => {
+    const all = toSelectableCatalogOptions(prices)
+    const paid = all.filter((o) => o.category !== 'trial')
+    return paid.length > 0 ? paid : all
+  }, [prices])
+
+  const selectOptions = useMemo(
+    () =>
+      mode === 'edit'
+        ? buildDropdownOptionsWithCurrent(
+            activeOrderOptions,
+            order?.packageType ?? packageType
+          )
+        : activeOrderOptions,
+    [mode, activeOrderOptions, order?.packageType, packageType]
+  )
 
   const getListedPriceForPackage = (pkg: string): number => {
     const fromDb = prices.find((p) => p.packageType === pkg)
     if (fromDb) return fromDb.listedPrice
+    const fromOpt = selectOptions.find((o) => o.packageType === pkg)
+    if (fromOpt) return fromOpt.listedPrice
     const seed = DEFAULT_PACKAGE_PRICES.find((p) => p.packageType === pkg)
     return seed ? seed.listedPrice : 0
   }
 
   const getEndDateForPackage = (pkg: string, start: string): string => {
     if (!start) return ''
-    const fromDb = prices.find((p) => p.packageType === pkg)
-    if (fromDb?.defaultDurationDays) {
-      return addDaysToYmd(start, fromDb.defaultDurationDays)
+    const matchedOpt = selectOptions.find((o) => o.packageType === pkg)
+    if (matchedOpt) {
+      return computeCatalogPackageEndDate(matchedOpt, start)
     }
-    return computeDefaultPackageEndDate(pkg, start)
+    const fromDb = prices.find((p) => p.packageType === pkg)
+    return computeCatalogPackageEndDate(
+      {
+        packageType: pkg,
+        defaultDurationDays: fromDb?.defaultDurationDays ?? null
+      },
+      start
+    )
   }
 
   useEffect(() => {
@@ -117,6 +145,7 @@ export function RevenueOrderModal({
     setMemberSearch('')
     setMemberResults([])
     setShowDropdown(false)
+    setError(null)
 
     if (mode === 'edit' && order) {
       setMemberId(order.memberId)
@@ -149,7 +178,10 @@ export function RevenueOrderModal({
       setNotes(order.notes ?? '')
       setSyncToMembersPackage(false)
     } else {
-      const initPkg = 'Challenge'
+      const initPkg =
+        activeOrderOptions.find((o) => o.packageType === 'Challenge')?.packageType ??
+        activeOrderOptions[0]?.packageType ??
+        'Challenge'
       const initPrice = getListedPriceForPackage(initPkg)
       setMemberId(null)
       setMemberCode('')
@@ -249,9 +281,22 @@ export function RevenueOrderModal({
 
   const handleSubmit = async (e: React.FormEvent): Promise<void> => {
     e.preventDefault()
-    if (!memberName.trim()) return
+    setError(null)
+    if (!memberName.trim()) {
+      setError('Vui lòng nhập họ và tên học viên.')
+      return
+    }
 
-    const finalNum = Math.max(0, Math.round(Number(finalAmount) || 0))
+    const finalValidation = validatePositiveVndAmount(
+      finalAmount,
+      'Số tiền thực thu phải lớn hơn 0 đ'
+    )
+    if (!finalValidation.valid) {
+      setError(finalValidation.error)
+      return
+    }
+
+    const finalNum = finalValidation.amount
     const inst1 = Math.max(0, Math.round(Number(installment1Amount) || 0))
     const inst2 = Math.max(0, Math.round(Number(installment2Amount) || 0))
 
@@ -451,16 +496,16 @@ export function RevenueOrderModal({
                     onChange={(e) => handleSelectPackage(e.target.value)}
                     className="hw-input py-1.5 text-xs"
                   >
-                    {OFFICIAL_REVENUE_PACKAGES.map((pkg) => (
-                      <option key={pkg} value={pkg}>
-                        {pkg} ({formatRevenueVnd(getListedPriceForPackage(pkg))})
-                      </option>
-                    ))}
-                    {/* Preserve legacy package type when editing old rows */}
-                    {mode === 'edit' &&
-                      !OFFICIAL_REVENUE_PACKAGES.includes(
-                        packageType as (typeof OFFICIAL_REVENUE_PACKAGES)[number]
-                      ) && <option value={packageType}>{packageType} (Gói cũ)</option>}
+                    {selectOptions.map((opt) => {
+                      const price = getListedPriceForPackage(opt.packageType)
+                      return (
+                        <option key={opt.packageType} value={opt.packageType}>
+                          {opt.isArchived && price === 0
+                            ? opt.label
+                            : `${opt.packageType} (${formatRevenueVnd(price)})${opt.isArchived ? ' - Đã ngừng bán' : ''}`}
+                        </option>
+                      )
+                    })}
                   </select>
                 </div>
                 <div>
@@ -537,7 +582,7 @@ export function RevenueOrderModal({
                   <input
                     type="number"
                     min={0}
-                    step={50000}
+                    step={1}
                     value={listedPrice}
                     onChange={(e) => handleListedChange(e.target.value)}
                     className="hw-input py-1.5 text-xs tabular-nums"
@@ -550,7 +595,7 @@ export function RevenueOrderModal({
                   <input
                     type="number"
                     min={0}
-                    step={50000}
+                    step={1}
                     value={voucherAmount}
                     onChange={(e) => handleVoucherChange(e.target.value)}
                     className="hw-input py-1.5 text-xs tabular-nums"
@@ -563,12 +608,13 @@ export function RevenueOrderModal({
                   <input
                     type="number"
                     min={0}
-                    step={50000}
+                    step={1}
                     required
                     value={finalAmount}
                     onChange={(e) => {
                       setFinalAmount(e.target.value)
                       setFinalEditedManually(true)
+                      if (error) setError(null)
                     }}
                     className="hw-input border-emerald-300 py-1.5 text-xs font-bold tabular-nums text-emerald-700 dark:border-emerald-800 dark:text-emerald-300"
                   />
@@ -656,6 +702,7 @@ export function RevenueOrderModal({
                     <input
                       type="number"
                       min={0}
+                      step={1}
                       value={installment1Amount}
                       onChange={(e) => {
                         setInstallment1Amount(e.target.value)
@@ -673,6 +720,7 @@ export function RevenueOrderModal({
                     <input
                       type="number"
                       min={0}
+                      step={1}
                       value={installment2Amount}
                       onChange={(e) => setInstallment2Amount(e.target.value)}
                       className="hw-input py-1 text-xs tabular-nums"
@@ -789,6 +837,13 @@ export function RevenueOrderModal({
                     Đồng bộ tạo gói tập vào mục Học viên &amp; Gói tập
                   </span>
                 </label>
+              )}
+
+              {error && (
+                <div className="flex items-start gap-2 rounded-xl border border-rose-200 bg-rose-50 px-3 py-2 text-xs text-rose-700 dark:border-rose-900/60 dark:bg-rose-950/40 dark:text-rose-300">
+                  <AlertCircle className="mt-0.5 h-3.5 w-3.5 shrink-0" />
+                  <span>{error}</span>
+                </div>
               )}
             </div>
           </div>

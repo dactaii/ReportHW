@@ -241,7 +241,7 @@ export function PaymentCollectionSection({
               <input
                 type="number"
                 min={0}
-                step={50000}
+                step={1}
                 value={originalInput}
                 onChange={(e) => handleOriginalPriceChange(e.target.value)}
                 onFocus={(e) => e.target.select()}
@@ -259,7 +259,7 @@ export function PaymentCollectionSection({
               <input
                 type="number"
                 min={0}
-                step={50000}
+                step={1}
                 value={discountInput}
                 onChange={(e) => handleDiscountChange(e.target.value)}
                 onFocus={(e) => e.target.select()}
@@ -277,7 +277,7 @@ export function PaymentCollectionSection({
               <input
                 type="number"
                 min={0}
-                step={50000}
+                step={1}
                 value={finalInput}
                 onChange={(e) => handleFinalAmountChange(e.target.value)}
                 onFocus={(e) => e.target.select()}

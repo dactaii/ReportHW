@@ -401,7 +401,7 @@ export function WaterTransactionsTab({
                         <input
                           type="number"
                           min={0}
-                          step={1000}
+                          step={1}
                           value={currentPrice}
                           onChange={(e) => {
                             const val = Math.max(0, Math.round(Number(e.target.value) || 0))

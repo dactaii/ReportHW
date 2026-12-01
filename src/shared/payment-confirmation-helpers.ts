@@ -251,6 +251,29 @@ export function validatePaymentCollection(input: {
   return { valid: true }
 }
 
+/**
+ * Validates that a VND currency input represents a strictly positive integer (> 0).
+ * Used on submit handlers for inputs configured with min={0} step={1}.
+ */
+export function validatePositiveVndAmount(
+  raw: number | string,
+  errorMessage = 'Số tiền thực thu phải lớn hơn 0 đ'
+): { valid: true; amount: number } | { valid: false; error: string } {
+  const cleaned = typeof raw === 'string' ? raw.trim() : raw
+  if (cleaned === '' || cleaned === null || cleaned === undefined) {
+    return { valid: false, error: errorMessage }
+  }
+  const num = Number(cleaned)
+  if (!Number.isFinite(num)) {
+    return { valid: false, error: errorMessage }
+  }
+  const rounded = Math.round(num)
+  if (rounded <= 0) {
+    return { valid: false, error: errorMessage }
+  }
+  return { valid: true, amount: rounded }
+}
+
 export function getPaymentMethodLabel(method: PaymentConfirmationMethod | string): string {
   const found = PAYMENT_METHOD_OPTIONS.find((m) => m.value === method)
   if (found) return found.label

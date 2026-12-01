@@ -40,6 +40,10 @@ import {
   type RawPackageRow
 } from './checkin-helpers'
 import type { SupabaseClientManager } from './client-manager'
+import {
+  recordLifecycleEvent,
+  removeTrialLifecycleEventIfCancelled
+} from './lifecycle-service'
 
 interface RawMemberRow {
   id: string
@@ -243,6 +247,18 @@ export class CheckinService {
 
       this.logger.info('Checkin', `Đã thêm nhanh hội viên ${memberCode} — ${fullName}.`)
 
+      await recordLifecycleEvent(client, this.logger, {
+        memberId: memberRow.id,
+        memberName: memberRow.full_name,
+        memberPhone: memberRow.phone,
+        packageName: payload.packageType.trim() || '1 tháng',
+        packageCategory: payload.packageCategory,
+        isFreeTrial: payload.isFreeTrial,
+        sourceAction: 'quick_add',
+        eventDate: payload.startDate || getVnTodayDateString(),
+        excludePackageId: pkgRow ? String(pkgRow.id) : null
+      })
+
       return {
         success: true,
         data: {
@@ -424,6 +440,16 @@ export class CheckinService {
       }
 
       const mapped = this.mapTrialCheckinRow(data as unknown as Record<string, unknown>)
+      if (mapped.status !== 'Không tới') {
+        await recordLifecycleEvent(client, this.logger, {
+          memberName: mapped.customerName,
+          memberPhone: mapped.phone,
+          packageName: 'Trial',
+          packageCategory: 'trial',
+          sourceAction: 'checkin',
+          eventDate: mapped.checkinDate
+        })
+      }
       this.logger.info(
         'Checkin',
         `Lưu lịch Trial ${mapped.trialCode} (${mapped.customerName} — ${mapped.timeSlot} — ${mapped.status}).`
@@ -473,7 +499,24 @@ export class CheckinService {
         return { success: false, errorMessage: error?.message ?? 'Không thể cập nhật lịch Trial.' }
       }
 
-      return { success: true, data: this.mapTrialCheckinRow(data as unknown as Record<string, unknown>) }
+      const mapped = this.mapTrialCheckinRow(data as unknown as Record<string, unknown>)
+      if (mapped.status !== 'Không tới') {
+        await recordLifecycleEvent(client, this.logger, {
+          memberName: mapped.customerName,
+          memberPhone: mapped.phone,
+          packageName: 'Trial',
+          packageCategory: 'trial',
+          sourceAction: 'checkin',
+          eventDate: mapped.checkinDate
+        })
+      } else {
+        await removeTrialLifecycleEventIfCancelled(client, this.logger, {
+          customerName: mapped.customerName,
+          phone: mapped.phone,
+          eventDate: mapped.checkinDate
+        })
+      }
+      return { success: true, data: mapped }
     } catch (err) {
       return {
         success: false,

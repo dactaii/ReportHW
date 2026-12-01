@@ -16,6 +16,7 @@ import type {
   CreateInventoryTransactionPayload,
   CreateMemberCheckinPayload,
   CreateMemberWithPackagePayload,
+  CreatePackageCatalogPayload,
   CreatePaymentConfirmationPayload,
   CreateRefundVoucherPayload,
   CreateRevenueOrderPayload,
@@ -52,6 +53,7 @@ import type {
   ScanProgressEvent,
   ScanRequest,
   SupabaseConnectionStatus,
+  TogglePackageActivePayload,
   UnifiedCheckinHistoryItem,
   UpdateCashDrawerEntryPayload,
   UpdateCashflowEntryPayload,
@@ -61,6 +63,7 @@ import type {
   UpdateMemberCheckinPayload,
   UpdateMemberProfilePayload,
   UpdatePackageAdminPayload,
+  UpdatePackageCatalogPayload,
   UpdatePackagePricePayload,
   UpdateRefundVoucherPayload,
   UpdateRevenueOrderPayload,
@@ -412,7 +415,19 @@ const hwApi: HwDesktopApi & { getPathForFile: (file: File) => string } = {
   confirmPaymentRequest: (payload: ConfirmPaymentRequestPayload) =>
     ipcRenderer.invoke('payment:confirm-request', payload),
   rejectPaymentRequest: (payload: RejectPaymentRequestPayload) =>
-    ipcRenderer.invoke('payment:reject-request', payload)
+    ipcRenderer.invoke('payment:reject-request', payload),
+
+  // Safe Package & Price Catalog Manager (v1.8.6)
+  listPackageCatalog: (params?: { includeInactive?: boolean }) =>
+    ipcRenderer.invoke('package-catalog:list', params),
+  createPackageCatalogItem: (payload: CreatePackageCatalogPayload) =>
+    ipcRenderer.invoke('package-catalog:create', payload),
+  updatePackageCatalogItem: (payload: UpdatePackageCatalogPayload) =>
+    ipcRenderer.invoke('package-catalog:update', payload),
+  togglePackageCatalogActive: (payload: TogglePackageActivePayload) =>
+    ipcRenderer.invoke('package-catalog:toggle-active', payload),
+  listPackagePriceHistory: (limit?: number) =>
+    ipcRenderer.invoke('package-catalog:history', limit)
 }
 
 contextBridge.exposeInMainWorld('hwApi', hwApi)

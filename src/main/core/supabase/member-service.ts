@@ -34,6 +34,7 @@ import type { RollingLogger } from '../logger'
 import { checkInternetConnectivity } from '../network'
 import type { SupabaseAuthService } from './auth-service'
 import type { SupabaseClientManager } from './client-manager'
+import { recordLifecycleEvent } from './lifecycle-service'
 
 interface RawMemberPackageRow {
   id: string
@@ -518,6 +519,17 @@ export class MemberService {
         `Đã đăng ký học viên mới ${memberCode} — ${fullName} (Gói: ${packageType}).`
       )
 
+      await recordLifecycleEvent(client, this.logger, {
+        memberId: memberRow.id,
+        memberName: fullName,
+        memberPhone: memberRow.phone,
+        packageName: packageType,
+        packageCategory: payload.packageCategory,
+        sourceAction: 'register',
+        eventDate: startDate,
+        excludePackageId: pkgRow ? String(pkgRow.id) : null
+      })
+
       const summary = buildMemberSummary(
         {
           ...(memberRow as unknown as Omit<RawMemberWithPackagesRow, 'member_packages'>),
@@ -675,6 +687,26 @@ export class MemberService {
         'Members',
         `Đã ${payload.replacePrevious ? 'nâng cấp' : 'gia hạn'} gói "${mapped.packageType}" cho học viên ${mapped.memberId}.`
       )
+
+      const { data: memberInfo } = await client
+        .from('members')
+        .select('full_name, phone')
+        .eq('id', payload.memberId)
+        .maybeSingle()
+
+      if (memberInfo) {
+        await recordLifecycleEvent(client, this.logger, {
+          memberId: mapped.memberId,
+          memberName: String(memberInfo.full_name ?? ''),
+          memberPhone: memberInfo.phone ? String(memberInfo.phone) : null,
+          packageName: mapped.packageType,
+          packageCategory: payload.packageCategory,
+          sourceAction: payload.replacePrevious ? 'upgrade' : 'renew',
+          eventDate: startDate,
+          excludePackageId: mapped.id
+        })
+      }
+
       return { success: true, data: mapped }
     } catch (err) {
       return {

@@ -21,6 +21,7 @@ import {
   type TrialCheckinStatus
 } from '@shared/checkin-constants'
 import type { CoachRecord, WeeklyScheduleData, WeeklyScheduleItem } from '@shared/types'
+import { ConfirmActionModal } from '@renderer/components/ConfirmActionModal'
 
 function getStatusDotClass(status: string): string {
   if (status === 'Đi đúng giờ' || status === 'Đã tới') return 'bg-emerald-500'
@@ -52,6 +53,7 @@ export function WeeklyScheduleTab({
   const [editCoach, setEditCoach] = useState<string>('')
   const [editNotes, setEditNotes] = useState<string>('')
   const [savingEdit, setSavingEdit] = useState(false)
+  const [confirmDeleteOpen, setConfirmDeleteOpen] = useState(false)
 
   const loadSchedule = useCallback(async () => {
     setLoading(true)
@@ -114,11 +116,8 @@ export function WeeklyScheduleTab({
     }
   }
 
-  const handleDeleteItem = async (): Promise<void> => {
+  const handleConfirmDeleteItem = async (): Promise<void> => {
     if (!editingItem) return
-    if (!window.confirm(`Xóa lượt check-in "${editingItem.displayName}" (${editingItem.code})?`)) {
-      return
-    }
     setSavingEdit(true)
     try {
       const res =
@@ -130,6 +129,7 @@ export function WeeklyScheduleTab({
         return
       }
       onNotify('info', `Đã xóa lượt check-in ${editingItem.code}`)
+      setConfirmDeleteOpen(false)
       setEditingItem(null)
       void loadSchedule()
     } finally {
@@ -442,7 +442,7 @@ export function WeeklyScheduleTab({
               <button
                 type="button"
                 disabled={savingEdit}
-                onClick={() => void handleDeleteItem()}
+                onClick={() => setConfirmDeleteOpen(true)}
                 className="hw-btn-danger px-2.5 py-1.5 text-xs"
               >
                 <Trash2 className="h-3.5 w-3.5" />
@@ -475,6 +475,20 @@ export function WeeklyScheduleTab({
           </div>
         </div>
       )}
+
+      <ConfirmActionModal
+        open={confirmDeleteOpen && Boolean(editingItem)}
+        title="Xác nhận xóa lượt check-in?"
+        description={
+          editingItem
+            ? `Xóa lượt check-in "${editingItem.displayName}" (${editingItem.code})?`
+            : ''
+        }
+        confirmLabel="Xóa"
+        busy={savingEdit}
+        onCancel={() => setConfirmDeleteOpen(false)}
+        onConfirm={handleConfirmDeleteItem}
+      />
     </div>
   )
 }

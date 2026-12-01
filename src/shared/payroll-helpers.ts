@@ -128,8 +128,8 @@ export const ATTENDANCE_CODES: readonly AttendanceCodeMeta[] = [
     code: 'Lễ',
     label: 'Làm ngày Lễ (×3)',
     shortLabel: 'Lễ',
-    workdayCredit: 0.0,
-    description: 'Làm việc ngày Lễ (×300% lương ngày)',
+    workdayCredit: 1.0,
+    description: 'Làm ngày lễ: tính 1.0 ngày công & hưởng 3× lương ngày (không cộng dồn thành 4×)',
     pillClass:
       'border-rose-200 bg-rose-50 text-rose-700 hover:bg-rose-100 dark:border-rose-900/60 dark:bg-rose-950/50 dark:text-rose-300',
     activePillClass:
@@ -258,7 +258,8 @@ export interface ComputedEmployeePayrollRow {
   countTC2: number
   countHoliday: number
   countOut: number
-  convertedWorkdays: number
+  regularWorkdays: number // x+OT1 + 0.5*N + 0.5*OT (excluding Lễ)
+  convertedWorkdays: number // regularWorkdays + countHoliday (Lễ counts as 1.0 worked day)
 
   // Monetary calculations (all clean rounded VND integers except dailyWage)
   effectiveBaseSalary: number
@@ -367,9 +368,11 @@ export function computeEmployeePayroll(
   }
 
   const countXDisplay = countXRaw + countOT1
-  const convertedWorkdays = normalizeZero(
+  const regularWorkdays = normalizeZero(
     Math.round((countXDisplay + 0.5 * countN + 0.5 * countOT) * 100) / 100
   )
+  // v1.8.6: Lễ counts as 1.0 worked day in total workdays, while holidayPay covers 3× total (no 4× double-count)
+  const convertedWorkdays = normalizeZero(Math.round((regularWorkdays + countHoliday) * 100) / 100)
 
   const standardWorkdays =
     config.standardWorkdays > 0 ? config.standardWorkdays : DEFAULT_PAYROLL_CONFIG.standardWorkdays
@@ -384,7 +387,7 @@ export function computeEmployeePayroll(
   const dailyWage = effectiveBaseSalary / standardWorkdays
   const dailyWageRounded = normalizeZero(Math.round(dailyWage))
 
-  const baseSalaryEarnedRaw = dailyWage * convertedWorkdays
+  const baseSalaryEarnedRaw = dailyWage * regularWorkdays
   const overtimePay = normalizeZero(
     Math.round(
       countOT1 * safeNonNeg(config.ot1Rate) +
@@ -446,6 +449,7 @@ export function computeEmployeePayroll(
     countTC2,
     countHoliday,
     countOut,
+    regularWorkdays,
     convertedWorkdays,
 
     effectiveBaseSalary,

@@ -34,6 +34,7 @@ import type {
   UpsertPayrollMonthConfigPayload
 } from '@shared/types'
 import { AttendanceMatrixTab } from './AttendanceMatrixTab'
+import { ConfirmActionModal } from '@renderer/components/ConfirmActionModal'
 import { EmployeeDirectoryTab } from './EmployeeDirectoryTab'
 import { EmployeeFormModal } from './EmployeeFormModal'
 import { PayrollAdjustmentModal } from './PayrollAdjustmentModal'
@@ -85,6 +86,7 @@ export function PayrollView({
     mode: 'create' | 'edit'
     employee: EmployeeRecord | null
   }>({ open: false, mode: 'create', employee: null })
+  const [confirmDeleteEmp, setConfirmDeleteEmp] = useState<EmployeeRecord | null>(null)
 
   // Subscribe to payroll realtime updates
   useEffect(() => {
@@ -389,17 +391,21 @@ export function PayrollView({
     }
   }
 
-  const handleDeleteEmployee = async (emp: EmployeeRecord): Promise<void> => {
-    const confirmed = window.confirm(
-      `Bạn có chắc muốn xóa vĩnh viễn nhân sự ${emp.fullName} (${emp.empCode})?\nLưu ý: Toàn bộ lịch sử chấm công & lương của nhân sự này cũng sẽ bị xóa. Nếu nhân sự chỉ nghỉ việc, hãy dùng nút "Nghỉ việc" để giữ lịch sử.`
-    )
-    if (!confirmed) return
-    const res = await window.hwApi.deleteEmployee(emp.id)
-    if (res.success) {
-      setEmployees((prev) => prev.filter((e) => e.id !== emp.id))
-      onNotify('success', `Đã xóa nhân sự ${emp.fullName}`)
-    } else {
-      onNotify('error', 'Xóa nhân sự thất bại', res.errorMessage)
+  const handleConfirmDeleteEmployee = async (): Promise<void> => {
+    const emp = confirmDeleteEmp
+    if (!emp) return
+    setSavingModal(true)
+    try {
+      const res = await window.hwApi.deleteEmployee(emp.id)
+      if (res.success) {
+        setEmployees((prev) => prev.filter((e) => e.id !== emp.id))
+        setConfirmDeleteEmp(null)
+        onNotify('success', `Đã xóa nhân sự ${emp.fullName}`)
+      } else {
+        onNotify('error', 'Xóa nhân sự thất bại', res.errorMessage)
+      }
+    } finally {
+      setSavingModal(false)
     }
   }
 
@@ -569,7 +575,9 @@ export function PayrollView({
               onAdd={() => setEmployeeModal({ open: true, mode: 'create', employee: null })}
               onEdit={(emp) => setEmployeeModal({ open: true, mode: 'edit', employee: emp })}
               onToggleActive={handleToggleEmployeeActive}
-              onDelete={handleDeleteEmployee}
+              onDelete={async (emp) => {
+                setConfirmDeleteEmp(emp)
+              }}
               onCopyText={onCopyText}
             />
           )}
@@ -628,6 +636,20 @@ export function PayrollView({
           )
           void fetchMonthData(false)
         }}
+      />
+
+      <ConfirmActionModal
+        open={Boolean(confirmDeleteEmp)}
+        title="Xác nhận xóa vĩnh viễn nhân sự?"
+        description={
+          confirmDeleteEmp
+            ? `Bạn có chắc muốn xóa vĩnh viễn nhân sự ${confirmDeleteEmp.fullName} (${confirmDeleteEmp.empCode})?\nLưu ý: Toàn bộ lịch sử chấm công & lương của nhân sự này cũng sẽ bị xóa. Nếu nhân sự chỉ nghỉ việc, hãy dùng nút "Nghỉ việc" để giữ lịch sử.`
+            : ''
+        }
+        confirmLabel="Xóa nhân sự"
+        busy={savingModal}
+        onCancel={() => setConfirmDeleteEmp(null)}
+        onConfirm={handleConfirmDeleteEmployee}
       />
     </div>
   )

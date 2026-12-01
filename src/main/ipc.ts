@@ -17,6 +17,7 @@ import type {
   CreateInventoryTransactionPayload,
   CreateMemberCheckinPayload,
   CreateMemberWithPackagePayload,
+  CreatePackageCatalogPayload,
   CreatePaymentConfirmationPayload,
   CreateRefundVoucherPayload,
   CreateRevenueOrderPayload,
@@ -47,6 +48,7 @@ import type {
   RevenueExportScope,
   ScanRequest,
   SettingsSnapshot,
+  TogglePackageActivePayload,
   UnifiedCheckinHistoryItem,
   UpdateCashDrawerEntryPayload,
   UpdateCashflowEntryPayload,
@@ -56,6 +58,7 @@ import type {
   UpdateMemberCheckinPayload,
   UpdateMemberProfilePayload,
   UpdatePackageAdminPayload,
+  UpdatePackageCatalogPayload,
   UpdatePackagePricePayload,
   UpdateRefundVoucherPayload,
   UpdateRevenueOrderPayload,
@@ -103,6 +106,7 @@ import {
   buildMembersCsvContent,
   type MemberService
 } from './core/supabase/member-service'
+import type { PackageCatalogService } from './core/supabase/package-catalog-service'
 import type { PaymentConfirmationService } from './core/supabase/payment-confirmation-service'
 import {
   commitPayrollCsvImport,
@@ -135,6 +139,7 @@ export interface RegisterIpcOptions {
   payrollService: PayrollService
   revenueService: RevenueService
   paymentConfirmationService: PaymentConfirmationService
+  packageCatalogService: PackageCatalogService
   getMainWindow: () => BrowserWindow | null
   onConfigUpdated: (config: AppConfig) => void
 }
@@ -153,6 +158,7 @@ export function registerIpcHandlers(options: RegisterIpcOptions): () => void {
     payrollService,
     revenueService,
     paymentConfirmationService,
+    packageCatalogService,
     getMainWindow,
     onConfigUpdated
   } = options
@@ -318,6 +324,11 @@ export function registerIpcHandlers(options: RegisterIpcOptions): () => void {
           filters: [{ name: 'JSON Credentials', extensions: ['json'] }],
           properties: ['openFile']
         })
+
+    if (win && !win.isDestroyed()) {
+      win.focus()
+      win.webContents.focus()
+    }
 
     if (result.canceled || result.filePaths.length === 0) {
       return { success: false }
@@ -1619,6 +1630,59 @@ export function registerIpcHandlers(options: RegisterIpcOptions): () => void {
     }
   )
 
+  // --------------------------------------------------------------------------
+  // v1.8.6 Safe Package & Price Catalog Manager IPC Handlers
+  // --------------------------------------------------------------------------
+
+  ipcMain.handle(
+    'package-catalog:list',
+    async (_event, params?: { includeInactive?: boolean }) => {
+      const check = requireAuthenticated()
+      if (!check.ok) return { success: false, errorMessage: check.errorMessage }
+      if (params?.includeInactive) {
+        const adminCheck = requireAdmin()
+        if (!adminCheck.ok) return { success: false, errorMessage: adminCheck.errorMessage }
+      }
+      return packageCatalogService.listPackages(params)
+    }
+  )
+
+  ipcMain.handle(
+    'package-catalog:create',
+    async (_event, payload: CreatePackageCatalogPayload) => {
+      const check = requireAdmin()
+      if (!check.ok) return { success: false, errorMessage: check.errorMessage }
+      return packageCatalogService.createPackageAdmin(payload)
+    }
+  )
+
+  ipcMain.handle(
+    'package-catalog:update',
+    async (_event, payload: UpdatePackageCatalogPayload) => {
+      const check = requireAdmin()
+      if (!check.ok) return { success: false, errorMessage: check.errorMessage }
+      return packageCatalogService.updatePackageAdmin(payload)
+    }
+  )
+
+  ipcMain.handle(
+    'package-catalog:toggle-active',
+    async (_event, payload: TogglePackageActivePayload) => {
+      const check = requireAdmin()
+      if (!check.ok) return { success: false, errorMessage: check.errorMessage }
+      return packageCatalogService.togglePackageActiveAdmin(payload)
+    }
+  )
+
+  ipcMain.handle(
+    'package-catalog:history',
+    async (_event, limit?: number) => {
+      const check = requireAdmin()
+      if (!check.ok) return { success: false, errorMessage: check.errorMessage }
+      return packageCatalogService.listPriceHistory(limit)
+    }
+  )
+
   return () => {
     unsubscribeLogger()
     unsubscribeSupabaseStatus()
@@ -1653,6 +1717,11 @@ async function saveCsvDialog(options: {
         defaultPath,
         filters: [{ name: 'CSV (UTF-8 Excel)', extensions: ['csv'] }]
       })
+
+  if (win && !win.isDestroyed()) {
+    win.focus()
+    win.webContents.focus()
+  }
 
   if (saveResult.canceled || !saveResult.filePath) {
     return { success: false, canceled: true }

@@ -1,15 +1,17 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import { AlertCircle, ArrowUpCircle, Loader2, X } from 'lucide-react'
 import {
   formatYmdToDmy,
-  getVnTodayDateString,
-  PACKAGE_PRESETS
+  getVnTodayDateString
 } from '@shared/checkin-constants'
 import {
-  calculatePackageEndDate,
   calculateRenewalStartDate,
   isChallengePackageType
 } from '@shared/member-helpers'
+import {
+  computeCatalogPackageEndDate,
+  toSelectableCatalogOptions
+} from '@shared/package-catalog-helpers'
 import {
   createInitialPaymentCollectionState,
   mapPaymentMethodToPackageNote,
@@ -18,6 +20,7 @@ import {
   validatePaymentCollection,
   type PaymentCollectionState
 } from '@shared/payment-confirmation-helpers'
+import { formatRevenueVnd } from '@shared/revenue-helpers'
 import type {
   CoachRecord,
   MemberPackageRecord,
@@ -35,12 +38,14 @@ export function RenewPackageModal({
   open,
   member,
   coaches,
+  refreshTrigger = 0,
   onClose,
   onRenewed
 }: {
   open: boolean
   member: MemberSummaryItem | null
   coaches: CoachRecord[]
+  refreshTrigger?: number
   onClose: () => void
   onRenewed: (pkg: MemberPackageRecord, paymentInfo?: RenewPaymentSubmissionInfo) => void
 }): JSX.Element | null {
@@ -50,7 +55,7 @@ export function RenewPackageModal({
   )
 
   const [actionMode, setActionMode] = useState<'renew' | 'upgrade'>('renew')
-  const [presetIdx, setPresetIdx] = useState(0)
+  const [selectedPkgType, setSelectedPkgType] = useState<string>('1 tháng')
   const [startDate, setStartDate] = useState(getVnTodayDateString())
   const [endDate, setEndDate] = useState('')
   const [coachName, setCoachName] = useState('')
@@ -58,34 +63,50 @@ export function RenewPackageModal({
   const [replacePrevious, setReplacePrevious] = useState(false)
   const [prices, setPrices] = useState<PackagePriceRecord[]>([])
   const [payment, setPayment] = useState<PaymentCollectionState>(() =>
-    createInitialPaymentCollectionState(PACKAGE_PRESETS[0].packageType)
+    createInitialPaymentCollectionState('1 tháng')
   )
   const [saving, setSaving] = useState(false)
   const [error, setError] = useState<string | null>(null)
 
+  const selectedPkgRef = useRef(selectedPkgType)
+  selectedPkgRef.current = selectedPkgType
+  const startDateRef = useRef(startDate)
+  startDateRef.current = startDate
+
+  const activeOptions = useMemo(() => {
+    const all = toSelectableCatalogOptions(prices)
+    const paid = all.filter((o) => o.category !== 'trial')
+    return paid.length > 0 ? paid : all
+  }, [prices])
+
   useEffect(() => {
     if (!open || !member) return
-    let active = true
     const today = getVnTodayDateString()
     const pkg = member.primaryPackage
     const upgradingChallenge = Boolean(pkg && isChallengePackageType(pkg.packageType))
+    const allOpts = toSelectableCatalogOptions(prices)
+    const opts = allOpts.filter((o) => o.category !== 'trial')
+    const list = opts.length > 0 ? opts : allOpts
 
-    // Default to 3 tháng when upgrading from Challenge, or match current package if official
-    let defaultIdx = 0
+    // Default to 3 tháng when upgrading from Challenge, or match current package if active
+    let defaultOpt = list[0]
     if (upgradingChallenge) {
-      const threeMonthIdx = PACKAGE_PRESETS.findIndex((p) => p.packageType === '3 tháng')
-      defaultIdx = threeMonthIdx >= 0 ? threeMonthIdx : 0
+      defaultOpt =
+        list.find((o) => o.packageType === '3 tháng') ??
+        list.find((o) => o.packageType === '1 tháng') ??
+        list[0]
     } else if (pkg) {
-      const matchedIdx = PACKAGE_PRESETS.findIndex((p) => p.packageType === pkg.packageType)
-      defaultIdx = matchedIdx >= 0 ? matchedIdx : 0
+      defaultOpt =
+        list.find((o) => o.packageType === pkg.packageType) ??
+        list.find((o) => o.packageType === '1 tháng') ??
+        list[0]
     }
 
-    const defaultPkgType = PACKAGE_PRESETS[defaultIdx].packageType
     const nextStart = calculateRenewalStartDate(pkg, today)
-    const nextEnd = calculatePackageEndDate(defaultPkgType, nextStart) ?? ''
+    const nextEnd = computeCatalogPackageEndDate(defaultOpt, nextStart)
 
     setActionMode(upgradingChallenge ? 'upgrade' : 'renew')
-    setPresetIdx(defaultIdx)
+    setSelectedPkgType(defaultOpt.packageType)
     setStartDate(nextStart)
     setEndDate(nextEnd)
     setCoachName('') // Always default empty per gym rule
@@ -93,24 +114,48 @@ export function RenewPackageModal({
     setReplacePrevious(
       Boolean(pkg && upgradingChallenge && pkg.status === 'Đang hoạt động')
     )
-    setPayment(createInitialPaymentCollectionState(defaultPkgType))
+    setPayment(createInitialPaymentCollectionState(defaultOpt.packageType, prices))
     setError(null)
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [open, member])
+
+  useEffect(() => {
+    if (!open || !member) return
+    let active = true
 
     void window.hwApi.listPackagePrices().then((res) => {
       if (!active || !res.success || !res.data) return
       const loaded = res.data
       setPrices(loaded)
+      const allOpts = toSelectableCatalogOptions(loaded)
+      const paidOpts = allOpts.filter((o) => o.category !== 'trial')
+      const list = paidOpts.length > 0 ? paidOpts : allOpts
+      const pkg = member.primaryPackage
+      const upgradingChallenge = Boolean(pkg && isChallengePackageType(pkg.packageType))
+
+      const matched =
+        list.find((o) => o.packageType === selectedPkgRef.current) ??
+        (upgradingChallenge ? list.find((o) => o.packageType === '3 tháng') : undefined) ??
+        (pkg ? list.find((o) => o.packageType === pkg.packageType) : undefined) ??
+        list.find((o) => o.packageType === '1 tháng') ??
+        list[0]
+
+      if (!matched) return
+      if (matched.packageType !== selectedPkgRef.current) {
+        setSelectedPkgType(matched.packageType)
+        setEndDate(computeCatalogPackageEndDate(matched, startDateRef.current))
+      }
       setPayment((prev) =>
         prev.manualFinalOverride
           ? prev
-          : recalculatePaymentForPackageChange(prev, defaultPkgType, loaded)
+          : recalculatePaymentForPackageChange(prev, matched.packageType, loaded)
       )
     })
 
     return () => {
       active = false
     }
-  }, [open, member])
+  }, [open, member, refreshTrigger])
 
   useEffect(() => {
     if (!open) return
@@ -123,20 +168,22 @@ export function RenewPackageModal({
 
   if (!open || !member) return null
 
-  const activePreset = PACKAGE_PRESETS[presetIdx] ?? PACKAGE_PRESETS[0]
+  const activeOption =
+    activeOptions.find((o) => o.packageType === selectedPkgType) ?? activeOptions[0]
 
-  const handlePackageChange = (nextIdx: number): void => {
-    setPresetIdx(nextIdx)
-    const nextPreset = PACKAGE_PRESETS[nextIdx] ?? PACKAGE_PRESETS[0]
-    setEndDate(calculatePackageEndDate(nextPreset.packageType, startDate) ?? '')
+  const handlePackageChange = (nextPkgType: string): void => {
+    setSelectedPkgType(nextPkgType)
+    const nextOpt =
+      activeOptions.find((o) => o.packageType === nextPkgType) ?? activeOptions[0]
+    setEndDate(computeCatalogPackageEndDate(nextOpt, startDate))
     setPayment((prev) =>
-      recalculatePaymentForPackageChange(prev, nextPreset.packageType, prices)
+      recalculatePaymentForPackageChange(prev, nextOpt.packageType, prices)
     )
   }
 
   const handleStartDateChange = (nextStart: string): void => {
     setStartDate(nextStart)
-    setEndDate(calculatePackageEndDate(activePreset.packageType, nextStart) ?? '')
+    setEndDate(computeCatalogPackageEndDate(activeOption, nextStart))
   }
 
   const handleSubmit = async (e: React.FormEvent): Promise<void> => {
@@ -158,14 +205,15 @@ export function RenewPackageModal({
         memberId: member.id,
         previousPackageId: currentPkg?.id ?? null,
         replacePrevious: effectiveReplace && currentPkg?.status === 'Đang hoạt động',
-        packageType: activePreset.packageType,
-        isUnlimited: activePreset.isUnlimited,
-        totalSessions: activePreset.totalSessions,
+        packageType: activeOption.packageType,
+        isUnlimited: activeOption.isUnlimited,
+        totalSessions: activeOption.totalSessions,
         startDate,
         endDate: endDate || null,
         coachName: coachName || undefined,
         paymentMethod: mapPaymentMethodToPackageNote(payment.paymentMethod),
-        promoNote: promoNote.trim() || payment.note.trim() || undefined
+        promoNote: promoNote.trim() || payment.note.trim() || undefined,
+        packageCategory: activeOption.category
       })
 
       if (!res.success || !res.data) {
@@ -181,7 +229,7 @@ export function RenewPackageModal({
         shouldCreatePendingPaymentConfirmation({
           finalAmount: payment.finalAmount,
           isFreeTrial: payment.isFreeTrial,
-          packageName: activePreset.packageType
+          packageName: activeOption.packageType
         })
       ) {
         const payRes = await window.hwApi.createPaymentConfirmation({
@@ -191,7 +239,7 @@ export function RenewPackageModal({
           memberPhone: member.phone,
           sourceAction: actionMode,
           packageId: createdPkg.id,
-          packageName: activePreset.packageType,
+          packageName: activeOption.packageType,
           packageStartDate: startDate,
           packageEndDate: endDate || null,
           coachName: coachName || null,
@@ -317,13 +365,13 @@ export function RenewPackageModal({
                 Gói mới <span className="text-rose-500">*</span>
               </label>
               <select
-                value={presetIdx}
-                onChange={(e) => handlePackageChange(Number(e.target.value))}
+                value={activeOption.packageType}
+                onChange={(e) => handlePackageChange(e.target.value)}
                 className="hw-input text-xs font-semibold"
               >
-                {PACKAGE_PRESETS.map((p, idx) => (
-                  <option key={p.packageType} value={idx}>
-                    {p.label}
+                {activeOptions.map((opt) => (
+                  <option key={opt.packageType} value={opt.packageType}>
+                    {opt.label} — {formatRevenueVnd(opt.listedPrice)}
                   </option>
                 ))}
               </select>
@@ -344,7 +392,10 @@ export function RenewPackageModal({
 
             <div>
               <label className="mb-1 block font-semibold text-[#1E293B] dark:text-slate-300">
-                Ngày hết hạn {activePreset.category === 'sessions' ? '(tùy chọn)' : ''}
+                Ngày hết hạn{' '}
+                {!activeOption.isUnlimited && activeOption.defaultDurationDays === null
+                  ? '(tùy chọn)'
+                  : ''}
               </label>
               <input
                 type="date"
@@ -399,7 +450,7 @@ export function RenewPackageModal({
           </div>
 
           <PaymentCollectionSection
-            packageName={activePreset.packageType}
+            packageName={activeOption.packageType}
             sourceAction={actionMode}
             value={payment}
             onChange={setPayment}

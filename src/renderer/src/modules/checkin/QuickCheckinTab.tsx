@@ -33,6 +33,7 @@ import type {
   MemberWithActivePackage,
   UnifiedCheckinHistoryItem
 } from '@shared/types'
+import { ConfirmActionModal } from '@renderer/components/ConfirmActionModal'
 import { QuickCreateMemberModal } from './QuickCreateMemberModal'
 
 const MOD_KEY = getModifierKeyLabel()
@@ -155,6 +156,8 @@ export function QuickCheckinTab({
   const [loadingList, setLoadingList] = useState(false)
   const [listSearch, setListSearch] = useState('')
   const [busyItemId, setBusyItemId] = useState<string | null>(null)
+  const [confirmDeleteItem, setConfirmDeleteItem] =
+    useState<UnifiedCheckinHistoryItem | null>(null)
 
   useEffect(() => {
     if (prefillDate) setCheckinDate(prefillDate)
@@ -360,14 +363,9 @@ export function QuickCheckinTab({
     }
   }
 
-  const handleDeleteItem = async (item: UnifiedCheckinHistoryItem): Promise<void> => {
-    if (
-      !window.confirm(
-        `Xóa lượt check-in "${item.customerName}" (${formatYmdToDmy(item.checkinDate)} · ${item.timeSlot})?`
-      )
-    ) {
-      return
-    }
+  const handleConfirmDeleteItem = async (): Promise<void> => {
+    const item = confirmDeleteItem
+    if (!item) return
     setBusyItemId(item.id)
     try {
       const res =
@@ -379,6 +377,7 @@ export function QuickCheckinTab({
         return
       }
       setRecentItems((prev) => prev.filter((r) => !(r.id === item.id && r.kind === item.kind)))
+      setConfirmDeleteItem(null)
       onNotify('info', `Đã xóa check-in của ${item.customerName}`)
     } finally {
       setBusyItemId(null)
@@ -947,7 +946,7 @@ export function QuickCheckinTab({
                       <button
                         type="button"
                         disabled={isBusy}
-                        onClick={() => void handleDeleteItem(item)}
+                        onClick={() => setConfirmDeleteItem(item)}
                         title="Xóa check-in này"
                         className="rounded-lg p-1.5 text-slate-400 transition-colors hover:bg-rose-50 hover:text-rose-600 disabled:opacity-50 dark:hover:bg-rose-950/40"
                       >
@@ -965,6 +964,7 @@ export function QuickCheckinTab({
       <QuickCreateMemberModal
         open={createMemberOpen}
         coaches={coaches}
+        refreshTrigger={refreshTrigger}
         onClose={() => setCreateMemberOpen(false)}
         onCreated={(m, paymentInfo) => {
           setSelectedMember(m)
@@ -986,6 +986,20 @@ export function QuickCheckinTab({
             onNotify('success', `Đã thêm hội viên ${m.memberCode}`, m.fullName)
           }
         }}
+      />
+
+      <ConfirmActionModal
+        open={Boolean(confirmDeleteItem)}
+        title="Xác nhận xóa check-in?"
+        description={
+          confirmDeleteItem
+            ? `Xóa lượt check-in "${confirmDeleteItem.customerName}" (${formatYmdToDmy(confirmDeleteItem.checkinDate)} · ${confirmDeleteItem.timeSlot})?`
+            : ''
+        }
+        confirmLabel="Xóa check-in"
+        busy={Boolean(confirmDeleteItem && busyItemId === confirmDeleteItem.id)}
+        onCancel={() => setConfirmDeleteItem(null)}
+        onConfirm={handleConfirmDeleteItem}
       />
     </div>
   )

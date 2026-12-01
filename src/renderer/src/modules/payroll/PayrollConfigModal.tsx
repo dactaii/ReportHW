@@ -113,7 +113,7 @@ export function PayrollConfigModal({
               <input
                 type="number"
                 min={0}
-                step={1000}
+                step={1}
                 value={ot1Rate}
                 onChange={(e) => setOt1Rate(e.target.value)}
                 className="hw-input tabular-nums"
@@ -128,7 +128,7 @@ export function PayrollConfigModal({
               <input
                 type="number"
                 min={0}
-                step={1000}
+                step={1}
                 value={tc1Rate}
                 onChange={(e) => setTc1Rate(e.target.value)}
                 className="hw-input tabular-nums"
@@ -143,7 +143,7 @@ export function PayrollConfigModal({
               <input
                 type="number"
                 min={0}
-                step={1000}
+                step={1}
                 value={tc2Rate}
                 onChange={(e) => setTc2Rate(e.target.value)}
                 className="hw-input tabular-nums"

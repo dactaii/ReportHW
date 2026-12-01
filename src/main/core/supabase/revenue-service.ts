@@ -1,10 +1,13 @@
 import {
   filterActiveSelectableCoaches,
-  getDaysInMonth,
   getVnTodayDateString,
   PACKAGE_PRESETS,
   type ServiceType
 } from '@shared/checkin-constants'
+import {
+  classifyPackageStage,
+  computeDetailedFunnel
+} from '@shared/funnel-helpers'
 import {
   computeChallengePerformance,
   computeFunnelStats,
@@ -26,7 +29,11 @@ import type {
   CoachRecord,
   CreateRefundVoucherPayload,
   CreateRevenueOrderPayload,
+  LifecycleFromStage,
+  LifecycleSourceAction,
+  LifecycleStage,
   MarkRefundPaidPayload,
+  MemberLifecycleEventRecord,
   PackagePriceRecord,
   RefundVoucherRecord,
   RevenueExportScope,
@@ -43,18 +50,8 @@ import type { RollingLogger } from '../logger'
 import { checkInternetConnectivity } from '../network'
 import type { SupabaseAuthService } from './auth-service'
 import type { SupabaseClientManager } from './client-manager'
-
-interface RawPackagePriceRow {
-  id: string
-  package_type: string
-  service_type: string
-  listed_price: number | string
-  total_sessions: number | null
-  default_duration_days: number | null
-  is_active: boolean
-  display_order: number
-  updated_at: string
-}
+import { recordLifecycleEvent } from './lifecycle-service'
+import { mapCatalogPriceRow, type RawCatalogPriceRow } from './package-catalog-service'
 
 interface RawRevenueOrderRow {
   id: string
@@ -135,18 +132,55 @@ function toInt(v: number | string | null | undefined): number {
   return Number.isFinite(n) ? Math.round(n) : 0
 }
 
-function mapPackagePrice(row: RawPackagePriceRow): PackagePriceRecord {
+interface RawLifecycleEventRow {
+  id: string
+  member_id: string | null
+  member_name: string
+  member_phone: string | null
+  from_stage: string | null
+  to_stage: string
+  package_name: string
+  source_action: string
+  event_date: string
+  created_at: string
+}
+
+function mapPackagePrice(row: RawCatalogPriceRow): PackagePriceRecord {
+  return mapCatalogPriceRow(row)
+}
+
+function mapLifecycleEventRow(row: RawLifecycleEventRow): MemberLifecycleEventRecord {
+  const toStage: LifecycleStage =
+    row.to_stage === 'trial' || row.to_stage === 'challenge' ? row.to_stage : 'official'
+  const fromStage: LifecycleFromStage | null =
+    row.from_stage === 'none' ||
+    row.from_stage === 'trial' ||
+    row.from_stage === 'challenge' ||
+    row.from_stage === 'official'
+      ? row.from_stage
+      : null
+  const sourceAction: LifecycleSourceAction =
+    row.source_action === 'quick_add' ||
+    row.source_action === 'checkin' ||
+    row.source_action === 'register' ||
+    row.source_action === 'renew' ||
+    row.source_action === 'upgrade' ||
+    row.source_action === 'revenue_order' ||
+    row.source_action === 'backfill'
+      ? row.source_action
+      : 'backfill'
+
   return {
     id: String(row.id),
-    packageType: String(row.package_type),
-    serviceType: String(row.service_type || 'MEMBER'),
-    listedPrice: toInt(row.listed_price),
-    totalSessions: row.total_sessions !== null ? Number(row.total_sessions) : null,
-    defaultDurationDays:
-      row.default_duration_days !== null ? Number(row.default_duration_days) : null,
-    isActive: Boolean(row.is_active),
-    displayOrder: Number(row.display_order) || 0,
-    updatedAt: String(row.updated_at ?? new Date().toISOString())
+    memberId: row.member_id ? String(row.member_id) : null,
+    memberName: String(row.member_name ?? ''),
+    memberPhone: row.member_phone ? String(row.member_phone) : null,
+    fromStage,
+    toStage,
+    packageName: String(row.package_name ?? ''),
+    sourceAction,
+    eventDate: String(row.event_date),
+    createdAt: String(row.created_at ?? new Date().toISOString())
   }
 }
 
@@ -469,45 +503,53 @@ export class RevenueService {
     const { client } = guard
 
     const yearMonth = toYearMonth(rawYearMonth) || getVnTodayDateString().slice(0, 7)
-    const [yStr, mStr] = yearMonth.split('-')
-    const year = Number(yStr)
-    const month = Number(mStr)
-    const monthStart = `${yearMonth}-01`
-    const monthEnd = `${yearMonth}-${String(getDaysInMonth(year, month)).padStart(2, '0')}`
 
     try {
-      const [pricesRes, ordersRes, refundsRes, funnelRes, trialsRes, coachesRes] =
-        await Promise.all([
-          client
-            .from('package_prices')
-            .select('*')
-            .order('display_order', { ascending: true }),
-          client
-            .from('revenue_orders')
-            .select('*')
-            .order('payment_date', { ascending: false, nullsFirst: false })
-            .order('created_at', { ascending: false })
-            .limit(5000),
-          client
-            .from('refund_vouchers')
-            .select('*')
-            .order('voucher_code', { ascending: false })
-            .limit(2000),
-          client
-            .from('revenue_funnel_stats')
-            .select('*')
-            .eq('year_month', yearMonth)
-            .maybeSingle(),
-          client
-            .from('trial_checkins')
-            .select('id, status')
-            .gte('checkin_date', monthStart)
-            .lte('checkin_date', monthEnd),
-          client
-            .from('coaches')
-            .select('id, name, is_active, display_order')
-            .order('display_order', { ascending: true })
-        ])
+      const [
+        pricesRes,
+        ordersRes,
+        refundsRes,
+        funnelRes,
+        trialsRes,
+        lifecycleRes,
+        coachesRes
+      ] = await Promise.all([
+        client
+          .from('package_prices')
+          .select('*')
+          .order('display_order', { ascending: true }),
+        client
+          .from('revenue_orders')
+          .select('*')
+          .order('payment_date', { ascending: false, nullsFirst: false })
+          .order('created_at', { ascending: false })
+          .limit(5000),
+        client
+          .from('refund_vouchers')
+          .select('*')
+          .order('voucher_code', { ascending: false })
+          .limit(2000),
+        client
+          .from('revenue_funnel_stats')
+          .select('*')
+          .eq('year_month', yearMonth)
+          .maybeSingle(),
+        client
+          .from('trial_checkins')
+          .select('id, customer_name, phone, checkin_date, status, created_at')
+          .order('checkin_date', { ascending: true })
+          .limit(5000),
+        client
+          .from('member_lifecycle_events')
+          .select('*')
+          .order('event_date', { ascending: true })
+          .order('created_at', { ascending: true })
+          .limit(10000),
+        client
+          .from('coaches')
+          .select('id, name, is_active, display_order')
+          .order('display_order', { ascending: true })
+      ])
 
       if (pricesRes.error) {
         return { success: false, errorMessage: `Lỗi tải bảng giá: ${pricesRes.error.message}` }
@@ -519,7 +561,7 @@ export class RevenueService {
         return { success: false, errorMessage: `Lỗi tải phiếu chi hoàn tiền: ${refundsRes.error.message}` }
       }
 
-      const prices = ((pricesRes.data ?? []) as RawPackagePriceRow[]).map(mapPackagePrice)
+      const prices = ((pricesRes.data ?? []) as RawCatalogPriceRow[]).map(mapPackagePrice)
       const orders = ((ordersRes.data ?? []) as RawRevenueOrderRow[]).map(mapRevenueOrder)
       const refunds = ((refundsRes.data ?? []) as RawRefundVoucherRow[]).map(mapRefundVoucher)
       const coaches = filterActiveSelectableCoaches(
@@ -554,30 +596,78 @@ export class RevenueService {
 
       const installmentDebtOrders = orders.filter((o) => o.installment2Status === 'Chưa thu')
 
-      const trialRows = (trialsRes.data ?? []) as Array<{ id: string; status: string }>
-      const autoTrialCount = trialRows.filter((t) => t.status !== 'Không tới').length
+      const trialRows = (trialsRes.data ?? []) as Array<{
+        id: string
+        customer_name?: string
+        phone?: string | null
+        checkin_date?: string
+        status: string
+        created_at?: string
+      }>
+
+      let lifecycleEvents: MemberLifecycleEventRecord[] = []
+      if (!lifecycleRes.error && lifecycleRes.data && lifecycleRes.data.length > 0) {
+        lifecycleEvents = (lifecycleRes.data as RawLifecycleEventRow[]).map(mapLifecycleEventRow)
+      } else {
+        // Fallback synthesis before SQL backfill or if table is empty/not yet migrated
+        for (const t of trialRows) {
+          if (t.status === 'Không tới' || !t.checkin_date) continue
+          lifecycleEvents.push({
+            id: `synth-trial-${t.id}`,
+            memberId: null,
+            memberName: String(t.customer_name || 'Khách Trial'),
+            memberPhone: t.phone ? String(t.phone) : null,
+            fromStage: 'none',
+            toStage: 'trial',
+            packageName: 'Trial',
+            sourceAction: 'backfill',
+            eventDate: String(t.checkin_date),
+            createdAt: String(t.created_at ?? '')
+          })
+        }
+        for (const o of orders) {
+          const eventDate =
+            o.startDate ||
+            o.paymentDate ||
+            (toYearMonth(o.dataMonth) ? `${toYearMonth(o.dataMonth)}-01` : '')
+          if (!eventDate) continue
+          lifecycleEvents.push({
+            id: `synth-order-${o.id}`,
+            memberId: o.memberId,
+            memberName: o.memberName,
+            memberPhone: o.phone,
+            fromStage: null,
+            toStage: classifyPackageStage(o.packageType),
+            packageName: o.packageType,
+            sourceAction: 'backfill',
+            eventDate,
+            createdAt: o.createdAt
+          })
+        }
+      }
 
       const rawFunnel = funnelRes.data as RawFunnelRow | null
       const messLeadsCount = rawFunnel ? Number(rawFunnel.mess_leads_count) || 0 : 0
-      const trialOverride =
-        rawFunnel && rawFunnel.trial_override !== null
-          ? Number(rawFunnel.trial_override)
-          : null
-      const effectiveTrialCount = trialOverride !== null ? trialOverride : autoTrialCount
+      const detailedFunnel = computeDetailedFunnel({
+        yearMonth,
+        messLeadsCount,
+        allEvents: lifecycleEvents
+      })
 
       const funnelStats: RevenueFunnelRecord = {
         yearMonth,
         messLeadsCount,
-        trialOverride,
-        autoTrialCount,
+        trialOverride: null,
+        autoTrialCount: detailedFunnel.trialCount,
         notes: rawFunnel?.notes ? String(rawFunnel.notes) : null,
         updatedAt: rawFunnel?.updated_at ? String(rawFunnel.updated_at) : null,
         computed: computeFunnelStats(
           messLeadsCount,
-          effectiveTrialCount,
-          selectedMonthStats.challengeCount,
-          selectedMonthChallengeMetrics.upgradedToMemberCount
-        )
+          detailedFunnel.trialCount,
+          detailedFunnel.totalChallengeCount,
+          detailedFunnel.totalNewOfficialCount
+        ),
+        detailed: detailedFunnel
       }
 
       return {
@@ -740,8 +830,27 @@ export class RevenueService {
 
         const preset = PACKAGE_PRESETS.find((p) => p.packageType === packageType)
         const priceSeed = DEFAULT_PACKAGE_PRICES.find((p) => p.packageType === packageType)
-        const isUnlimited = preset ? preset.isUnlimited : priceSeed?.totalSessions === null
-        const totalSessions = preset ? preset.totalSessions : (priceSeed?.totalSessions ?? null)
+        let isUnlimited = preset ? preset.isUnlimited : priceSeed?.totalSessions === null
+        let totalSessions = preset ? preset.totalSessions : (priceSeed?.totalSessions ?? null)
+
+        if (!preset && !priceSeed) {
+          const { data: catalogRow } = await client
+            .from('package_prices')
+            .select('total_sessions, is_unlimited')
+            .eq('package_type', packageType)
+            .maybeSingle()
+          if (catalogRow) {
+            isUnlimited =
+              catalogRow.is_unlimited !== null && catalogRow.is_unlimited !== undefined
+                ? Boolean(catalogRow.is_unlimited)
+                : catalogRow.total_sessions === null
+            totalSessions = isUnlimited
+              ? null
+              : catalogRow.total_sessions !== null && catalogRow.total_sessions !== undefined
+                ? Number(catalogRow.total_sessions)
+                : null
+          }
+        }
 
         const { data: newPkg, error: pkgErr } = await client
           .from('member_packages')
@@ -847,6 +956,20 @@ export class RevenueService {
       if (order.challengePassed && order.challengeBack) {
         createdVoucher = await this.ensureAutoRefundVoucherForOrder(client, order)
       }
+
+      const eventDate =
+        order.startDate ||
+        order.paymentDate ||
+        (toYearMonth(order.dataMonth) ? `${toYearMonth(order.dataMonth)}-01` : getVnTodayDateString())
+      await recordLifecycleEvent(client, this.logger, {
+        memberId: order.memberId,
+        memberName: order.memberName,
+        memberPhone: order.phone,
+        packageName: order.packageType,
+        sourceAction: 'revenue_order',
+        eventDate,
+        excludePackageId: linkedPackageId
+      })
 
       this.logger.info(
         'RevenueService',
@@ -1238,7 +1361,7 @@ export class RevenueService {
         errorMessage: `Không thể cập nhật bảng giá gói tập: ${error?.message ?? 'unknown'}`
       }
     }
-    return { success: true, data: mapPackagePrice(data as RawPackagePriceRow) }
+    return { success: true, data: mapPackagePrice(data as RawCatalogPriceRow) }
   }
 
   async upsertFunnelStats(

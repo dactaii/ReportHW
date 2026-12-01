@@ -12,6 +12,7 @@ import {
 } from '@shared/checkin-constants'
 import { canImportLegacyCsv } from '@shared/rbac'
 import type { CoachRecord, UnifiedCheckinHistoryItem, UserRole } from '@shared/types'
+import { ConfirmActionModal } from '@renderer/components/ConfirmActionModal'
 
 export function CheckinHistoryTab({
   coaches,
@@ -36,6 +37,9 @@ export function CheckinHistoryTab({
 
   const [rows, setRows] = useState<UnifiedCheckinHistoryItem[]>([])
   const [loading, setLoading] = useState(false)
+  const [confirmDeleteItem, setConfirmDeleteItem] =
+    useState<UnifiedCheckinHistoryItem | null>(null)
+  const [deletingItem, setDeletingItem] = useState(false)
 
   const canImport = canImportLegacyCsv(userRole)
 
@@ -94,20 +98,25 @@ export function CheckinHistoryTab({
     onNotify('success', `Đã đổi trạng thái ${item.code} → ${nextStatus}`)
   }
 
-  const handleDelete = async (item: UnifiedCheckinHistoryItem): Promise<void> => {
-    if (!window.confirm(`Xóa lượt check-in ${item.code} (${item.customerName})?`)) {
-      return
+  const handleConfirmDelete = async (): Promise<void> => {
+    const item = confirmDeleteItem
+    if (!item) return
+    setDeletingItem(true)
+    try {
+      const res =
+        item.kind === 'member'
+          ? await window.hwApi.deleteMemberCheckin(item.id)
+          : await window.hwApi.deleteTrialCheckin(item.id)
+      if (!res.success) {
+        onNotify('error', 'Xóa thất bại', res.errorMessage)
+        return
+      }
+      setRows((prev) => prev.filter((r) => !(r.id === item.id && r.kind === item.kind)))
+      setConfirmDeleteItem(null)
+      onNotify('info', `Đã xóa ${item.code}`)
+    } finally {
+      setDeletingItem(false)
     }
-    const res =
-      item.kind === 'member'
-        ? await window.hwApi.deleteMemberCheckin(item.id)
-        : await window.hwApi.deleteTrialCheckin(item.id)
-    if (!res.success) {
-      onNotify('error', 'Xóa thất bại', res.errorMessage)
-      return
-    }
-    setRows((prev) => prev.filter((r) => !(r.id === item.id && r.kind === item.kind)))
-    onNotify('info', `Đã xóa ${item.code}`)
   }
 
   const handleExportCsv = async (): Promise<void> => {
@@ -338,7 +347,7 @@ export function CheckinHistoryTab({
                   <td className="px-2 py-2 text-center">
                     <button
                       type="button"
-                      onClick={() => void handleDelete(item)}
+                      onClick={() => setConfirmDeleteItem(item)}
                       title="Xóa bản ghi"
                       className="rounded-lg p-1.5 text-slate-400 hover:bg-rose-50 hover:text-rose-600 dark:hover:bg-rose-950/40"
                     >
@@ -351,6 +360,20 @@ export function CheckinHistoryTab({
           </table>
         )}
       </div>
+
+      <ConfirmActionModal
+        open={Boolean(confirmDeleteItem)}
+        title="Xác nhận xóa lượt check-in?"
+        description={
+          confirmDeleteItem
+            ? `Bạn chắc chắn muốn xóa lượt check-in ${confirmDeleteItem.code} (${confirmDeleteItem.customerName})?`
+            : ''
+        }
+        confirmLabel="Xóa bản ghi"
+        busy={deletingItem}
+        onCancel={() => setConfirmDeleteItem(null)}
+        onConfirm={handleConfirmDelete}
+      />
     </div>
   )
 }
