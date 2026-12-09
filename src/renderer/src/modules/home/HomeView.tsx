@@ -325,7 +325,7 @@ function HomeModuleCard({
           {pendingBadgeCount > 0 ? (
             <span className="inline-flex items-center gap-1.5 truncate rounded-full border border-rose-500/40 bg-rose-500/15 px-2.5 py-0.5 text-[11px] font-bold text-rose-600 dark:text-rose-300">
               <span className="h-1.5 w-1.5 animate-pulse rounded-full bg-rose-500" />
-              <span>{pendingBadgeCount} khoản chờ xác nhận thu</span>
+              <span>{pendingBadgeCount} yêu cầu chờ xác nhận thu/chi</span>
             </span>
           ) : (
             <span className="truncate rounded-md bg-slate-100 px-2 py-0.5 text-[11px] font-medium text-slate-600 dark:bg-slate-800 dark:text-slate-300">

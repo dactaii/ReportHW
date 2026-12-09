@@ -52,6 +52,7 @@ import type {
   RevenueRealtimeEvent,
   ScanProgressEvent,
   ScanRequest,
+  SubmitChallengeRefundPayload,
   SupabaseConnectionStatus,
   TogglePackageActivePayload,
   UnifiedCheckinHistoryItem,
@@ -193,6 +194,8 @@ const hwApi: HwDesktopApi & { getPathForFile: (file: File) => string } = {
   listCheckinHistory: (filters?: CheckinHistoryFilters) =>
     ipcRenderer.invoke('hw:checkin-history', filters),
   listRecentCheckins: (limit?: number) => ipcRenderer.invoke('hw:checkin-recent', limit),
+  listChallengeNotifications: () =>
+    ipcRenderer.invoke('hw:checkin-list-challenge-notifications'),
   exportCheckinsCsv: (rows: UnifiedCheckinHistoryItem[], defaultFilename?: string) =>
     ipcRenderer.invoke('hw:checkin-export-csv', rows, defaultFilename),
   exportMonthlyMatrixCsv: (matrix: MonthlyAttendanceMatrix, defaultFilename?: string) =>
@@ -416,6 +419,8 @@ const hwApi: HwDesktopApi & { getPathForFile: (file: File) => string } = {
     ipcRenderer.invoke('payment:confirm-request', payload),
   rejectPaymentRequest: (payload: RejectPaymentRequestPayload) =>
     ipcRenderer.invoke('payment:reject-request', payload),
+  submitChallengeRefundRequest: (payload: SubmitChallengeRefundPayload) =>
+    ipcRenderer.invoke('payment:submit-challenge-refund', payload),
 
   // Safe Package & Price Catalog Manager (v1.8.6)
   listPackageCatalog: (params?: { includeInactive?: boolean }) =>

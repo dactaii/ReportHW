@@ -392,15 +392,19 @@ export function RevenueView({
     try {
       const res = await window.hwApi.confirmPaymentRequest(payload)
       if (res.success && res.data) {
+        const isExpense =
+          res.data.direction === 'expense' || res.data.sourceAction === 'challenge_refund'
         onNotify(
           'success',
-          `Đã xác nhận thu ${formatRevenueVnd(res.data.finalAmount)} — tự động tạo phiếu thu ở Doanh thu & Chi và thu`,
+          isExpense
+            ? `Đã xác nhận chi hoàn cọc ${formatRevenueVnd(res.data.finalAmount)} — tự động ghi Doanh thu & Phiếu chi Chi và thu`
+            : `Đã xác nhận thu ${formatRevenueVnd(res.data.finalAmount)} — tự động tạo phiếu thu ở Doanh thu & Chi và thu`,
           `${res.data.memberName} · ${res.data.packageName}`
         )
         setConfirmPaymentTarget(null)
         await Promise.all([fetchOverview(true), fetchConfirmations(true)])
       } else {
-        onNotify('error', 'Xác nhận thu tiền thất bại', res.errorMessage)
+        onNotify('error', 'Xác nhận thu/chi tiền thất bại', res.errorMessage)
         await fetchConfirmations(true)
       }
     } finally {
@@ -415,10 +419,17 @@ export function RevenueView({
     try {
       const res = await window.hwApi.rejectPaymentRequest(payload)
       if (res.success && res.data) {
+        const isExpense =
+          res.data.direction === 'expense' || res.data.sourceAction === 'challenge_refund'
         onNotify(
           'info',
-          `Đã từ chối khoản thu của ${res.data.memberName}`,
-          res.data.rejectionReason ?? 'Không tạo phiếu Doanh thu hay Chi và thu.'
+          isExpense
+            ? `Đã từ chối yêu cầu hoàn cọc của ${res.data.memberName}`
+            : `Đã từ chối khoản thu của ${res.data.memberName}`,
+          res.data.rejectionReason ??
+            (isExpense
+              ? 'Đã mở khóa thông báo Challenge tại Check-in học viên.'
+              : 'Không tạo phiếu Doanh thu hay Chi và thu.')
         )
         setRejectPaymentTarget(null)
         await fetchConfirmations(true)
@@ -481,7 +492,7 @@ export function RevenueView({
             <SubTabButton
               active={activeTab === 'pending'}
               icon={CheckCircle2}
-              label="Chờ xác nhận thu tiền"
+              label="Chờ xác nhận thu/chi tiền"
               badge={pendingPaymentsCount > 0 ? pendingPaymentsCount : undefined}
               badgeTone="rose"
               onClick={() => setActiveTab('pending')}
@@ -570,7 +581,7 @@ export function RevenueView({
           <div className="flex items-center gap-2 text-rose-200">
             <AlertTriangle className="h-4 w-4 shrink-0 text-amber-400" />
             <span>
-              Đang có <strong className="text-white">{pendingPaymentsCount} khoản thu học phí</strong>{' '}
+              Đang có <strong className="text-white">{pendingPaymentsCount} yêu cầu chờ xác nhận thu/chi tiền</strong>{' '}
               từ Check-in / Học viên chờ Quản lý xác nhận để ghi nhận Doanh thu &amp; Chi và thu.
             </span>
           </div>

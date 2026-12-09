@@ -9,6 +9,11 @@ import {
   computeDetailedFunnel
 } from '@shared/funnel-helpers'
 import {
+  CHALLENGE_DEFAULT_TARGET_SESSIONS,
+  resolveChallengeEndDate
+} from '@shared/challenge-helpers'
+import { isChallengePackageType } from '@shared/member-helpers'
+import {
   computeChallengePerformance,
   computeFunnelStats,
   computeMonthlyRevenueStats,
@@ -852,6 +857,21 @@ export class RevenueService {
           }
         }
 
+        const effectiveStart = payload.startDate || payload.paymentDate || getVnTodayDateString()
+        const isChallengePkg = isChallengePackageType(packageType)
+        const effectiveEnd = isChallengePkg
+          ? resolveChallengeEndDate(effectiveStart, payload.endDate) || null
+          : payload.endDate || null
+        const challengeTarget = isChallengePkg
+          ? Math.max(1, Number(totalSessions ?? CHALLENGE_DEFAULT_TARGET_SESSIONS))
+          : CHALLENGE_DEFAULT_TARGET_SESSIONS
+        const todayUtc7 = getVnTodayDateString()
+        const initialChallengeStatus = isChallengePkg
+          ? effectiveEnd && todayUtc7 > effectiveEnd
+            ? 'failed'
+            : 'in_progress'
+          : null
+
         const { data: newPkg, error: pkgErr } = await client
           .from('member_packages')
           .insert({
@@ -859,14 +879,16 @@ export class RevenueService {
             service_type: 'MEMBER',
             package_type: packageType,
             is_unlimited: isUnlimited,
-            total_sessions: totalSessions,
+            total_sessions: isUnlimited ? null : totalSessions ?? (isChallengePkg ? challengeTarget : null),
             sessions_used: 0,
-            start_date: payload.startDate || payload.paymentDate || getVnTodayDateString(),
-            end_date: payload.endDate || null,
+            start_date: effectiveStart,
+            end_date: effectiveEnd,
             pause_days: Math.max(0, Math.round(Number(payload.pauseDays) || 0)),
-            status: 'Đang hoạt động',
+            status: initialChallengeStatus === 'failed' ? 'Hết hạn' : 'Đang hoạt động',
             coach_name: payload.coachName?.trim() || null,
-            notes: payload.notes?.trim() || `Đồng bộ từ Doanh thu (${payload.paymentMethod})`
+            notes: payload.notes?.trim() || `Đồng bộ từ Doanh thu (${payload.paymentMethod})`,
+            challenge_status: initialChallengeStatus,
+            challenge_target_sessions: challengeTarget
           })
           .select('id')
           .single()

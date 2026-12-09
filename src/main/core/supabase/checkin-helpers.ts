@@ -13,7 +13,14 @@ import {
   type TimeSlot
 } from '@shared/checkin-constants'
 import {
+  CHALLENGE_DEFAULT_TARGET_SESSIONS,
+  evaluateChallengeStatus,
+  normalizeChallengeResolution,
+  normalizeChallengeStatus
+} from '@shared/challenge-helpers'
+import {
   computeMemberStatus,
+  isChallengePackageType,
   resolvePrimaryPackage
 } from '@shared/member-helpers'
 import type {
@@ -43,6 +50,10 @@ export interface RawPackageRow {
   coach_name: string | null
   notes: string | null
   created_at?: string | null
+  challenge_status?: string | null
+  challenge_resolution?: string | null
+  challenge_completed_at?: string | null
+  challenge_target_sessions?: number | null
 }
 
 export function computePackageSummary(
@@ -77,6 +88,38 @@ export function computePackageSummary(
     todayYmd
   )
 
+  const isChallenge = isChallengePackageType(row.package_type)
+  const challengeTarget = Math.max(
+    1,
+    Number(row.challenge_target_sessions ?? totalSessions ?? CHALLENGE_DEFAULT_TARGET_SESSIONS)
+  )
+  const challengeResolution = normalizeChallengeResolution(row.challenge_resolution)
+  const dbChallengeStatus = normalizeChallengeStatus(row.challenge_status)
+  let challengeStatus = dbChallengeStatus
+  if (isChallenge) {
+    const evalChallenge = evaluateChallengeStatus({
+      isChallenge: true,
+      startDate: row.start_date,
+      endDate: row.end_date,
+      validSessions: sessionsUsed,
+      targetSessions: challengeTarget,
+      todayYmd,
+      currentResolution: challengeResolution
+    })
+    if (
+      challengeResolution === 'pending_refund' ||
+      challengeResolution === 'pending_renewal' ||
+      challengeResolution === 'renewed' ||
+      challengeResolution === 'refunded'
+    ) {
+      challengeStatus = 'passed'
+    } else if (evalChallenge.status === 'passed' || evalChallenge.status === 'failed') {
+      challengeStatus = evalChallenge.status
+    } else {
+      challengeStatus = dbChallengeStatus ?? evalChallenge.status
+    }
+  }
+
   return {
     id: row.id,
     memberId: row.member_id,
@@ -98,7 +141,16 @@ export function computePackageSummary(
     isPaused: computed.isPaused,
     isExpired: computed.isExpired,
     isExpiringSoon: computed.isExpiringSoon,
-    isLowSessions: computed.isLowSessions
+    isLowSessions: computed.isLowSessions,
+    ...(isChallenge
+      ? {
+          challengeStatus,
+          challengeResolution:
+            challengeStatus === 'passed' ? (challengeResolution ?? 'pending') : challengeResolution,
+          challengeCompletedAt: row.challenge_completed_at ?? null,
+          challengeTargetSessions: challengeTarget
+        }
+      : {})
   }
 }
 
@@ -167,6 +219,8 @@ export function buildWeeklyScheduleData(
         notes: item.notes,
         serviceType: item.serviceType,
         packageType: item.packageType,
+        isExtraSession: item.isExtraSession,
+        extraSessionReason: item.extraSessionReason,
         createdByName: item.createdByName
       })
       memberCount++

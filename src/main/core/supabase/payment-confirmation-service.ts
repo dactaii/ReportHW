@@ -1,15 +1,19 @@
 import { getVnTodayDateString } from '@shared/checkin-constants'
 import { buildFallbackPackagePriceRecords } from '@shared/package-catalog-helpers'
 import {
+  PAYMENT_CONFIRMATION_DIRECTIONS,
   PAYMENT_CONFIRMATION_METHODS,
   PAYMENT_CONFIRMATION_SOURCES,
   PAYMENT_CONFIRMATION_STATUSES,
   shouldCreatePendingPaymentConfirmation,
   validatePaymentCollection,
+  validatePositiveVndAmount,
+  type PaymentConfirmationDirection,
   type PaymentConfirmationMethod,
   type PaymentConfirmationSource,
   type PaymentConfirmationStatus
 } from '@shared/payment-confirmation-helpers'
+import { isChallengePackageType } from '@shared/member-helpers'
 import {
   canManagePaymentConfirmations,
   canSubmitPaymentConfirmation
@@ -21,7 +25,8 @@ import type {
   PackagePriceRecord,
   PaymentConfirmationRecord,
   RejectPaymentRequestPayload,
-  ServiceActionResult
+  ServiceActionResult,
+  SubmitChallengeRefundPayload
 } from '@shared/types'
 import type { RollingLogger } from '../logger'
 import { checkInternetConnectivity } from '../network'
@@ -31,12 +36,14 @@ import { mapCatalogPriceRow, type RawCatalogPriceRow } from './package-catalog-s
 
 export interface RawPaymentConfirmationRow {
   id: string
+  direction?: string | null
   member_id: string | null
   member_code: string | null
   member_name: string
   member_phone: string | null
   source_action: string
   package_id: string | null
+  member_package_id?: string | null
   package_name: string
   package_start_date: string | null
   package_end_date: string | null
@@ -46,6 +53,9 @@ export interface RawPaymentConfirmationRow {
   discount_reason: string | null
   final_amount: number | string
   payment_method: string
+  bank_name?: string | null
+  bank_account?: string | null
+  bank_account_holder?: string | null
   note: string | null
   status: string
   created_by: string | null
@@ -56,6 +66,7 @@ export interface RawPaymentConfirmationRow {
   confirmed_at: string | null
   rejection_reason: string | null
   revenue_record_id: string | null
+  refund_voucher_id?: string | null
   cashflow_record_id: string | null
   updated_at?: string | null
 }
@@ -64,6 +75,16 @@ function toInt(v: number | string | null | undefined): number {
   if (v === null || v === undefined) return 0
   const n = Number(v)
   return Number.isFinite(n) ? Math.round(n) : 0
+}
+
+function normalizeDirection(
+  raw?: string | null,
+  sourceAction?: string | null
+): PaymentConfirmationDirection {
+  if (raw && PAYMENT_CONFIRMATION_DIRECTIONS.includes(raw as PaymentConfirmationDirection)) {
+    return raw as PaymentConfirmationDirection
+  }
+  return sourceAction === 'challenge_refund' ? 'expense' : 'income'
 }
 
 function normalizeSourceAction(raw: string): PaymentConfirmationSource {
@@ -87,14 +108,17 @@ function normalizeStatus(raw: string): PaymentConfirmationStatus {
 export function mapPaymentConfirmationRow(
   row: RawPaymentConfirmationRow
 ): PaymentConfirmationRecord {
+  const sourceAction = normalizeSourceAction(String(row.source_action))
   return {
     id: String(row.id),
+    direction: normalizeDirection(row.direction, row.source_action),
     memberId: row.member_id ? String(row.member_id) : null,
     memberCode: row.member_code ? String(row.member_code) : null,
     memberName: String(row.member_name),
     memberPhone: row.member_phone ? String(row.member_phone) : null,
-    sourceAction: normalizeSourceAction(String(row.source_action)),
+    sourceAction,
     packageId: row.package_id ? String(row.package_id) : null,
+    memberPackageId: row.member_package_id ? String(row.member_package_id) : null,
     packageName: String(row.package_name),
     packageStartDate: row.package_start_date ? String(row.package_start_date) : null,
     packageEndDate: row.package_end_date ? String(row.package_end_date) : null,
@@ -104,6 +128,9 @@ export function mapPaymentConfirmationRow(
     discountReason: row.discount_reason ? String(row.discount_reason) : null,
     finalAmount: toInt(row.final_amount),
     paymentMethod: normalizePaymentMethod(String(row.payment_method)),
+    bankName: row.bank_name ? String(row.bank_name) : null,
+    bankAccount: row.bank_account ? String(row.bank_account) : null,
+    bankAccountHolder: row.bank_account_holder ? String(row.bank_account_holder) : null,
     note: row.note ? String(row.note) : null,
     status: normalizeStatus(String(row.status)),
     createdBy: row.created_by ? String(row.created_by) : null,
@@ -114,6 +141,7 @@ export function mapPaymentConfirmationRow(
     confirmedAt: row.confirmed_at ? String(row.confirmed_at) : null,
     rejectionReason: row.rejection_reason ? String(row.rejection_reason) : null,
     revenueRecordId: row.revenue_record_id ? String(row.revenue_record_id) : null,
+    refundVoucherId: row.refund_voucher_id ? String(row.refund_voucher_id) : null,
     cashflowRecordId: row.cashflow_record_id ? String(row.cashflow_record_id) : null,
     updatedAt: String(row.updated_at ?? row.created_at ?? new Date().toISOString())
   }
@@ -297,12 +325,14 @@ export class PaymentConfirmationService {
       const { data, error } = await client
         .from('payment_confirmations')
         .insert({
+          direction: 'income',
           member_id: payload.memberId ?? null,
           member_code: payload.memberCode?.trim() || null,
           member_name: memberName,
           member_phone: payload.memberPhone?.trim() || null,
           source_action: sourceAction,
           package_id: payload.packageId ?? null,
+          member_package_id: payload.memberPackageId ?? null,
           package_name: packageName,
           package_start_date: payload.packageStartDate || null,
           package_end_date: payload.packageEndDate || null,
@@ -331,10 +361,204 @@ export class PaymentConfirmationService {
         }
       }
 
+      if (payload.memberPackageId) {
+        await client
+          .from('member_packages')
+          .update({ challenge_resolution: 'pending_renewal' })
+          .eq('id', payload.memberPackageId)
+          .eq('challenge_status', 'passed')
+      }
+
       const mapped = mapPaymentConfirmationRow(data as RawPaymentConfirmationRow)
       this.logger.info(
         'PaymentConfirmations',
         `Đã gửi yêu cầu chờ xác nhận thu ${mapped.finalAmount.toLocaleString('vi-VN')} ₫ — ${mapped.memberName} (${mapped.packageName}).`
+      )
+      return { success: true, data: mapped }
+    } catch (err) {
+      const msg = err instanceof Error ? err.message : String(err)
+      return { success: false, errorMessage: msg }
+    }
+  }
+
+  async submitChallengeRefundRequest(
+    payload: SubmitChallengeRefundPayload
+  ): Promise<ServiceActionResult<PaymentConfirmationRecord>> {
+    const guard = await this.ensureAuthenticatedOnline()
+    if (!guard.ok) {
+      return { success: false, offline: guard.offline, errorMessage: guard.errorMessage }
+    }
+    const { user, client } = guard
+
+    if (!payload.memberPackageId || !payload.memberId) {
+      return {
+        success: false,
+        errorMessage: 'Thiếu thông tin gói Challenge hoặc học viên.'
+      }
+    }
+
+    const amountValidation = validatePositiveVndAmount(
+      payload.refundAmount,
+      'Số tiền hoàn cọc Challenge phải lớn hơn 0đ.'
+    )
+    if (!amountValidation.valid) {
+      return { success: false, errorMessage: amountValidation.error }
+    }
+    const refundAmount = amountValidation.amount
+
+    const paymentMethod = normalizePaymentMethod(payload.paymentMethod)
+    if (paymentMethod !== 'transfer' && paymentMethod !== 'cash') {
+      return {
+        success: false,
+        errorMessage: 'Hình thức hoàn tiền chỉ hỗ trợ Chuyển khoản hoặc Tiền mặt.'
+      }
+    }
+
+    try {
+      const { data: pkgRaw, error: pkgErr } = await client
+        .from('member_packages')
+        .select(
+          'id, member_id, package_type, total_sessions, sessions_used, start_date, end_date, challenge_status, challenge_resolution, challenge_target_sessions'
+        )
+        .eq('id', payload.memberPackageId)
+        .maybeSingle()
+
+      if (pkgErr || !pkgRaw) {
+        return {
+          success: false,
+          errorMessage: pkgErr?.message ?? 'Không tìm thấy gói Challenge cần hoàn tiền.'
+        }
+      }
+
+      const pkg = pkgRaw as {
+        id: string
+        member_id: string
+        package_type: string
+        total_sessions: number | null
+        sessions_used: number
+        start_date: string
+        end_date: string | null
+        challenge_status: string | null
+        challenge_resolution: string | null
+        challenge_target_sessions: number | null
+      }
+
+      const target = Math.max(
+        1,
+        Number(pkg.challenge_target_sessions ?? pkg.total_sessions ?? 7)
+      )
+      const isPassedChallenge =
+        pkg.challenge_status === 'passed' ||
+        (isChallengePackageType(pkg.package_type) && Number(pkg.sessions_used || 0) >= target)
+
+      if (!isPassedChallenge) {
+        return {
+          success: false,
+          errorMessage: 'Học viên chưa đạt đủ điều kiện TT thành công (7/7 buổi trong 14 ngày).'
+        }
+      }
+
+      if (pkg.challenge_resolution === 'pending_refund') {
+        return {
+          success: false,
+          errorMessage: 'Gói Challenge này đang chờ Admin duyệt hoàn tiền.'
+        }
+      }
+      if (pkg.challenge_resolution === 'pending_renewal') {
+        return {
+          success: false,
+          errorMessage: 'Gói Challenge này đang chờ Admin xác nhận thu gia hạn.'
+        }
+      }
+      if (pkg.challenge_resolution === 'refunded') {
+        return {
+          success: false,
+          errorMessage: 'Gói Challenge này đã được hoàn cọc trước đó.'
+        }
+      }
+      if (pkg.challenge_resolution === 'renewed') {
+        return {
+          success: false,
+          errorMessage: 'Học viên đã gia hạn / trừ cọc cho gói Challenge này.'
+        }
+      }
+
+      const { data: existingPending } = await client
+        .from('payment_confirmations')
+        .select('id')
+        .eq('member_package_id', payload.memberPackageId)
+        .eq('direction', 'expense')
+        .eq('status', 'pending')
+        .limit(1)
+
+      if (existingPending && existingPending.length > 0) {
+        return {
+          success: false,
+          errorMessage: 'Đã có yêu cầu hoàn tiền đang chờ Admin duyệt cho gói Challenge này.'
+        }
+      }
+
+      const memberName = payload.memberName.trim() || 'Học viên Challenge'
+      const packageName = payload.packageName.trim() || pkg.package_type
+
+      const { data, error } = await client
+        .from('payment_confirmations')
+        .insert({
+          direction: 'expense',
+          member_id: payload.memberId,
+          member_code: payload.memberCode?.trim() || null,
+          member_name: memberName,
+          member_phone: payload.memberPhone?.trim() || null,
+          source_action: 'challenge_refund',
+          package_id: payload.memberPackageId,
+          member_package_id: payload.memberPackageId,
+          package_name: packageName,
+          package_start_date: payload.packageStartDate || pkg.start_date || null,
+          package_end_date: payload.packageEndDate || pkg.end_date || null,
+          coach_name: null,
+          original_price: refundAmount,
+          discount_amount: 0,
+          discount_reason: 'Hoàn cọc Challenge đạt 7/7 buổi',
+          final_amount: refundAmount,
+          payment_method: paymentMethod,
+          bank_name: paymentMethod === 'transfer' ? payload.bankName?.trim() || null : null,
+          bank_account: paymentMethod === 'transfer' ? payload.bankAccount?.trim() || null : null,
+          bank_account_holder:
+            paymentMethod === 'transfer' ? payload.bankAccountHolder?.trim() || null : null,
+          note: payload.note?.trim() || null,
+          status: 'pending',
+          created_by: user.id,
+          created_by_name: user.fullName || user.email
+        })
+        .select('*')
+        .single()
+
+      if (error || !data) {
+        return {
+          success: false,
+          errorMessage: `Không thể gửi yêu cầu hoàn tiền: ${error?.message ?? 'unknown'}`
+        }
+      }
+
+      const { error: lockErr } = await client
+        .from('member_packages')
+        .update({
+          challenge_status: 'passed',
+          challenge_resolution: 'pending_refund'
+        })
+        .eq('id', payload.memberPackageId)
+
+      if (lockErr) {
+        this.logger.warn(
+          'PaymentConfirmations',
+          `Đã tạo phiếu hoàn tiền nhưng lỗi khóa trạng thái gói ${payload.memberPackageId}: ${lockErr.message}`
+        )
+      }
+
+      const mapped = mapPaymentConfirmationRow(data as RawPaymentConfirmationRow)
+      this.logger.info(
+        'PaymentConfirmations',
+        `Đã gửi yêu cầu hoàn cọc Challenge ${mapped.finalAmount.toLocaleString('vi-VN')} ₫ — ${mapped.memberName}.`
       )
       return { success: true, data: mapped }
     } catch (err) {
@@ -452,7 +676,9 @@ export class PaymentConfirmationService {
       const mapped = mapPaymentConfirmationRow(data as RawPaymentConfirmationRow)
       this.logger.info(
         'PaymentConfirmations',
-        `Admin đã xác nhận thu ${mapped.finalAmount.toLocaleString('vi-VN')} ₫ cho ${mapped.memberName} (${mapped.packageName}).`
+        mapped.direction === 'expense'
+          ? `Admin đã xác nhận chi hoàn cọc ${mapped.finalAmount.toLocaleString('vi-VN')} ₫ cho ${mapped.memberName} (${mapped.packageName}).`
+          : `Admin đã xác nhận thu ${mapped.finalAmount.toLocaleString('vi-VN')} ₫ cho ${mapped.memberName} (${mapped.packageName}).`
       )
       return { success: true, data: mapped }
     } catch (err) {
@@ -471,7 +697,7 @@ export class PaymentConfirmationService {
     const { client } = guard
 
     if (!payload.requestId) {
-      return { success: false, errorMessage: 'Thiếu mã yêu cầu thu tiền.' }
+      return { success: false, errorMessage: 'Thiếu mã yêu cầu thu/chi tiền.' }
     }
 
     try {
@@ -483,14 +709,16 @@ export class PaymentConfirmationService {
       if (error || !data) {
         return {
           success: false,
-          errorMessage: error?.message ?? 'Không thể từ chối yêu cầu thu tiền.'
+          errorMessage: error?.message ?? 'Không thể từ chối yêu cầu thu/chi tiền.'
         }
       }
 
       const mapped = mapPaymentConfirmationRow(data as RawPaymentConfirmationRow)
       this.logger.info(
         'PaymentConfirmations',
-        `Admin đã từ chối khoản thu ${mapped.memberName} (${mapped.packageName}).`
+        mapped.direction === 'expense'
+          ? `Admin đã từ chối yêu cầu hoàn cọc ${mapped.memberName} (${mapped.packageName}).`
+          : `Admin đã từ chối khoản thu ${mapped.memberName} (${mapped.packageName}).`
       )
       return { success: true, data: mapped }
     } catch (err) {

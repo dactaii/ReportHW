@@ -25,12 +25,24 @@ import type {
   FunnelDrilldownStage
 } from './funnel-helpers'
 import type {
+  PaymentConfirmationDirection,
   PaymentConfirmationMethod,
   PaymentConfirmationSource,
   PaymentConfirmationStatus
 } from './payment-confirmation-helpers'
+import type {
+  ChallengeEvaluation,
+  ChallengeResolution,
+  ChallengeStatus,
+  CheckinEligibilityWarning
+} from './challenge-helpers'
 
 export type {
+  ChallengeEvaluation,
+  ChallengeResolution,
+  ChallengeStatus,
+  CheckinEligibilityWarning,
+  PaymentConfirmationDirection,
   PaymentConfirmationMethod,
   PaymentConfirmationSource,
   PaymentConfirmationStatus
@@ -119,6 +131,11 @@ export interface MemberPackageSummary {
   isExpired: boolean
   isExpiringSoon: boolean
   isLowSessions: boolean
+  challengeStatus?: ChallengeStatus | null
+  challengeResolution?: ChallengeResolution | null
+  challengeCompletedAt?: string | null
+  challengeTargetSessions?: number
+  challengeCheckinsByDate?: Record<string, number>
 }
 
 export interface MemberPackageRecord {
@@ -136,6 +153,10 @@ export interface MemberPackageRecord {
   coachName: string | null
   notes: string | null
   createdAt: string
+  challengeStatus?: ChallengeStatus | null
+  challengeResolution?: ChallengeResolution | null
+  challengeCompletedAt?: string | null
+  challengeTargetSessions?: number
 }
 
 export interface MemberProfileRecord {
@@ -223,6 +244,8 @@ export interface RenewOrUpgradePackagePayload {
   paymentMethod?: PaymentMethod
   promoNote?: string
   packageCategory?: PackageCatalogCategory
+  sourceChallengePackageId?: string | null
+  resolveChallengeImmediately?: boolean
 }
 
 export interface PauseOrResumePackagePayload {
@@ -288,6 +311,8 @@ export interface MemberCheckinRecord {
   coachName: string
   status: MemberCheckinStatus
   notes: string | null
+  isExtraSession?: boolean
+  extraSessionReason?: string | null
   createdBy: string | null
   createdByName: string | null
   createdAt: string
@@ -320,6 +345,8 @@ export interface CreateMemberCheckinPayload {
   coachName: string
   status: MemberCheckinStatus
   notes?: string
+  isExtraSession?: boolean
+  extraSessionReason?: string
 }
 
 export interface UpdateMemberCheckinPayload {
@@ -375,6 +402,8 @@ export interface WeeklyScheduleItem {
   notes: string | null
   serviceType?: ServiceType | null
   packageType?: string | null
+  isExtraSession?: boolean
+  extraSessionReason?: string | null
   createdByName: string | null
 }
 
@@ -448,12 +477,20 @@ export interface UnifiedCheckinHistoryItem {
   coachName: string
   status: MemberCheckinStatus | TrialCheckinStatus
   notes: string | null
+  isExtraSession?: boolean
+  extraSessionReason?: string | null
   createdByName: string | null
   createdAt: string
 }
 
 export interface CheckinRealtimeEvent {
-  table: 'members' | 'member_packages' | 'member_checkins' | 'trial_checkins' | 'package_prices'
+  table:
+    | 'members'
+    | 'member_packages'
+    | 'member_checkins'
+    | 'trial_checkins'
+    | 'package_prices'
+    | 'payment_confirmations'
   eventType: string
   timestamp: string
 }
@@ -1284,12 +1321,14 @@ export interface RevenueCsvCommitResult {
 
 export interface PaymentConfirmationRecord {
   id: string
+  direction: PaymentConfirmationDirection
   memberId: string | null
   memberCode: string | null
   memberName: string
   memberPhone: string | null
   sourceAction: PaymentConfirmationSource
   packageId: string | null
+  memberPackageId: string | null
   packageName: string
   packageStartDate: string | null
   packageEndDate: string | null
@@ -1299,6 +1338,9 @@ export interface PaymentConfirmationRecord {
   discountReason: string | null
   finalAmount: number
   paymentMethod: PaymentConfirmationMethod
+  bankName: string | null
+  bankAccount: string | null
+  bankAccountHolder: string | null
   note: string | null
   status: PaymentConfirmationStatus
   createdBy: string | null
@@ -1309,6 +1351,7 @@ export interface PaymentConfirmationRecord {
   confirmedAt: string | null
   rejectionReason: string | null
   revenueRecordId: string | null
+  refundVoucherId: string | null
   cashflowRecordId: string | null
   updatedAt: string
 }
@@ -1320,6 +1363,7 @@ export interface CreatePaymentConfirmationPayload {
   memberPhone?: string | null
   sourceAction: PaymentConfirmationSource
   packageId?: string | null
+  memberPackageId?: string | null
   packageName: string
   packageStartDate?: string | null
   packageEndDate?: string | null
@@ -1331,6 +1375,40 @@ export interface CreatePaymentConfirmationPayload {
   paymentMethod: PaymentConfirmationMethod
   note?: string | null
   isFreeTrial?: boolean
+}
+
+export interface SubmitChallengeRefundPayload {
+  memberPackageId: string
+  memberId?: string | null
+  memberCode?: string | null
+  memberName: string
+  memberPhone?: string | null
+  packageName: string
+  packageStartDate?: string | null
+  packageEndDate?: string | null
+  refundAmount: number
+  paymentMethod: 'transfer' | 'cash'
+  bankName?: string | null
+  bankAccount?: string | null
+  bankAccountHolder?: string | null
+  note?: string | null
+}
+
+export interface ChallengeNotificationItem {
+  packageId: string
+  memberId: string
+  memberCode: string
+  memberName: string
+  memberPhone: string | null
+  packageType: string
+  startDate: string
+  endDate: string | null
+  validSessions: number
+  targetSessions: number
+  challengeStatus: ChallengeStatus
+  challengeResolution: ChallengeResolution
+  challengeCompletedAt: string | null
+  memberSummary: MemberSummaryItem
 }
 
 export interface ConfirmPaymentRequestPayload {
@@ -1350,11 +1428,13 @@ export interface PaymentConfirmationRealtimeEvent {
   eventType: string
   timestamp: string
   recordId?: string
+  direction?: PaymentConfirmationDirection
   status?: PaymentConfirmationStatus
   memberName?: string
   packageName?: string
   finalAmount?: number
   sourceAction?: PaymentConfirmationSource
+  memberPackageId?: string | null
   createdBy?: string | null
   createdByName?: string | null
 }
@@ -1959,6 +2039,12 @@ export interface HwDesktopApi {
   ): Promise<ServiceActionResult<PaymentConfirmationRecord>>
   rejectPaymentRequest(
     payload: RejectPaymentRequestPayload
+  ): Promise<ServiceActionResult<PaymentConfirmationRecord>>
+
+  // Challenge Lifecycle Notifications & Refund Submissions (v1.8.7)
+  listChallengeNotifications(): Promise<ServiceActionResult<ChallengeNotificationItem[]>>
+  submitChallengeRefundRequest(
+    payload: SubmitChallengeRefundPayload
   ): Promise<ServiceActionResult<PaymentConfirmationRecord>>
 
   // Safe Package & Price Catalog Manager (v1.8.6 — Snapshot-Isolated, Admin Write / Active Read)

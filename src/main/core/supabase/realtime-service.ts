@@ -4,6 +4,7 @@ import type {
   CheckinRealtimeEvent,
   InventoryRealtimeEvent,
   InventoryRealtimeTable,
+  PaymentConfirmationDirection,
   PaymentConfirmationRealtimeEvent,
   PaymentConfirmationSource,
   PaymentConfirmationStatus,
@@ -21,7 +22,8 @@ const WATCHED_CHECKIN_TABLES = [
   'trial_checkins',
   'members',
   'member_packages',
-  'package_prices'
+  'package_prices',
+  'payment_confirmations'
 ] as const
 
 const WATCHED_INVENTORY_TABLES: readonly InventoryRealtimeTable[] = [
@@ -334,7 +336,11 @@ export class SupabaseRealtimeService {
             eventType: payload.eventType ?? 'UPDATE',
             timestamp: new Date().toISOString(),
             recordId: row?.id ? String(row.id) : undefined,
+            direction: row?.direction
+              ? (String(row.direction) as PaymentConfirmationDirection)
+              : undefined,
             status: row?.status ? (String(row.status) as PaymentConfirmationStatus) : undefined,
+            memberPackageId: row?.member_package_id ? String(row.member_package_id) : null,
             memberName: row?.member_name ? String(row.member_name) : undefined,
             packageName: row?.package_name ? String(row.package_name) : undefined,
             finalAmount:

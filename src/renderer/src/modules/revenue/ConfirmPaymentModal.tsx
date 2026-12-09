@@ -1,10 +1,13 @@
 import { useEffect, useState } from 'react'
-import { AlertCircle, CheckCircle2, Loader2, X } from 'lucide-react'
+import { AlertCircle, Building2, Check, CheckCircle2, Copy, Loader2, X } from 'lucide-react'
 import { getVnTodayDateString } from '@shared/checkin-constants'
 import {
+  buildBankDetailsSummary,
   buildCashflowIncomeDescription,
+  buildCashflowRefundDescription,
   getSourceActionLabel,
   PAYMENT_METHOD_OPTIONS,
+  REFUND_PAYMENT_METHOD_OPTIONS,
   validatePositiveVndAmount,
   type PaymentConfirmationMethod
 } from '@shared/payment-confirmation-helpers'
@@ -30,6 +33,7 @@ export function ConfirmPaymentModal({
   const [transactionDate, setTransactionDate] = useState(getVnTodayDateString())
   const [note, setNote] = useState('')
   const [error, setError] = useState<string | null>(null)
+  const [copiedBank, setCopiedBank] = useState(false)
 
   useEffect(() => {
     if (!item) return
@@ -38,6 +42,7 @@ export function ConfirmPaymentModal({
     setTransactionDate(getVnTodayDateString())
     setNote(item.note ?? '')
     setError(null)
+    setCopiedBank(false)
   }, [item])
 
   useEffect(() => {
@@ -51,19 +56,24 @@ export function ConfirmPaymentModal({
 
   if (!item) return null
 
+  const isExpense = item.direction === 'expense' || item.sourceAction === 'challenge_refund'
   const parsedAmount = Math.round(Number(finalAmountInput) || 0)
-  const cashflowPreviewDesc = buildCashflowIncomeDescription(
-    item.memberName,
-    item.packageName,
-    item.sourceAction
-  )
+  const cashflowPreviewDesc = isExpense
+    ? buildCashflowRefundDescription(item.memberName, item.packageName)
+    : buildCashflowIncomeDescription(item.memberName, item.packageName, item.sourceAction)
+  const bankSummary = isExpense
+    ? buildBankDetailsSummary(item.bankName, item.bankAccount, item.bankAccountHolder)
+    : null
+  const methodOptions = isExpense ? REFUND_PAYMENT_METHOD_OPTIONS : PAYMENT_METHOD_OPTIONS
 
   const handleSubmit = async (e: React.FormEvent): Promise<void> => {
     e.preventDefault()
     setError(null)
     const validation = validatePositiveVndAmount(
       finalAmountInput,
-      'Số tiền thực thu phải lớn hơn 0 đ'
+      isExpense
+        ? 'Số tiền hoàn chi phải lớn hơn 0 đ'
+        : 'Số tiền thực thu phải lớn hơn 0 đ'
     )
     if (!validation.valid) {
       setError(validation.error)
@@ -88,13 +98,17 @@ export function ConfirmPaymentModal({
       <div className="w-full max-w-lg overflow-hidden rounded-2xl border border-[#E6ECF5] bg-white shadow-2xl dark:border-slate-700 dark:bg-slate-900">
         <div className="flex items-center justify-between border-b border-[#EEF2F7] px-5 py-3.5 dark:border-slate-800">
           <div className="flex items-center gap-2">
-            <CheckCircle2 className="h-4 w-4 text-emerald-500" />
+            <CheckCircle2
+              className={`h-4 w-4 ${isExpense ? 'text-amber-400' : 'text-emerald-500'}`}
+            />
             <div>
               <h2 className="text-sm font-bold text-[#1E293B] dark:text-slate-100">
-                Xác nhận đã thu tiền học phí
+                {isExpense ? 'Xác nhận đã chi hoàn cọc' : 'Xác nhận đã thu tiền học phí'}
               </h2>
               <p className="text-[11.5px] text-[#64748B] dark:text-slate-400">
-                Tự động đồng bộ tạo phiếu thu ở Doanh thu &amp; Chi và thu
+                {isExpense
+                  ? 'Tự động ghi nhận hoàn tiền ở Doanh thu & Phiếu chi ở Chi và thu'
+                  : 'Tự động đồng bộ tạo phiếu thu ở Doanh thu & Chi và thu'}
               </p>
             </div>
           </div>
@@ -110,7 +124,13 @@ export function ConfirmPaymentModal({
 
         <form onSubmit={(e) => void handleSubmit(e)} className="space-y-3.5 p-5 text-xs">
           {/* Request Summary Card */}
-          <div className="rounded-xl border border-emerald-200 bg-emerald-50/70 p-3 dark:border-emerald-900/60 dark:bg-emerald-950/30">
+          <div
+            className={`rounded-xl border p-3 ${
+              isExpense
+                ? 'border-rose-900/60 bg-rose-950/30'
+                : 'border-emerald-200 bg-emerald-50/70 dark:border-emerald-900/60 dark:bg-emerald-950/30'
+            }`}
+          >
             <div className="flex flex-wrap items-center justify-between gap-2">
               <div>
                 <span className="font-bold text-[#1E293B] dark:text-slate-100">
@@ -127,7 +147,13 @@ export function ConfirmPaymentModal({
                   </span>
                 )}
               </div>
-              <span className="rounded-full bg-sky-100 px-2 py-0.5 text-[10.5px] font-bold text-sky-700 dark:bg-sky-950/70 dark:text-sky-300">
+              <span
+                className={`rounded-full px-2 py-0.5 text-[10.5px] font-bold ${
+                  isExpense
+                    ? 'bg-rose-950/80 text-rose-300 border border-rose-700/60'
+                    : 'bg-sky-100 text-sky-700 dark:bg-sky-950/70 dark:text-sky-300'
+                }`}
+              >
                 {getSourceActionLabel(item.sourceAction)}
               </span>
             </div>
@@ -135,21 +161,57 @@ export function ConfirmPaymentModal({
               <span>
                 Gói: <strong>{item.packageName}</strong>
               </span>
-              <span>Niêm yết: {formatRevenueVnd(item.originalPrice)}</span>
-              {item.discountAmount > 0 && (
+              {!isExpense && <span>Niêm yết: {formatRevenueVnd(item.originalPrice)}</span>}
+              {!isExpense && item.discountAmount > 0 && (
                 <span className="font-semibold text-amber-600 dark:text-amber-300">
                   Giảm trừ: -{formatRevenueVnd(item.discountAmount)}
                   {item.discountReason ? ` (${item.discountReason})` : ''}
                 </span>
               )}
             </div>
+            {isExpense && bankSummary && (
+              <div className="mt-2 flex flex-wrap items-center justify-between gap-2 rounded-lg border border-slate-700/70 bg-slate-950/70 px-2.5 py-1.5 text-[11.5px] text-slate-200">
+                <span className="inline-flex items-center gap-1.5">
+                  <Building2 className="h-3.5 w-3.5 text-sky-400" />
+                  <span>{bankSummary}</span>
+                </span>
+                {item.bankAccount && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      void navigator.clipboard?.writeText(item.bankAccount!.trim())
+                      setCopiedBank(true)
+                      setTimeout(() => setCopiedBank(false), 1800)
+                    }}
+                    className="inline-flex items-center gap-1 rounded border border-slate-700 bg-slate-800 px-2 py-0.5 text-[11px] font-semibold text-sky-300 hover:bg-slate-700"
+                  >
+                    {copiedBank ? (
+                      <>
+                        <Check className="h-3 w-3 text-emerald-400" />
+                        <span>Đã chép</span>
+                      </>
+                    ) : (
+                      <>
+                        <Copy className="h-3 w-3" />
+                        <span>Sao chép STK</span>
+                      </>
+                    )}
+                  </button>
+                )}
+              </div>
+            )}
           </div>
 
           <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
             <div>
               <label className="mb-1 flex items-center justify-between font-semibold text-[#475569] dark:text-slate-300">
-                <span>Số tiền thực thu (*)</span>
-                <span className="font-mono text-emerald-600 dark:text-emerald-400">
+                <span>{isExpense ? 'Số tiền thực chi (*)' : 'Số tiền thực thu (*)'}</span>
+                <span
+                  className={`font-mono ${
+                    isExpense ? 'text-rose-400' : 'text-emerald-600 dark:text-emerald-400'
+                  }`}
+                >
+                  {isExpense ? '-' : ''}
                   {formatRevenueVnd(parsedAmount)}
                 </span>
               </label>
@@ -164,13 +226,17 @@ export function ConfirmPaymentModal({
                   if (error) setError(null)
                 }}
                 onFocus={(e) => e.target.select()}
-                className="hw-input border-emerald-400 py-1.5 font-mono text-xs font-extrabold text-emerald-700 tabular-nums dark:border-emerald-700 dark:text-emerald-300"
+                className={`hw-input py-1.5 font-mono text-xs font-extrabold tabular-nums ${
+                  isExpense
+                    ? 'border-rose-700 text-rose-300'
+                    : 'border-emerald-400 text-emerald-700 dark:border-emerald-700 dark:text-emerald-300'
+                }`}
               />
             </div>
 
             <div>
               <label className="mb-1 block font-semibold text-[#475569] dark:text-slate-300">
-                Ngày ghi nhận thu (*)
+                {isExpense ? 'Ngày chi tiền (*)' : 'Ngày ghi nhận thu (*)'}
               </label>
               <input
                 type="date"
@@ -184,10 +250,10 @@ export function ConfirmPaymentModal({
 
           <div>
             <label className="mb-1 block font-semibold text-[#475569] dark:text-slate-300">
-              Phương thức thanh toán
+              {isExpense ? 'Hình thức hoàn tiền' : 'Phương thức thanh toán'}
             </label>
-            <div className="grid grid-cols-2 gap-1.5 sm:grid-cols-4">
-              {PAYMENT_METHOD_OPTIONS.map((opt) => (
+            <div className={`grid grid-cols-2 gap-1.5 ${isExpense ? '' : 'sm:grid-cols-4'}`}>
+              {methodOptions.map((opt) => (
                 <button
                   key={opt.value}
                   type="button"
@@ -220,21 +286,43 @@ export function ConfirmPaymentModal({
           {/* Dual Sync Preview */}
           <div className="space-y-1 rounded-xl border border-slate-200 bg-slate-50 px-3 py-2.5 text-[11.5px] dark:border-slate-800 dark:bg-slate-950/70">
             <p className="font-bold text-[#1E293B] dark:text-slate-200">
-              Hệ thống sẽ tự động tạo đồng bộ 2 phiếu thu:
+              {isExpense
+                ? 'Hệ thống sẽ tự động ghi nhận đồng bộ 2 bản ghi:'
+                : 'Hệ thống sẽ tự động tạo đồng bộ 2 phiếu thu:'}
             </p>
-            <p className="text-[#475569] dark:text-slate-400">
-              1. <strong>Doanh thu:</strong> Đơn gói <strong>{item.packageName}</strong> ·{' '}
-              <span className="font-mono font-bold text-emerald-500">
-                {formatRevenueVnd(parsedAmount)}
-              </span>
-            </p>
-            <p className="text-[#475569] dark:text-slate-400">
-              2. <strong>Chi và thu:</strong>{' '}
-              <span className="text-slate-200">{cashflowPreviewDesc}</span> ·{' '}
-              <span className="font-mono font-bold text-emerald-500">
-                +{formatRevenueVnd(parsedAmount)}
-              </span>
-            </p>
+            {isExpense ? (
+              <>
+                <p className="text-[#475569] dark:text-slate-400">
+                  1. <strong>Doanh thu:</strong> Ghi nhận Hoàn tiền mặt Challenge ·{' '}
+                  <span className="font-mono font-bold text-rose-400">
+                    -{formatRevenueVnd(parsedAmount)}
+                  </span>
+                </p>
+                <p className="text-[#475569] dark:text-slate-400">
+                  2. <strong>Chi và thu:</strong> Phiếu chi{' '}
+                  <span className="text-slate-200">{cashflowPreviewDesc}</span> ·{' '}
+                  <span className="font-mono font-bold text-rose-400">
+                    -{formatRevenueVnd(parsedAmount)}
+                  </span>
+                </p>
+              </>
+            ) : (
+              <>
+                <p className="text-[#475569] dark:text-slate-400">
+                  1. <strong>Doanh thu:</strong> Đơn gói <strong>{item.packageName}</strong> ·{' '}
+                  <span className="font-mono font-bold text-emerald-500">
+                    {formatRevenueVnd(parsedAmount)}
+                  </span>
+                </p>
+                <p className="text-[#475569] dark:text-slate-400">
+                  2. <strong>Chi và thu:</strong>{' '}
+                  <span className="text-slate-200">{cashflowPreviewDesc}</span> ·{' '}
+                  <span className="font-mono font-bold text-emerald-500">
+                    +{formatRevenueVnd(parsedAmount)}
+                  </span>
+                </p>
+              </>
+            )}
           </div>
 
           {error && (
@@ -256,7 +344,11 @@ export function ConfirmPaymentModal({
             <button
               type="submit"
               disabled={saving}
-              className="hw-btn-emerald text-xs"
+              className={
+                isExpense
+                  ? 'inline-flex items-center gap-1.5 rounded-xl bg-amber-500 px-3.5 py-2 text-xs font-bold text-slate-950 transition-colors hover:bg-amber-400 disabled:opacity-60'
+                  : 'hw-btn-emerald text-xs'
+              }
             >
               {saving ? (
                 <>
@@ -266,7 +358,7 @@ export function ConfirmPaymentModal({
               ) : (
                 <>
                   <CheckCircle2 className="h-3.5 w-3.5" />
-                  <span>Xác nhận đã thu</span>
+                  <span>{isExpense ? 'Xác nhận đã chi hoàn cọc' : 'Xác nhận đã thu'}</span>
                 </>
               )}
             </button>

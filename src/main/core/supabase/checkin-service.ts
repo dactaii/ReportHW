@@ -7,16 +7,35 @@ import {
   getVnTodayDateString,
   normalizeArrivalTime,
   type MemberCheckinStatus,
+  type PackageStatus,
   type ServiceType,
   type TimeSlot,
   type TrialCheckinStatus
 } from '@shared/checkin-constants'
+import {
+  buildChallengeValidDateCounts,
+  CHALLENGE_DEFAULT_TARGET_SESSIONS,
+  countValidChallengeSessions,
+  evaluateChallengeStatus,
+  isPendingChallengeNotification,
+  normalizeChallengeResolution,
+  normalizeChallengeStatus,
+  resolveChallengeEndDate,
+  type ChallengeCheckinLike
+} from '@shared/challenge-helpers'
+import {
+  computeMemberStatus,
+  isChallengePackageType
+} from '@shared/member-helpers'
 import type {
+  ChallengeNotificationItem,
   CheckinHistoryFilters,
   CoachRecord,
   CreateMemberCheckinPayload,
   CreateTrialCheckinPayload,
   MemberCheckinRecord,
+  MemberPackageRecord,
+  MemberSummaryItem,
   MemberWithActivePackage,
   MonthlyAttendanceMatrix,
   QuickCreateMemberPayload,
@@ -32,6 +51,10 @@ import type { RollingLogger } from '../logger'
 import { checkInternetConnectivity } from '../network'
 import type { SupabaseAuthService } from './auth-service'
 import {
+  recalculateChallengePackageStatus,
+  syncExpiredChallengePackages
+} from './challenge-sync'
+import {
   buildMonthlyAttendanceMatrix,
   buildWeeklyScheduleData,
   mergeAndSortRecentCheckins,
@@ -44,6 +67,12 @@ import {
   recordLifecycleEvent,
   removeTrialLifecycleEventIfCancelled
 } from './lifecycle-service'
+
+const PKG_SELECT_WITH_CHALLENGE =
+  'id, member_id, service_type, package_type, is_unlimited, total_sessions, sessions_used, start_date, end_date, pause_days, status, coach_name, notes, created_at, challenge_status, challenge_resolution, challenge_completed_at, challenge_target_sessions'
+
+const MEMBER_CHECKIN_SELECT =
+  'id, checkin_code, member_id, package_id, checkin_date, time_slot, arrival_time, service_content, coach_name, status, notes, is_extra_session, extra_session_reason, created_by, created_by_name, created_at, members(member_code, full_name, phone), member_packages(service_type, package_type)'
 
 interface RawMemberRow {
   id: string
@@ -59,15 +88,19 @@ export class CheckinService {
   private readonly clientManager: SupabaseClientManager
   private readonly authService: SupabaseAuthService
   private readonly logger: RollingLogger
+  private readonly checkOnline: () => Promise<{ online: boolean; errorMessage?: string }>
 
   constructor(options: {
     clientManager: SupabaseClientManager
     authService: SupabaseAuthService
     logger: RollingLogger
+    checkOnline?: () => Promise<{ online: boolean; errorMessage?: string }>
   }) {
     this.clientManager = options.clientManager
     this.authService = options.authService
     this.logger = options.logger
+    this.checkOnline =
+      options.checkOnline ?? (() => checkInternetConnectivity({ timeoutMs: 3000 }))
   }
 
   private async ensureOnlineAndAuthed(): Promise<
@@ -76,12 +109,13 @@ export class CheckinService {
     if (!this.authService.getCurrentUser()) {
       return { ok: false, errorMessage: 'Vui lòng đăng nhập trước khi thao tác dữ liệu.' }
     }
-    const net = await checkInternetConnectivity({ timeoutMs: 3000 })
+    const net = await this.checkOnline()
     if (!net.online) {
       return {
         ok: false,
         offline: true,
-        errorMessage: 'Không có kết nối Internet. Vui lòng kiểm tra mạng và thử lại.'
+        errorMessage:
+          net.errorMessage ?? 'Không có kết nối Internet. Vui lòng kiểm tra mạng và thử lại.'
       }
     }
     return { ok: true }
@@ -140,11 +174,14 @@ export class CheckinService {
     try {
       const client = this.clientManager.getClient()
       const clean = query.trim()
+      const todayYmd = getVnTodayDateString()
+
+      await syncExpiredChallengePackages(client, this.logger, todayYmd)
 
       let req = client
         .from('members')
         .select(
-          'id, member_code, full_name, phone, dob, notes, member_packages(id, member_id, service_type, package_type, is_unlimited, total_sessions, sessions_used, start_date, end_date, pause_days, status, coach_name, notes, created_at)'
+          `id, member_code, full_name, phone, dob, notes, member_packages(${PKG_SELECT_WITH_CHALLENGE})`
         )
         .order('member_code', { ascending: true })
         .limit(40)
@@ -163,7 +200,6 @@ export class CheckinService {
         return { success: false, errorMessage: error.message }
       }
 
-      const todayYmd = getVnTodayDateString()
       const rows = (data ?? []) as unknown as RawMemberRow[]
       const mapped: MemberWithActivePackage[] = rows.map((m) => ({
         id: m.id,
@@ -174,6 +210,73 @@ export class CheckinService {
         notes: m.notes,
         activePackage: selectActivePackage(m.member_packages ?? [], todayYmd)
       }))
+
+      const challengePkgIds = mapped
+        .map((m) => m.activePackage)
+        .filter((pkg): pkg is NonNullable<typeof pkg> =>
+          Boolean(pkg && isChallengePackageType(pkg.packageType))
+        )
+        .map((pkg) => pkg.id)
+
+      if (challengePkgIds.length > 0) {
+        const { data: checkinsData } = await client
+          .from('member_checkins')
+          .select('package_id, checkin_date, status, is_extra_session')
+          .in('package_id', challengePkgIds)
+
+        if (checkinsData) {
+          const checkinsByPkg = new Map<string, ChallengeCheckinLike[]>()
+          for (const raw of checkinsData) {
+            const r = raw as Record<string, unknown>
+            const pkgId = String(r.package_id ?? '')
+            if (!pkgId) continue
+            const list = checkinsByPkg.get(pkgId) ?? []
+            list.push({
+              checkinDate: String(r.checkin_date ?? ''),
+              status: String(r.status ?? ''),
+              isExtraSession: Boolean(r.is_extra_session)
+            })
+            checkinsByPkg.set(pkgId, list)
+          }
+
+          for (const m of mapped) {
+            const pkg = m.activePackage
+            if (!pkg || !isChallengePackageType(pkg.packageType)) continue
+            const pkgCheckins = checkinsByPkg.get(pkg.id) ?? []
+            const effectiveEnd = resolveChallengeEndDate(pkg.startDate, pkg.endDate)
+            const dateCounts = buildChallengeValidDateCounts(pkgCheckins, pkg.startDate, effectiveEnd)
+            const validSessions = countValidChallengeSessions(
+              pkgCheckins,
+              pkg.startDate,
+              effectiveEnd
+            )
+            const evalRes = evaluateChallengeStatus({
+              isChallenge: true,
+              startDate: pkg.startDate,
+              endDate: effectiveEnd,
+              validSessions,
+              targetSessions: pkg.challengeTargetSessions ?? pkg.totalSessions ?? 7,
+              todayYmd,
+              currentResolution: pkg.challengeResolution,
+              todaySessionsCount: dateCounts[todayYmd] ?? 0
+            })
+            pkg.sessionsUsed = validSessions
+            pkg.remainingSessions =
+              pkg.totalSessions != null ? Math.max(0, pkg.totalSessions - validSessions) : null
+            pkg.challengeCheckinsByDate = dateCounts
+            if (
+              pkg.challengeResolution === 'pending_refund' ||
+              pkg.challengeResolution === 'pending_renewal' ||
+              pkg.challengeResolution === 'renewed' ||
+              pkg.challengeResolution === 'refunded'
+            ) {
+              pkg.challengeStatus = 'passed'
+            } else {
+              pkg.challengeStatus = evalRes.status
+            }
+          }
+        }
+      }
 
       return { success: true, data: mapped }
     } catch (err) {
@@ -220,25 +323,38 @@ export class CheckinService {
         }
       }
 
+      const packageType = payload.packageType.trim() || '1 tháng'
+      const startDate = payload.startDate || getVnTodayDateString()
+      const isChallenge =
+        payload.packageCategory === 'challenge' || isChallengePackageType(packageType)
+      const resolvedEndDate = isChallenge
+        ? resolveChallengeEndDate(startDate, payload.endDate)
+        : payload.endDate?.trim() || null
+      const resolvedTotalSessions = payload.isUnlimited
+        ? null
+        : payload.totalSessions ?? (isChallenge ? CHALLENGE_DEFAULT_TARGET_SESSIONS : 12)
+
       const { data: pkgRow, error: pkgErr } = await client
         .from('member_packages')
         .insert({
           member_id: memberRow.id,
           service_type: payload.serviceType,
-          package_type: payload.packageType.trim() || '1 tháng',
+          package_type: packageType,
           is_unlimited: payload.isUnlimited,
-          total_sessions: payload.isUnlimited ? null : payload.totalSessions ?? 12,
+          total_sessions: resolvedTotalSessions,
           sessions_used: 0,
-          start_date: payload.startDate || getVnTodayDateString(),
-          end_date: payload.endDate?.trim() || null,
+          start_date: startDate,
+          end_date: resolvedEndDate,
           pause_days: 0,
           status: 'Đang hoạt động',
           coach_name: payload.coachName?.trim() || null,
-          notes: payload.packageNotes?.trim() || null
+          notes: payload.packageNotes?.trim() || null,
+          challenge_status: isChallenge ? 'in_progress' : null,
+          challenge_target_sessions: isChallenge
+            ? (resolvedTotalSessions ?? CHALLENGE_DEFAULT_TARGET_SESSIONS)
+            : CHALLENGE_DEFAULT_TARGET_SESSIONS
         })
-        .select(
-          'id, member_id, service_type, package_type, is_unlimited, total_sessions, sessions_used, start_date, end_date, pause_days, status, coach_name, notes'
-        )
+        .select(PKG_SELECT_WITH_CHALLENGE)
         .single()
 
       if (pkgErr) {
@@ -293,6 +409,9 @@ export class CheckinService {
       const checkinCode = await this.generateNextCode('next_checkin_code', 'CI', 3)
       const arrival = normalizeArrivalTime(payload.arrivalTime)
 
+      const isExtra = Boolean(payload.isExtraSession)
+      const extraReason = isExtra ? payload.extraSessionReason?.trim() || null : null
+
       const { data, error } = await client
         .from('member_checkins')
         .insert({
@@ -306,12 +425,12 @@ export class CheckinService {
           coach_name: payload.coachName,
           status: payload.status,
           notes: payload.notes?.trim() || null,
+          is_extra_session: isExtra,
+          extra_session_reason: extraReason,
           created_by: user.id,
           created_by_name: user.fullName
         })
-        .select(
-          'id, checkin_code, member_id, package_id, checkin_date, time_slot, arrival_time, service_content, coach_name, status, notes, created_by, created_by_name, created_at, members(member_code, full_name, phone), member_packages(service_type, package_type)'
-        )
+        .select(MEMBER_CHECKIN_SELECT)
         .single()
 
       if (error || !data) {
@@ -319,9 +438,12 @@ export class CheckinService {
       }
 
       const mapped = this.mapMemberCheckinRow(data as unknown as Record<string, unknown>)
+      if (mapped.packageId) {
+        await recalculateChallengePackageStatus(client, this.logger, mapped.packageId)
+      }
       this.logger.info(
         'Checkin',
-        `Check-in hội viên ${mapped.checkinCode} (${mapped.memberName} — ${mapped.timeSlot} — ${mapped.status}).`
+        `Check-in hội viên ${mapped.checkinCode} (${mapped.memberName} — ${mapped.timeSlot} — ${mapped.status}${mapped.isExtraSession ? ' · Buổi dư' : ''}).`
       )
       return { success: true, data: mapped }
     } catch (err) {
@@ -358,16 +480,18 @@ export class CheckinService {
         .from('member_checkins')
         .update(updateObj)
         .eq('id', id)
-        .select(
-          'id, checkin_code, member_id, package_id, checkin_date, time_slot, arrival_time, service_content, coach_name, status, notes, created_by, created_by_name, created_at, members(member_code, full_name, phone), member_packages(service_type, package_type)'
-        )
+        .select(MEMBER_CHECKIN_SELECT)
         .single()
 
       if (error || !data) {
         return { success: false, errorMessage: error?.message ?? 'Không thể cập nhật check-in.' }
       }
 
-      return { success: true, data: this.mapMemberCheckinRow(data as unknown as Record<string, unknown>) }
+      const mapped = this.mapMemberCheckinRow(data as unknown as Record<string, unknown>)
+      if (mapped.packageId) {
+        await recalculateChallengePackageStatus(client, this.logger, mapped.packageId)
+      }
+      return { success: true, data: mapped }
     } catch (err) {
       return {
         success: false,
@@ -384,9 +508,19 @@ export class CheckinService {
 
     try {
       const client = this.clientManager.getClient()
+      const { data: existing } = await client
+        .from('member_checkins')
+        .select('package_id')
+        .eq('id', id)
+        .maybeSingle()
+
       const { error } = await client.from('member_checkins').delete().eq('id', id)
       if (error) {
         return { success: false, errorMessage: error.message }
+      }
+
+      if (existing?.package_id) {
+        await recalculateChallengePackageStatus(client, this.logger, String(existing.package_id))
       }
       return { success: true }
     } catch (err) {
@@ -558,9 +692,7 @@ export class CheckinService {
       const [memberRes, trialRes] = await Promise.all([
         client
           .from('member_checkins')
-          .select(
-            'id, checkin_code, member_id, package_id, checkin_date, time_slot, arrival_time, service_content, coach_name, status, notes, created_by, created_by_name, created_at, members(member_code, full_name, phone), member_packages(service_type, package_type)'
-          )
+          .select(MEMBER_CHECKIN_SELECT)
           .gte('checkin_date', monday)
           .lte('checkin_date', sunday)
           .order('checkin_date', { ascending: true }),
@@ -680,9 +812,7 @@ export class CheckinService {
       if (typeFilter === 'all' || typeFilter === 'member') {
         let q = client
           .from('member_checkins')
-          .select(
-            'id, checkin_code, member_id, package_id, checkin_date, time_slot, arrival_time, service_content, coach_name, status, notes, created_by, created_by_name, created_at, members(member_code, full_name, phone), member_packages(service_type, package_type)'
-          )
+          .select(MEMBER_CHECKIN_SELECT)
           .order('checkin_date', { ascending: false })
           .order('created_at', { ascending: false })
           .limit(300)
@@ -714,6 +844,8 @@ export class CheckinService {
             coachName: item.coachName,
             status: item.status,
             notes: item.notes,
+            isExtraSession: item.isExtraSession,
+            extraSessionReason: item.extraSessionReason,
             createdByName: item.createdByName,
             createdAt: item.createdAt
           })
@@ -794,9 +926,7 @@ export class CheckinService {
       const [memberRes, trialRes] = await Promise.all([
         client
           .from('member_checkins')
-          .select(
-            'id, checkin_code, member_id, package_id, checkin_date, time_slot, arrival_time, service_content, coach_name, status, notes, created_by, created_by_name, created_at, members(member_code, full_name, phone), member_packages(service_type, package_type)'
-          )
+          .select(MEMBER_CHECKIN_SELECT)
           .order('created_at', { ascending: false })
           .limit(safeLimit),
         client
@@ -834,6 +964,8 @@ export class CheckinService {
           coachName: item.coachName,
           status: item.status,
           notes: item.notes,
+          isExtraSession: item.isExtraSession,
+          extraSessionReason: item.extraSessionReason,
           createdByName: item.createdByName,
           createdAt: item.createdAt
         })
@@ -863,6 +995,232 @@ export class CheckinService {
         success: true,
         data: mergeAndSortRecentCheckins(combined, safeLimit)
       }
+    } catch (err) {
+      return {
+        success: false,
+        errorMessage: err instanceof Error ? err.message : String(err)
+      }
+    }
+  }
+
+  async listChallengeNotifications(): Promise<ServiceActionResult<ChallengeNotificationItem[]>> {
+    try {
+      const client = this.clientManager.getClient()
+      const todayYmd = getVnTodayDateString()
+
+      await syncExpiredChallengePackages(client, this.logger, todayYmd)
+
+      const { data: pkgRows, error } = await client
+        .from('member_packages')
+        .select(
+          `${PKG_SELECT_WITH_CHALLENGE}, members(id, member_code, full_name, phone, dob, notes, created_at, updated_at)`
+        )
+        .or(
+          'package_type.ilike.%challenge%,package_type.ilike.%thử thách%,package_type.ilike.%thu thach%'
+        )
+        .order('challenge_completed_at', { ascending: false, nullsFirst: false })
+        .order('start_date', { ascending: false })
+        .limit(300)
+
+      if (error) {
+        return { success: false, errorMessage: error.message }
+      }
+
+      const rows = (pkgRows ?? []) as unknown as Array<
+        RawPackageRow & {
+          members?:
+            | {
+                id: string
+                member_code: string
+                full_name: string
+                phone: string | null
+                dob: string | null
+                notes: string | null
+                created_at?: string
+                updated_at?: string
+              }
+            | Array<{
+                id: string
+                member_code: string
+                full_name: string
+                phone: string | null
+                dob: string | null
+                notes: string | null
+                created_at?: string
+                updated_at?: string
+              }>
+            | null
+        }
+      >
+
+      const challengeRows = rows.filter((r) => isChallengePackageType(r.package_type))
+      const pkgIds = challengeRows.map((r) => r.id)
+
+      const checkinsByPkg = new Map<string, ChallengeCheckinLike[]>()
+      const pendingConfirmByPkg = new Map<string, 'pending_refund' | 'pending_renewal'>()
+
+      if (pkgIds.length > 0) {
+        const [checkinsRes, pendingPayRes] = await Promise.all([
+          client
+            .from('member_checkins')
+            .select('package_id, checkin_date, status, is_extra_session')
+            .in('package_id', pkgIds),
+          client
+            .from('payment_confirmations')
+            .select('member_package_id, package_id, direction, source_action, status')
+            .eq('status', 'pending')
+        ])
+
+        for (const raw of checkinsRes.data ?? []) {
+          const r = raw as Record<string, unknown>
+          const pkgId = String(r.package_id ?? '')
+          if (!pkgId) continue
+          const list = checkinsByPkg.get(pkgId) ?? []
+          list.push({
+            checkinDate: String(r.checkin_date ?? ''),
+            status: String(r.status ?? ''),
+            isExtraSession: Boolean(r.is_extra_session)
+          })
+          checkinsByPkg.set(pkgId, list)
+        }
+
+        for (const raw of pendingPayRes.data ?? []) {
+          const r = raw as Record<string, unknown>
+          const targetPkgId = String(r.member_package_id ?? r.package_id ?? '')
+          if (!targetPkgId) continue
+          const isExpense =
+            r.direction === 'expense' || r.source_action === 'challenge_refund'
+          pendingConfirmByPkg.set(
+            targetPkgId,
+            isExpense ? 'pending_refund' : 'pending_renewal'
+          )
+        }
+      }
+
+      const items: ChallengeNotificationItem[] = []
+      for (const row of challengeRows) {
+        const memberObj = Array.isArray(row.members) ? row.members[0] : row.members
+        if (!memberObj) continue
+
+        const effectiveEnd = resolveChallengeEndDate(row.start_date, row.end_date)
+        const targetSessions = Math.max(
+          1,
+          Number(row.challenge_target_sessions ?? row.total_sessions ?? CHALLENGE_DEFAULT_TARGET_SESSIONS)
+        )
+        const pkgCheckins = checkinsByPkg.get(row.id)
+        const validSessions = pkgCheckins
+          ? countValidChallengeSessions(pkgCheckins, row.start_date, effectiveEnd)
+          : Math.max(0, Number(row.sessions_used) || 0)
+
+        let resolution = normalizeChallengeResolution(row.challenge_resolution)
+        const pendingOverlay = pendingConfirmByPkg.get(row.id)
+        if (pendingOverlay && (!resolution || resolution === 'pending')) {
+          resolution = pendingOverlay
+        }
+
+        const evalRes = evaluateChallengeStatus({
+          isChallenge: true,
+          startDate: row.start_date,
+          endDate: effectiveEnd,
+          validSessions,
+          targetSessions,
+          todayYmd,
+          currentResolution: resolution
+        })
+
+        const dbChallengeStatus = normalizeChallengeStatus(row.challenge_status)
+        const effectiveStatus =
+          resolution === 'pending_refund' ||
+          resolution === 'pending_renewal' ||
+          resolution === 'renewed' ||
+          resolution === 'refunded'
+            ? 'passed'
+            : evalRes.status === 'passed'
+              ? 'passed'
+              : (dbChallengeStatus ?? evalRes.status)
+
+        const resolvedResolution =
+          effectiveStatus === 'passed' ? (resolution ?? 'pending') : resolution
+
+        if (!isPendingChallengeNotification(effectiveStatus, resolvedResolution)) {
+          continue
+        }
+
+        const pkgStatus: PackageStatus =
+          row.status === 'Hết buổi' ||
+          row.status === 'Hết hạn' ||
+          row.status === 'Bảo lưu' ||
+          row.status === 'Đang hoạt động'
+            ? row.status
+            : 'Hết buổi'
+
+        const pkgRecord: MemberPackageRecord = {
+          id: String(row.id),
+          memberId: String(row.member_id),
+          serviceType: row.service_type === 'PT 1:1' ? 'PT 1:1' : 'MEMBER',
+          packageType: String(row.package_type),
+          isUnlimited: Boolean(row.is_unlimited),
+          totalSessions: row.is_unlimited ? null : row.total_sessions,
+          sessionsUsed: validSessions,
+          startDate: String(row.start_date),
+          endDate: effectiveEnd || null,
+          pauseDays: Number(row.pause_days) || 0,
+          status: pkgStatus,
+          coachName: row.coach_name ? String(row.coach_name) : null,
+          notes: row.notes ? String(row.notes) : null,
+          createdAt: String(row.created_at ?? new Date().toISOString()),
+          challengeStatus: 'passed',
+          challengeResolution: resolvedResolution ?? 'pending',
+          challengeCompletedAt: row.challenge_completed_at ?? null,
+          challengeTargetSessions: targetSessions
+        }
+
+        const computed = computeMemberStatus(pkgRecord, todayYmd)
+        const memberSummary: MemberSummaryItem = {
+          id: String(memberObj.id),
+          memberCode: String(memberObj.member_code),
+          fullName: String(memberObj.full_name),
+          phone: memberObj.phone ? String(memberObj.phone) : null,
+          dob: memberObj.dob ? String(memberObj.dob) : null,
+          notes: memberObj.notes ? String(memberObj.notes) : null,
+          createdAt: String(memberObj.created_at ?? new Date().toISOString()),
+          updatedAt: String(memberObj.updated_at ?? memberObj.created_at ?? new Date().toISOString()),
+          primaryPackage: pkgRecord,
+          totalPackagesCount: 1,
+          effectiveStatus: computed.effectiveStatus,
+          daysRemaining: computed.daysRemaining,
+          sessionsRemaining: computed.sessionsRemaining,
+          isChallengeConversionCandidate: true
+        }
+
+        items.push({
+          packageId: pkgRecord.id,
+          memberId: memberSummary.id,
+          memberCode: memberSummary.memberCode,
+          memberName: memberSummary.fullName,
+          memberPhone: memberSummary.phone,
+          packageType: pkgRecord.packageType,
+          startDate: pkgRecord.startDate,
+          endDate: pkgRecord.endDate,
+          validSessions,
+          targetSessions,
+          challengeStatus: 'passed',
+          challengeResolution: resolvedResolution ?? 'pending',
+          challengeCompletedAt: pkgRecord.challengeCompletedAt ?? null,
+          memberSummary
+        })
+      }
+
+      items.sort((a, b) => {
+        const aPending = a.challengeResolution === 'pending' ? 0 : 1
+        const bPending = b.challengeResolution === 'pending' ? 0 : 1
+        if (aPending !== bPending) return aPending - bPending
+        return (b.challengeCompletedAt ?? b.startDate).localeCompare(
+          a.challengeCompletedAt ?? a.startDate
+        )
+      })
+
+      return { success: true, data: items }
     } catch (err) {
       return {
         success: false,
@@ -919,6 +1277,9 @@ export class CheckinService {
       coachName: String(raw.coach_name),
       status: raw.status as MemberCheckinStatus,
       notes: typeof raw.notes === 'string' ? raw.notes : null,
+      isExtraSession: Boolean(raw.is_extra_session),
+      extraSessionReason:
+        typeof raw.extra_session_reason === 'string' ? raw.extra_session_reason : null,
       createdBy: typeof raw.created_by === 'string' ? raw.created_by : null,
       createdByName: typeof raw.created_by_name === 'string' ? raw.created_by_name : null,
       createdAt: String(raw.created_at ?? new Date().toISOString())

@@ -162,3 +162,17 @@ Nếu bạn đã cài đặt Supabase từ phiên bản trước (`v1.8.5` trở
    - Tạo bảng `member_lifecycle_events` (bật RLS + Realtime) và tự động backfill dữ liệu chuyển đổi thực tế `Trial → Challenge → Gói chính thức` và `Trial → Gói chính thức` từ dữ liệu lịch sử.
 
 > Nếu bạn cài mới hoàn toàn từ `v1.8.6`, file [`supabase/schema.sql`](./supabase/schema.sql) đã tích hợp sẵn toàn bộ phần này.
+
+
+---
+
+## Nâng cấp v1.8.7: Tự động hóa Challenge 14 ngày / 7 buổi, Thông báo Check-in, Duyệt Thu/Chi & Cảnh báo Buổi dư
+Nếu bạn đã cài đặt Supabase từ phiên bản trước (`v1.8.6` trở về trước), hãy chạy thêm **1 script duy nhất**:
+1. Trong Supabase Project, chọn **SQL Editor** → **New query**.
+2. Mở file [`supabase/migrations/20261209_challenge_lifecycle_and_payouts.sql`](./supabase/migrations/20261209_challenge_lifecycle_and_payouts.sql), sao chép toàn bộ nội dung và dán vào SQL Editor.
+3. Nhấn **Run** (hoặc `Ctrl + Enter`). Script hoàn toàn **idempotent** và sẽ:
+   - Mở rộng `member_packages` (`challenge_status`, `challenge_resolution`, `challenge_completed_at`, `challenge_target_sessions`) và `member_checkins` (`is_extra_session`, `extra_session_reason`).
+   - Nâng cấp trigger `recalculate_package_sessions`: tính chính xác cửa sổ 14 ngày từ `start_date`, tối đa 2 buổi hợp lệ/ngày (UTC+7), tự động chốt `TT thành công` / `TT thất bại` và hỗ trợ hoàn tác an toàn khi xóa nhầm check-in thứ 7 ở trạng thái chờ xử lý.
+   - Mở rộng `payment_confirmations` hỗ trợ cả **Phiếu Thu** (`income`) lẫn **Phiếu Chi Hoàn cọc Challenge** (`expense`), nâng cấp RPC `confirm_payment_request` & `reject_payment_request` tự động ghi đồng thời vào **Doanh thu** (`refund_vouchers`, `revenue_orders`) và **Chi và thu** (`cashflow_entries`), và bật Realtime trên toàn bộ bảng liên quan.
+
+> Nếu bạn cài mới hoàn toàn từ `v1.8.7`, file [`supabase/schema.sql`](./supabase/schema.sql) đã tích hợp sẵn toàn bộ phần này.

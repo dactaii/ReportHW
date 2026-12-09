@@ -297,8 +297,18 @@ export function CheckinHistoryTab({
                     </span>
                   </td>
                   <td className="px-3 py-2">
-                    <div className="font-bold text-[#1E293B] dark:text-slate-100">
-                      {item.customerName}
+                    <div className="flex flex-wrap items-center gap-1.5">
+                      <span className="font-bold text-[#1E293B] dark:text-slate-100">
+                        {item.customerName}
+                      </span>
+                      {item.isExtraSession && (
+                        <span
+                          title={item.extraSessionReason || 'Check-in ngoài gói / Buổi dư'}
+                          className="rounded-full border border-amber-600/70 bg-amber-950/70 px-1.5 py-0 text-[10.5px] font-bold text-amber-300"
+                        >
+                          Buổi dư
+                        </span>
+                      )}
                     </div>
                     <div className="text-[12px] text-[#64748B] dark:text-slate-400">
                       {item.phone || '—'}
@@ -339,7 +349,9 @@ export function CheckinHistoryTab({
                     </select>
                   </td>
                   <td className="max-w-[220px] truncate px-3 py-2 text-[12.5px] text-[#475569] dark:text-slate-400">
-                    {item.notes || '—'}
+                    {item.extraSessionReason
+                      ? `[Buổi dư: ${item.extraSessionReason}]${item.notes ? ` · ${item.notes}` : ''}`
+                      : item.notes || '—'}
                   </td>
                   <td className="px-3 py-2 text-[12.5px] whitespace-nowrap text-[#64748B] dark:text-slate-400">
                     {item.createdByName || '—'}

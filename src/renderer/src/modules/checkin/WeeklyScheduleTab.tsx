@@ -321,11 +321,18 @@ export function WeeklyScheduleTab({
                                 </div>
                                 <div className="mt-0.5 flex items-center justify-between gap-1 text-[9.5px] opacity-80">
                                   <span className="truncate">{item.coachName}</span>
-                                  {isTrial && (
-                                    <span className="rounded bg-amber-200/80 px-1 font-bold text-amber-900 dark:bg-amber-900 dark:text-amber-200">
-                                      Trial
-                                    </span>
-                                  )}
+                                  <span className="flex shrink-0 items-center gap-1">
+                                    {item.isExtraSession && (
+                                      <span className="rounded bg-amber-950/80 px-1 font-bold text-amber-300 border border-amber-700/60">
+                                        Buổi dư
+                                      </span>
+                                    )}
+                                    {isTrial && (
+                                      <span className="rounded bg-amber-200/80 px-1 font-bold text-amber-900 dark:bg-amber-900 dark:text-amber-200">
+                                        Trial
+                                      </span>
+                                    )}
+                                  </span>
                                 </div>
                               </button>
                             )

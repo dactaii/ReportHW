@@ -212,7 +212,7 @@ function SidebarItem({
       onClick={onClick}
       title={
         collapsed
-          ? `${label}${soon ? ' (Soon)' : ''}${badge ? ` (${badge} chờ xác nhận thu)` : ''}`
+          ? `${label}${soon ? ' (Soon)' : ''}${badge ? ` (${badge} chờ xác nhận thu/chi)` : ''}`
           : undefined
       }
       className={`group relative flex w-full items-center gap-2.5 px-3 py-2 text-left text-[13.5px] font-medium transition-all duration-150 ${

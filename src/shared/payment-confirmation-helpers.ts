@@ -9,11 +9,15 @@ import {
 export const CHALLENGE_DEPOSIT_DEDUCTION = 1_000_000
 export const CHALLENGE_DEDUCTION_REASON = 'Hoàn thành Challenge — trừ 1.000.000đ đã đóng'
 
+export const PAYMENT_CONFIRMATION_DIRECTIONS = ['income', 'expense'] as const
+export type PaymentConfirmationDirection = (typeof PAYMENT_CONFIRMATION_DIRECTIONS)[number]
+
 export const PAYMENT_CONFIRMATION_SOURCES = [
   'quick_add',
   'register',
   'renew',
-  'upgrade'
+  'upgrade',
+  'challenge_refund'
 ] as const
 export type PaymentConfirmationSource = (typeof PAYMENT_CONFIRMATION_SOURCES)[number]
 
@@ -39,6 +43,11 @@ export const PAYMENT_METHOD_OPTIONS: readonly PaymentMethodOption[] = [
   { value: 'cash', label: 'Tiền mặt', shortLabel: 'Tiền mặt' },
   { value: 'vnpay_qr', label: 'VNPAY-QR', shortLabel: 'VNPAY-QR' },
   { value: 'card', label: 'Quẹt thẻ', shortLabel: 'Quẹt thẻ' }
+] as const
+
+export const REFUND_PAYMENT_METHOD_OPTIONS: readonly PaymentMethodOption[] = [
+  { value: 'transfer', label: 'Chuyển khoản', shortLabel: 'Chuyển khoản' },
+  { value: 'cash', label: 'Tiền mặt', shortLabel: 'Tiền mặt' }
 ] as const
 
 export interface PackagePriceLookupItem {
@@ -312,6 +321,8 @@ export function getSourceActionLabel(sourceAction: PaymentConfirmationSource): s
       return 'Gia hạn'
     case 'upgrade':
       return 'Nâng cấp gói'
+    case 'challenge_refund':
+      return 'Hoàn cọc Challenge'
   }
 }
 
@@ -321,6 +332,8 @@ export function getCashflowActionLabel(sourceAction: PaymentConfirmationSource):
       return 'Gia hạn'
     case 'upgrade':
       return 'Nâng cấp'
+    case 'challenge_refund':
+      return 'Hoàn cọc Challenge'
     case 'quick_add':
     case 'register':
       return 'Đăng ký mới'
@@ -336,6 +349,28 @@ export function buildCashflowIncomeDescription(
   return `[Thu học phí] ${memberName.trim()} - ${packageName.trim()} (${action})`
 }
 
+export function buildCashflowRefundDescription(
+  memberName: string,
+  packageName: string
+): string {
+  return `[Hoàn cọc Challenge] ${memberName.trim()} - ${packageName.trim()}`
+}
+
+export function buildBankDetailsSummary(
+  bankName?: string | null,
+  bankAccount?: string | null,
+  bankAccountHolder?: string | null
+): string | null {
+  const parts = [bankName?.trim(), bankAccount?.trim(), bankAccountHolder?.trim()].filter(
+    (part): part is string => Boolean(part)
+  )
+  return parts.length > 0 ? parts.join(' · ') : null
+}
+
 export function buildPaymentSubmittedToastTitle(amount: number): string {
   return `Đã lưu học viên & gửi yêu cầu xác nhận thu ${formatRevenueVnd(amount)} sang mục Doanh thu`
+}
+
+export function buildRefundSubmittedToastTitle(amount: number): string {
+  return `Đã gửi yêu cầu hoàn cọc ${formatRevenueVnd(amount)} sang mục Doanh thu`
 }

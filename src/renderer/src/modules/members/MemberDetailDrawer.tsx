@@ -22,6 +22,7 @@ import {
   PACKAGE_STATUSES,
   type PackageStatus
 } from '@shared/checkin-constants'
+import { isChallengePackageType } from '@shared/member-helpers'
 import {
   buildDropdownOptionsWithCurrent,
   toSelectableCatalogOptions
@@ -36,6 +37,7 @@ import type {
   UserRole
 } from '@shared/types'
 import { ConfirmActionModal } from '@renderer/components/ConfirmActionModal'
+import { ChallengeStatusBadge } from '../checkin/ChallengeStatusBadge'
 import {
   formatDaysRemainingTag,
   formatPackageDateRange,
@@ -900,6 +902,12 @@ export function MemberDetailDrawer({
                             {pkg.coachName && <span>HLV: {pkg.coachName}</span>}
                           </div>
 
+                          {isChallengePackageType(pkg.packageType) && (
+                            <div className="mt-1.5">
+                              <ChallengeStatusBadge pkg={pkg} showResolutionHint />
+                            </div>
+                          )}
+
                           {pkg.notes && (
                             <p className="mt-1 whitespace-pre-line text-[12px] text-[#64748B] dark:text-slate-400">
                               {pkg.notes}
@@ -939,20 +947,32 @@ export function MemberDetailDrawer({
                           </span>
                           <span className="mx-1.5 text-slate-300 dark:text-slate-600">·</span>
                           <span className="text-[#64748B] dark:text-slate-400">{c.coachName}</span>
+                          {c.extraSessionReason && (
+                            <p className="mt-0.5 text-[11.5px] italic text-amber-400">
+                              Buổi dư: {c.extraSessionReason}
+                            </p>
+                          )}
                         </div>
-                        <span
-                          className={`shrink-0 rounded-full px-2 py-0.5 text-[12px] font-bold ${
-                            c.status === 'Đi đúng giờ'
-                              ? 'bg-emerald-50 text-emerald-700 dark:bg-emerald-950/60 dark:text-emerald-300'
-                              : c.status === 'Chưa tới'
-                                ? 'bg-sky-50 text-sky-700 dark:bg-sky-950/60 dark:text-sky-300'
-                                : c.status === 'Dời lịch'
-                                  ? 'bg-amber-50 text-amber-700 dark:bg-amber-950/60 dark:text-amber-300'
-                                  : 'bg-rose-50 text-rose-700 dark:bg-rose-950/60 dark:text-rose-300'
-                          }`}
-                        >
-                          {c.status}
-                        </span>
+                        <div className="flex shrink-0 items-center gap-1.5">
+                          {c.isExtraSession && (
+                            <span className="rounded-full border border-amber-600/70 bg-amber-950/70 px-2 py-0.5 text-[11px] font-bold text-amber-300">
+                              Buổi dư
+                            </span>
+                          )}
+                          <span
+                            className={`rounded-full px-2 py-0.5 text-[12px] font-bold ${
+                              c.status === 'Đi đúng giờ'
+                                ? 'bg-emerald-50 text-emerald-700 dark:bg-emerald-950/60 dark:text-emerald-300'
+                                : c.status === 'Chưa tới'
+                                  ? 'bg-sky-50 text-sky-700 dark:bg-sky-950/60 dark:text-sky-300'
+                                  : c.status === 'Dời lịch'
+                                    ? 'bg-amber-50 text-amber-700 dark:bg-amber-950/60 dark:text-amber-300'
+                                    : 'bg-rose-50 text-rose-700 dark:bg-rose-950/60 dark:text-rose-300'
+                            }`}
+                          >
+                            {c.status}
+                          </span>
+                        </div>
                       </div>
                     ))}
                   </div>

@@ -62,7 +62,9 @@ export function RejectPaymentModal({
           <div className="flex items-center gap-2">
             <XCircle className="h-4 w-4 text-rose-500" />
             <h2 className="text-sm font-bold text-[#1E293B] dark:text-slate-100">
-              Từ chối yêu cầu thu tiền
+              {item.direction === 'expense' || item.sourceAction === 'challenge_refund'
+                ? 'Từ chối yêu cầu hoàn cọc Challenge'
+                : 'Từ chối yêu cầu thu tiền'}
             </h2>
           </div>
           <button
@@ -88,7 +90,9 @@ export function RejectPaymentModal({
               </span>
             </p>
             <p className="mt-1 text-[11px] text-rose-700/90 dark:text-rose-300/90">
-              Thao tác từ chối sẽ không tạo phiếu thu trong Doanh thu hay Chi và thu.
+              {item.direction === 'expense' || item.sourceAction === 'challenge_refund'
+                ? 'Thao tác từ chối không tạo phiếu chi ở Doanh thu hay Chi và thu, và mở khóa thông báo Challenge tại Check-in học viên để nhân viên xử lý lại.'
+                : 'Thao tác từ chối sẽ không tạo phiếu thu trong Doanh thu hay Chi và thu.'}
             </p>
           </div>
 

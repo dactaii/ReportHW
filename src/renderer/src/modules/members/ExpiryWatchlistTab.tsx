@@ -8,7 +8,9 @@ import {
   Search
 } from 'lucide-react'
 import { formatYmdToDmy } from '@shared/checkin-constants'
+import { isChallengePackageType } from '@shared/member-helpers'
 import type { MemberSummaryItem } from '@shared/types'
+import { ChallengeStatusBadge } from '../checkin/ChallengeStatusBadge'
 import {
   formatWatchlistReason,
   getEffectiveStatusPillClass,
@@ -228,6 +230,11 @@ export function ExpiryWatchlistTab({
                         >
                           {formatWatchlistReason(m)}
                         </span>
+                        {pkg && isChallengePackageType(pkg.packageType) && (
+                          <div className="mt-1">
+                            <ChallengeStatusBadge pkg={pkg} showResolutionHint />
+                          </div>
+                        )}
                       </td>
 
                       <td className="px-3.5 py-2.5 align-middle text-[#475569] dark:text-slate-300">

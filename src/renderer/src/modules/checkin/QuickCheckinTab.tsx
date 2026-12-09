@@ -14,6 +14,11 @@ import {
   Users
 } from 'lucide-react'
 import {
+  evaluatePackageChallengeStatus,
+  getCheckinEligibilityWarning,
+  type CheckinEligibilityWarning
+} from '@shared/challenge-helpers'
+import {
   addDaysToYmd,
   FIXED_TIME_SLOTS,
   formatYmdToDmy,
@@ -25,7 +30,7 @@ import {
   type QuickCheckinStatus,
   type TimeSlot
 } from '@shared/checkin-constants'
-import { computeMemberStatus } from '@shared/member-helpers'
+import { computeMemberStatus, isChallengePackageType } from '@shared/member-helpers'
 import { buildPaymentSubmittedToastTitle } from '@shared/payment-confirmation-helpers'
 import { getModifierKeyLabel } from '@shared/platform'
 import type {
@@ -34,6 +39,8 @@ import type {
   UnifiedCheckinHistoryItem
 } from '@shared/types'
 import { ConfirmActionModal } from '@renderer/components/ConfirmActionModal'
+import { ChallengeStatusBadge } from './ChallengeStatusBadge'
+import { ExtraSessionWarningModal } from './ExtraSessionWarningModal'
 import { QuickCreateMemberModal } from './QuickCreateMemberModal'
 
 const MOD_KEY = getModifierKeyLabel()
@@ -113,6 +120,8 @@ export function QuickCheckinTab({
   refreshTrigger,
   onClearPrefill,
   onPaymentSubmitted,
+  onChallengeDataChanged,
+  onRequestMemberRenewal,
   onNotify
 }: {
   coaches: CoachRecord[]
@@ -121,6 +130,12 @@ export function QuickCheckinTab({
   refreshTrigger: number
   onClearPrefill: () => void
   onPaymentSubmitted?: () => void
+  onChallengeDataChanged?: () => void
+  onRequestMemberRenewal?: (
+    memberId: string,
+    autoApplyChallengeDeposit: boolean,
+    sourceChallengePackageId: string | null
+  ) => void
   onNotify: (type: 'success' | 'error' | 'info', title: string, desc?: string) => void
 }): JSX.Element {
   const todayStr = getVnTodayDateString()
@@ -158,6 +173,10 @@ export function QuickCheckinTab({
   const [busyItemId, setBusyItemId] = useState<string | null>(null)
   const [confirmDeleteItem, setConfirmDeleteItem] =
     useState<UnifiedCheckinHistoryItem | null>(null)
+  const [extraWarningState, setExtraWarningState] = useState<{
+    member: MemberWithActivePackage
+    warning: CheckinEligibilityWarning
+  } | null>(null)
 
   useEffect(() => {
     if (prefillDate) setCheckinDate(prefillDate)
@@ -217,6 +236,63 @@ export function QuickCheckinTab({
     }, 30)
   }, [customerType])
 
+  const performMemberCheckin = useCallback(
+    async (
+      targetMember: MemberWithActivePackage,
+      options?: { isExtraSession?: boolean; extraSessionReason?: string }
+    ) => {
+      setSubmitting(true)
+      try {
+        const res = await window.hwApi.createMemberCheckin({
+          memberId: targetMember.id,
+          packageId: targetMember.activePackage?.id ?? null,
+          checkinDate,
+          timeSlot,
+          arrivalTime: null,
+          serviceContent: 'Tập luyện hội viên',
+          coachName,
+          status,
+          notes: notes.trim() || undefined,
+          isExtraSession: options?.isExtraSession ?? false,
+          extraSessionReason: options?.extraSessionReason || undefined
+        })
+
+        if (!res.success || !res.data) {
+          onNotify('error', 'Lưu Check-in thất bại', res.errorMessage)
+          return
+        }
+
+        const extraTag = options?.isExtraSession ? ' · Buổi dư' : ''
+        onNotify(
+          'success',
+          `Đã lưu: ${targetMember.fullName}${extraTag}`,
+          `${formatYmdToDmy(checkinDate)} · ${timeSlot} · ${status}`
+        )
+        setExtraWarningState(null)
+        setSelectedMember(null)
+        setMemberQuery('')
+        setNotes('')
+        setStatus('Đi đúng giờ')
+        void loadRightList()
+        onChallengeDataChanged?.()
+        focusCustomerInput()
+      } finally {
+        setSubmitting(false)
+      }
+    },
+    [
+      checkinDate,
+      coachName,
+      focusCustomerInput,
+      loadRightList,
+      notes,
+      onChallengeDataChanged,
+      onNotify,
+      status,
+      timeSlot
+    ]
+  )
+
   const submitCheckin = useCallback(async () => {
     if (submitting) return
 
@@ -232,40 +308,24 @@ export function QuickCheckinTab({
         memberInputRef.current?.focus()
         return
       }
-      setSubmitting(true)
-      try {
-        const res = await window.hwApi.createMemberCheckin({
-          memberId: selectedMember.id,
-          packageId: selectedMember.activePackage?.id ?? null,
-          checkinDate,
-          timeSlot,
-          arrivalTime: null,
-          serviceContent: 'Tập luyện hội viên',
-          coachName,
-          status,
-          notes: notes.trim() || undefined
-        })
-
-        if (!res.success || !res.data) {
-          onNotify('error', 'Lưu Check-in thất bại', res.errorMessage)
+      if (status === 'Đi đúng giờ') {
+        const challengeEval = evaluatePackageChallengeStatus(
+          selectedMember.activePackage,
+          todayStr
+        )
+        const warning = getCheckinEligibilityWarning(
+          selectedMember,
+          selectedMember.activePackage,
+          challengeEval,
+          todayStr,
+          checkinDate
+        )
+        if (warning) {
+          setExtraWarningState({ member: selectedMember, warning })
           return
         }
-
-        onNotify(
-          'success',
-          `Đã lưu: ${selectedMember.fullName}`,
-          `${formatYmdToDmy(checkinDate)} · ${timeSlot} · ${status}`
-        )
-        // Clear customer & notes, keep Date / TimeSlot / Coach sticky for rapid batch entry
-        setSelectedMember(null)
-        setMemberQuery('')
-        setNotes('')
-        setStatus('Đi đúng giờ')
-        void loadRightList()
-        focusCustomerInput()
-      } finally {
-        setSubmitting(false)
       }
+      await performMemberCheckin(selectedMember)
     } else {
       const cleanName = trialName.trim()
       if (!cleanName) {
@@ -358,6 +418,9 @@ export function QuickCheckinTab({
       }
       onNotify('success', `${item.customerName} → ${nextStatus}`)
       void loadRightList()
+      if (item.kind === 'member') {
+        onChallengeDataChanged?.()
+      }
     } finally {
       setBusyItemId(null)
     }
@@ -379,6 +442,9 @@ export function QuickCheckinTab({
       setRecentItems((prev) => prev.filter((r) => !(r.id === item.id && r.kind === item.kind)))
       setConfirmDeleteItem(null)
       onNotify('info', `Đã xóa check-in của ${item.customerName}`)
+      if (item.kind === 'member') {
+        onChallengeDataChanged?.()
+      }
     } finally {
       setBusyItemId(null)
     }
@@ -517,6 +583,15 @@ export function QuickCheckinTab({
                             </p>
                           </div>
                           {m.activePackage && (() => {
+                            if (isChallengePackageType(m.activePackage.packageType)) {
+                              return (
+                                <ChallengeStatusBadge
+                                  pkg={m.activePackage}
+                                  todayYmd={todayStr}
+                                  compact
+                                />
+                              )
+                            }
                             const mStatus = computeMemberStatus(m.activePackage, todayStr)
                             return (
                               <span
@@ -590,6 +665,15 @@ export function QuickCheckinTab({
                   </div>
                   {pkg && pkgStatus ? (
                     <div className="mt-1 space-y-1">
+                      {isChallengePackageType(pkg.packageType) && (
+                        <div className="pt-0.5">
+                          <ChallengeStatusBadge
+                            pkg={pkg}
+                            todayYmd={todayStr}
+                            showResolutionHint
+                          />
+                        </div>
+                      )}
                       <p className="text-[12.5px] text-[#64748B] dark:text-slate-400">
                         {pkg.endDate
                           ? `Hạn dùng: ${formatYmdToDmy(pkg.endDate)}`
@@ -893,6 +977,14 @@ export function QuickCheckinTab({
                             {cleanPkg}
                           </span>
                         )}
+                        {item.isExtraSession && (
+                          <span
+                            title={item.extraSessionReason || 'Check-in ngoài gói / Buổi dư'}
+                            className="inline-flex items-center rounded-full border border-amber-600/70 bg-amber-950/70 px-2 py-0.5 text-[11px] font-bold text-amber-300"
+                          >
+                            Buổi dư
+                          </span>
+                        )}
                         {item.memberCode && (
                           <span className="font-mono text-[12px] font-semibold text-[#64748B] dark:text-slate-400">
                             {item.memberCode}
@@ -914,9 +1006,10 @@ export function QuickCheckinTab({
                         </span>
                       </div>
 
-                      {cleanNote && (
+                      {(cleanNote || item.extraSessionReason) && (
                         <p className="mt-0.5 truncate text-[12.5px] text-[#64748B] italic dark:text-slate-400">
-                          &ldquo;{cleanNote}&rdquo;
+                          {item.extraSessionReason ? `[Buổi dư: ${item.extraSessionReason}] ` : ''}
+                          {cleanNote ? `“${cleanNote}”` : ''}
                         </p>
                       )}
                     </div>
@@ -1000,6 +1093,36 @@ export function QuickCheckinTab({
         busy={Boolean(confirmDeleteItem && busyItemId === confirmDeleteItem.id)}
         onCancel={() => setConfirmDeleteItem(null)}
         onConfirm={handleConfirmDeleteItem}
+      />
+
+      <ExtraSessionWarningModal
+        open={Boolean(extraWarningState)}
+        memberName={extraWarningState?.member.fullName ?? ''}
+        memberCode={extraWarningState?.member.memberCode}
+        packageName={extraWarningState?.member.activePackage?.packageType}
+        warning={extraWarningState?.warning ?? null}
+        busy={submitting}
+        onClose={() => setExtraWarningState(null)}
+        onProceedExtra={(extraReason) => {
+          if (!extraWarningState) return
+          void performMemberCheckin(extraWarningState.member, {
+            isExtraSession: true,
+            extraSessionReason: extraReason
+          })
+        }}
+        onOpenRenewal={(autoDeposit) => {
+          const targetMember = extraWarningState?.member
+          setExtraWarningState(null)
+          if (!targetMember) return
+          const activePkg = targetMember.activePackage
+          const sourceChallengePkgId =
+            activePkg &&
+            (activePkg.challengeStatus === 'passed' ||
+              evaluatePackageChallengeStatus(activePkg, todayStr)?.status === 'passed')
+              ? activePkg.id
+              : null
+          onRequestMemberRenewal?.(targetMember.id, autoDeposit, sourceChallengePkgId)
+        }}
       />
     </div>
   )

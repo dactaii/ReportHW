@@ -1,7 +1,10 @@
 import { useMemo, useState } from 'react'
 import {
+  Building2,
+  Check,
   CheckCircle2,
   Clock,
+  Copy,
   Loader2,
   Search,
   Tag,
@@ -10,6 +13,7 @@ import {
   XCircle
 } from 'lucide-react'
 import {
+  buildBankDetailsSummary,
   getPaymentMethodLabel,
   getSourceActionLabel,
   type PaymentConfirmationStatus
@@ -43,7 +47,13 @@ function getSourceBadgeClass(source: PaymentConfirmationRecord['sourceAction']):
       return 'bg-emerald-500/15 text-emerald-300 border-emerald-500/30'
     case 'upgrade':
       return 'bg-amber-500/15 text-amber-300 border-amber-500/30'
+    case 'challenge_refund':
+      return 'bg-rose-500/15 text-rose-300 border-rose-500/30'
   }
+}
+
+function isExpenseConfirmation(item: PaymentConfirmationRecord): boolean {
+  return item.direction === 'expense' || item.sourceAction === 'challenge_refund'
 }
 
 export function PaymentConfirmationsPanel({
@@ -59,6 +69,15 @@ export function PaymentConfirmationsPanel({
 }): JSX.Element {
   const [statusFilter, setStatusFilter] = useState<PaymentQueueStatusFilter>('pending')
   const [search, setSearch] = useState('')
+  const [copiedId, setCopiedId] = useState<string | null>(null)
+
+  const handleCopyBankAccount = (id: string, account: string): void => {
+    void navigator.clipboard?.writeText(account)
+    setCopiedId(id)
+    setTimeout(() => {
+      setCopiedId((cur) => (cur === id ? null : cur))
+    }, 1800)
+  }
 
   const counts = useMemo(() => {
     let pending = 0
@@ -87,16 +106,30 @@ export function PaymentConfirmationsPanel({
     })
   }, [items, search, statusFilter])
 
-  const pendingTotalAmount = useMemo(
-    () =>
-      items
-        .filter((i) => i.status === 'pending')
-        .reduce((sum, i) => sum + i.finalAmount, 0),
-    [items]
-  )
+  const pendingTotals = useMemo(() => {
+    let incomeTotal = 0
+    let expenseTotal = 0
+    for (const i of items) {
+      if (i.status !== 'pending') continue
+      if (isExpenseConfirmation(i)) expenseTotal += i.finalAmount
+      else incomeTotal += i.finalAmount
+    }
+    return { incomeTotal, expenseTotal }
+  }, [items])
 
   return (
     <div className="space-y-3 pb-6">
+      <div className="flex flex-wrap items-center justify-between gap-2 px-0.5">
+        <div>
+          <h2 className="text-sm font-extrabold text-slate-100">
+            Chờ xác nhận thu/chi tiền
+          </h2>
+          <p className="text-[11.5px] text-slate-400">
+            Quản lý duyệt phiếu thu học phí và yêu cầu hoàn cọc Challenge từ Check-in / Học viên
+          </p>
+        </div>
+      </div>
+
       {/* Filter & Summary Header */}
       <div className="hw-card flex flex-wrap items-center justify-between gap-3 p-3.5">
         <div className="flex flex-wrap items-center gap-1.5 text-xs">
@@ -128,11 +161,26 @@ export function PaymentConfirmationsPanel({
 
         <div className="flex flex-wrap items-center gap-3">
           {counts.pending > 0 && (
-            <div className="rounded-xl border border-amber-500/30 bg-amber-500/10 px-3 py-1.5 text-xs">
-              <span className="text-amber-300/90">Tổng chờ xác nhận: </span>
-              <strong className="font-mono text-amber-200">
-                {formatRevenueVnd(pendingTotalAmount)}
-              </strong>
+            <div className="flex flex-wrap items-center gap-2 rounded-xl border border-amber-500/30 bg-amber-500/10 px-3 py-1.5 text-xs">
+              {pendingTotals.incomeTotal > 0 && (
+                <span>
+                  <span className="text-emerald-300/90">Chờ thu: </span>
+                  <strong className="font-mono text-emerald-300">
+                    +{formatRevenueVnd(pendingTotals.incomeTotal)}
+                  </strong>
+                </span>
+              )}
+              {pendingTotals.incomeTotal > 0 && pendingTotals.expenseTotal > 0 && (
+                <span className="text-slate-500">·</span>
+              )}
+              {pendingTotals.expenseTotal > 0 && (
+                <span>
+                  <span className="text-rose-300/90">Chờ chi: </span>
+                  <strong className="font-mono text-rose-300">
+                    -{formatRevenueVnd(pendingTotals.expenseTotal)}
+                  </strong>
+                </span>
+              )}
             </div>
           )}
 
@@ -153,19 +201,19 @@ export function PaymentConfirmationsPanel({
       {loading && items.length === 0 ? (
         <div className="hw-card flex h-44 items-center justify-center gap-2 text-xs text-slate-400">
           <Loader2 className="h-4 w-4 animate-spin text-sky-400" />
-          <span>Đang tải danh sách khoản thu...</span>
+          <span>Đang tải danh sách chờ xác nhận thu/chi...</span>
         </div>
       ) : filtered.length === 0 ? (
         <div className="hw-card flex h-44 flex-col items-center justify-center gap-1.5 text-center text-xs text-slate-400">
           <Clock className="h-7 w-7 text-slate-600" />
           <p className="font-semibold text-slate-300">
             {statusFilter === 'pending'
-              ? 'Không có khoản thu nào đang chờ xác nhận.'
-              : 'Không có khoản thu phù hợp bộ lọc.'}
+              ? 'Không có khoản thu/chi nào đang chờ xác nhận.'
+              : 'Không có khoản thu/chi phù hợp bộ lọc.'}
           </p>
           <p className="text-[11.5px] text-slate-500">
-            Khi Lễ tân thêm nhanh, đăng ký mới, gia hạn hoặc nâng cấp gói có thu tiền, yêu cầu sẽ
-            hiện tại đây theo thời gian thực.
+            Khi nhân viên thu tiền gói tập hoặc gửi yêu cầu hoàn cọc Challenge, yêu cầu sẽ hiển thị
+            tại đây theo thời gian thực.
           </p>
         </div>
       ) : (
@@ -173,7 +221,16 @@ export function PaymentConfirmationsPanel({
           {filtered.map((item) => {
             const isPending = item.status === 'pending'
             const isConfirmed = item.status === 'confirmed'
+            const isExpense = isExpenseConfirmation(item)
+            const bankSummary = isExpense
+              ? buildBankDetailsSummary(
+                  item.bankName,
+                  item.bankAccount,
+                  item.bankAccountHolder
+                )
+              : null
             const isChallengeDeduction =
+              !isExpense &&
               item.discountAmount > 0 &&
               (item.discountReason?.toLowerCase().includes('challenge') ||
                 item.discountAmount === 1_000_000)
@@ -183,7 +240,9 @@ export function PaymentConfirmationsPanel({
                 key={item.id}
                 className={`hw-card flex flex-col justify-between gap-3 p-4 transition-colors lg:flex-row lg:items-center ${
                   isPending
-                    ? 'border-amber-500/35 bg-slate-900/95'
+                    ? isExpense
+                      ? 'border-rose-500/40 bg-slate-900/95'
+                      : 'border-amber-500/35 bg-slate-900/95'
                     : isConfirmed
                       ? 'border-emerald-500/20 bg-slate-900/70'
                       : 'border-slate-800 bg-slate-900/50 opacity-85'
@@ -192,6 +251,16 @@ export function PaymentConfirmationsPanel({
                 {/* Left Details */}
                 <div className="min-w-0 flex-1 space-y-1.5">
                   <div className="flex flex-wrap items-center gap-2">
+                    <span
+                      className={`rounded-full border px-2 py-0.5 text-[10.5px] font-extrabold tracking-wide uppercase ${
+                        isExpense
+                          ? 'border-rose-500/50 bg-rose-500/20 text-rose-200'
+                          : 'border-emerald-500/40 bg-emerald-500/15 text-emerald-300'
+                      }`}
+                    >
+                      {isExpense ? 'PHIẾU CHI · Hoàn cọc Challenge' : 'PHIẾU THU'}
+                    </span>
+
                     <span className="text-sm font-extrabold text-slate-100">
                       {item.memberName}
                     </span>
@@ -204,23 +273,25 @@ export function PaymentConfirmationsPanel({
                       <span className="text-xs text-slate-400">{item.memberPhone}</span>
                     )}
 
-                    <span
-                      className={`rounded-full border px-2 py-0.5 text-[11px] font-bold ${getSourceBadgeClass(
-                        item.sourceAction
-                      )}`}
-                    >
-                      {getSourceActionLabel(item.sourceAction)}
-                    </span>
+                    {!isExpense && (
+                      <span
+                        className={`rounded-full border px-2 py-0.5 text-[11px] font-bold ${getSourceBadgeClass(
+                          item.sourceAction
+                        )}`}
+                      >
+                        {getSourceActionLabel(item.sourceAction)}
+                      </span>
+                    )}
 
                     {item.status === 'pending' ? (
                       <span className="inline-flex items-center gap-1 rounded-full bg-rose-500/20 px-2 py-0.5 text-[11px] font-bold text-rose-300">
                         <span className="h-1.5 w-1.5 animate-pulse rounded-full bg-rose-400" />
-                        Chờ xác nhận
+                        {isExpense ? 'Chờ duyệt chi' : 'Chờ xác nhận'}
                       </span>
                     ) : item.status === 'confirmed' ? (
                       <span className="inline-flex items-center gap-1 rounded-full bg-emerald-500/15 px-2 py-0.5 text-[11px] font-bold text-emerald-300">
                         <CheckCircle2 className="h-3 w-3" />
-                        Đã xác nhận
+                        {isExpense ? 'Đã chi hoàn cọc' : 'Đã xác nhận'}
                       </span>
                     ) : (
                       <span className="inline-flex items-center gap-1 rounded-full bg-slate-800 px-2 py-0.5 text-[11px] font-bold text-slate-400">
@@ -235,13 +306,15 @@ export function PaymentConfirmationsPanel({
                     <span>
                       Gói tập: <strong className="text-white">{item.packageName}</strong>
                     </span>
-                    <span>
-                      Giá gốc:{' '}
-                      <span className="font-mono text-slate-400">
-                        {formatRevenueVnd(item.originalPrice)}
+                    {!isExpense && (
+                      <span>
+                        Giá gốc:{' '}
+                        <span className="font-mono text-slate-400">
+                          {formatRevenueVnd(item.originalPrice)}
+                        </span>
                       </span>
-                    </span>
-                    {item.discountAmount > 0 && (
+                    )}
+                    {item.discountAmount > 0 && !isExpense && (
                       <span
                         className={`inline-flex items-center gap-1 rounded-md px-2 py-0.5 text-[11.5px] font-bold ${
                           isChallengeDeduction
@@ -260,6 +333,38 @@ export function PaymentConfirmationsPanel({
                     </span>
                   </div>
 
+                  {/* Customer Bank Account Info for Expense Transfer */}
+                  {isExpense && bankSummary && (
+                    <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-slate-700/70 bg-slate-950/70 px-3 py-1.5 text-xs">
+                      <div className="flex flex-wrap items-center gap-2 text-slate-200">
+                        <Building2 className="h-3.5 w-3.5 shrink-0 text-sky-400" />
+                        <span className="text-slate-400">TK nhận hoàn:</span>
+                        <span className="font-semibold">{bankSummary}</span>
+                      </div>
+                      {item.bankAccount && (
+                        <button
+                          type="button"
+                          onClick={() =>
+                            handleCopyBankAccount(item.id, item.bankAccount!.trim())
+                          }
+                          className="inline-flex items-center gap-1 rounded-lg border border-slate-700 bg-slate-800 px-2 py-0.5 text-[11px] font-semibold text-sky-300 transition-colors hover:bg-slate-700"
+                        >
+                          {copiedId === item.id ? (
+                            <>
+                              <Check className="h-3 w-3 text-emerald-400" />
+                              <span>Đã chép STK</span>
+                            </>
+                          ) : (
+                            <>
+                              <Copy className="h-3 w-3" />
+                              <span>Sao chép STK</span>
+                            </>
+                          )}
+                        </button>
+                      )}
+                    </div>
+                  )}
+
                   {/* Note + Creator Audit */}
                   <div className="flex flex-wrap items-center gap-x-3 gap-y-0.5 text-[11.5px] text-slate-400">
                     <span className="inline-flex items-center gap-1">
@@ -275,7 +380,10 @@ export function PaymentConfirmationsPanel({
                   {isConfirmed && (
                     <div className="text-[11px] text-emerald-400/90">
                       ✓ Đã xác nhận bởi <strong>{item.confirmedByName || 'Quản lý'}</strong> lúc{' '}
-                      {formatVnTimestamp(item.confirmedAt)} — đã tự động ghi Doanh thu &amp; Chi và thu
+                      {formatVnTimestamp(item.confirmedAt)} —{' '}
+                      {isExpense
+                        ? 'đã ghi nhận hoàn tiền Doanh thu & Phiếu chi Chi và thu'
+                        : 'đã tự động ghi Doanh thu & Chi và thu'}
                     </div>
                   )}
 
@@ -292,9 +400,14 @@ export function PaymentConfirmationsPanel({
                 <div className="flex shrink-0 flex-wrap items-center justify-between gap-3 border-t border-slate-800 pt-2.5 lg:border-t-0 lg:pt-0">
                   <div className="text-left lg:text-right">
                     <p className="text-[10.5px] font-semibold uppercase tracking-wider text-slate-400">
-                      Số tiền thực thu
+                      {isExpense ? 'Số tiền hoàn chi' : 'Số tiền thực thu'}
                     </p>
-                    <p className="font-mono text-lg font-extrabold text-emerald-400 tabular-nums">
+                    <p
+                      className={`font-mono text-lg font-extrabold tabular-nums ${
+                        isExpense ? 'text-rose-400' : 'text-emerald-400'
+                      }`}
+                    >
+                      {isExpense ? '-' : '+'}
                       {formatRevenueVnd(item.finalAmount)}
                     </p>
                   </div>
@@ -312,10 +425,14 @@ export function PaymentConfirmationsPanel({
                       <button
                         type="button"
                         onClick={() => onOpenConfirm(item)}
-                        className="hw-btn-emerald py-1.5 text-xs"
+                        className={
+                          isExpense
+                            ? 'inline-flex items-center gap-1.5 rounded-xl bg-amber-500 px-3 py-1.5 text-xs font-bold text-slate-950 transition-colors hover:bg-amber-400'
+                            : 'hw-btn-emerald py-1.5 text-xs'
+                        }
                       >
                         <CheckCircle2 className="h-3.5 w-3.5" />
-                        <span>Xác nhận đã thu</span>
+                        <span>{isExpense ? 'Xác nhận đã chi' : 'Xác nhận đã thu'}</span>
                       </button>
                     </div>
                   )}

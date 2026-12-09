@@ -1,10 +1,21 @@
 import { useCallback, useEffect, useState } from 'react'
 import { CalendarDays, Grid3X3, History, RefreshCw, UserCheck } from 'lucide-react'
+import { evaluatePackageChallengeStatus } from '@shared/challenge-helpers'
 import type { TimeSlot } from '@shared/checkin-constants'
-import type { CoachRecord, SupabaseConnectionStatus, UserRole } from '@shared/types'
+import { buildPaymentSubmittedToastTitle } from '@shared/payment-confirmation-helpers'
+import type {
+  ChallengeNotificationItem,
+  CoachRecord,
+  MemberSummaryItem,
+  SupabaseConnectionStatus,
+  UserRole
+} from '@shared/types'
+import { RenewPackageModal } from '../members/RenewPackageModal'
+import { ChallengeNotificationsPanel } from './ChallengeNotificationsPanel'
 import { CheckinHistoryTab } from './CheckinHistoryTab'
 import { MonthlyMatrixTab } from './MonthlyMatrixTab'
 import { QuickCheckinTab } from './QuickCheckinTab'
+import { RequestChallengeRefundModal } from './RequestChallengeRefundModal'
 import { WeeklyScheduleTab } from './WeeklyScheduleTab'
 
 type CheckinSubTab = 'quick' | 'weekly' | 'monthly' | 'history'
@@ -28,6 +39,14 @@ export function CheckinView({
   const [coaches, setCoaches] = useState<CoachRecord[]>([])
   const [manualRefresh, setManualRefresh] = useState(0)
   const [prefillSlot, setPrefillSlot] = useState<{ date?: string; slot?: TimeSlot }>({})
+  const [challengeNotifications, setChallengeNotifications] = useState<ChallengeNotificationItem[]>([])
+  const [loadingChallengeNotifs, setLoadingChallengeNotifs] = useState(false)
+  const [refundModalItem, setRefundModalItem] = useState<ChallengeNotificationItem | null>(null)
+  const [renewModalState, setRenewModalState] = useState<{
+    member: MemberSummaryItem
+    autoApplyChallengeDeposit: boolean
+    sourceChallengePackageId: string | null
+  } | null>(null)
 
   const loadCoaches = useCallback(async () => {
     const res = await window.hwApi.listCoaches()
@@ -36,11 +55,75 @@ export function CheckinView({
     }
   }, [])
 
+  const loadChallengeNotifications = useCallback(async () => {
+    setLoadingChallengeNotifs(true)
+    try {
+      const res = await window.hwApi.listChallengeNotifications()
+      if (res.success && res.data) {
+        setChallengeNotifications(res.data)
+      }
+    } finally {
+      setLoadingChallengeNotifs(false)
+    }
+  }, [])
+
   useEffect(() => {
     void loadCoaches()
   }, [loadCoaches])
 
   const combinedRefresh = realtimePulse + manualRefresh
+
+  useEffect(() => {
+    void loadChallengeNotifications()
+  }, [loadChallengeNotifications, combinedRefresh])
+
+  const triggerCheckinRefresh = useCallback(() => {
+    setManualRefresh((n) => n + 1)
+    void loadChallengeNotifications()
+  }, [loadChallengeNotifications])
+
+  const handleOpenMemberRenewal = useCallback(
+    async (
+      memberId: string,
+      autoApplyDeposit: boolean,
+      sourceChallengePackageId: string | null
+    ) => {
+      const res = await window.hwApi.getMemberDetail(memberId)
+      if (!res.success || !res.data) {
+        onNotify(
+          'error',
+          'Không thể mở form gia hạn',
+          res.errorMessage ?? 'Không tải được hồ sơ học viên.'
+        )
+        return
+      }
+      const d = res.data
+      const summary: MemberSummaryItem = {
+        ...d.member,
+        primaryPackage: d.primaryPackage,
+        totalPackagesCount: d.packages.length,
+        effectiveStatus: d.computedStatus.effectiveStatus,
+        daysRemaining: d.computedStatus.daysRemaining,
+        sessionsRemaining: d.computedStatus.sessionsRemaining,
+        isChallengeConversionCandidate: Boolean(
+          d.primaryPackage &&
+            evaluatePackageChallengeStatus(d.primaryPackage)?.status === 'passed'
+        )
+      }
+      setRenewModalState({
+        member: summary,
+        autoApplyChallengeDeposit: autoApplyDeposit,
+        sourceChallengePackageId:
+          sourceChallengePackageId ??
+          (d.primaryPackage &&
+          (d.primaryPackage.challengeStatus === 'passed' ||
+            evaluatePackageChallengeStatus(d.primaryPackage)?.status === 'passed')
+            ? d.primaryPackage.id
+            : null)
+      })
+    },
+    [onNotify]
+  )
 
   const syncLabel =
     supabaseStatus === 'connected'
@@ -107,6 +190,23 @@ export function CheckinView({
         </div>
       </header>
 
+      {/* Challenge Completion Notification Panel (TT thành công) */}
+      <div className="shrink-0">
+        <ChallengeNotificationsPanel
+          items={challengeNotifications}
+          loading={loadingChallengeNotifs}
+          onRefresh={() => void loadChallengeNotifications()}
+          onRenew={(item) =>
+            setRenewModalState({
+              member: item.memberSummary,
+              autoApplyChallengeDeposit: true,
+              sourceChallengePackageId: item.packageId
+            })
+          }
+          onRequestRefund={(item) => setRefundModalItem(item)}
+        />
+      </div>
+
       {/* Active Sub-Tab Workspace */}
       <div className="min-h-0 flex-1 overflow-hidden">
         {activeTab === 'quick' && (
@@ -117,6 +217,10 @@ export function CheckinView({
             refreshTrigger={combinedRefresh}
             onClearPrefill={() => setPrefillSlot({})}
             onPaymentSubmitted={onPaymentSubmitted}
+            onChallengeDataChanged={triggerCheckinRefresh}
+            onRequestMemberRenewal={(memberId, autoDeposit, sourceChallengePkgId) =>
+              void handleOpenMemberRenewal(memberId, autoDeposit, sourceChallengePkgId)
+            }
             onNotify={onNotify}
           />
         )}
@@ -147,6 +251,49 @@ export function CheckinView({
           />
         )}
       </div>
+
+      <RequestChallengeRefundModal
+        open={Boolean(refundModalItem)}
+        item={refundModalItem}
+        onClose={() => setRefundModalItem(null)}
+        onSubmitted={(message) => {
+          setRefundModalItem(null)
+          onNotify('success', message)
+          onPaymentSubmitted?.()
+          triggerCheckinRefresh()
+        }}
+      />
+
+      <RenewPackageModal
+        open={Boolean(renewModalState)}
+        member={renewModalState?.member ?? null}
+        coaches={coaches}
+        refreshTrigger={combinedRefresh}
+        autoApplyChallengeDeposit={renewModalState?.autoApplyChallengeDeposit ?? false}
+        sourceChallengePackageId={renewModalState?.sourceChallengePackageId ?? null}
+        onClose={() => setRenewModalState(null)}
+        onRenewed={(pkg, paymentInfo) => {
+          const memberName = renewModalState?.member.fullName ?? 'Học viên'
+          if (paymentInfo?.paymentError) {
+            onNotify(
+              'info',
+              `Đã gia hạn / lên gói cho ${memberName}`,
+              `Chưa gửi được yêu cầu thu tiền: ${paymentInfo.paymentError}`
+            )
+          } else if (paymentInfo && paymentInfo.submittedAmount > 0) {
+            onNotify(
+              'success',
+              buildPaymentSubmittedToastTitle(paymentInfo.submittedAmount),
+              `${memberName} · ${pkg.packageType}`
+            )
+            onPaymentSubmitted?.()
+          } else {
+            onNotify('success', `Đã gia hạn / lên gói cho ${memberName}`, pkg.packageType)
+          }
+          setRenewModalState(null)
+          triggerCheckinRefresh()
+        }}
+      />
     </div>
   )
 }

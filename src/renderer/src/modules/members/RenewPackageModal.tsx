@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { AlertCircle, ArrowUpCircle, Loader2, X } from 'lucide-react'
+import { evaluatePackageChallengeStatus } from '@shared/challenge-helpers'
 import {
   formatYmdToDmy,
   getVnTodayDateString
@@ -39,6 +40,8 @@ export function RenewPackageModal({
   member,
   coaches,
   refreshTrigger = 0,
+  autoApplyChallengeDeposit = false,
+  sourceChallengePackageId = null,
   onClose,
   onRenewed
 }: {
@@ -46,6 +49,8 @@ export function RenewPackageModal({
   member: MemberSummaryItem | null
   coaches: CoachRecord[]
   refreshTrigger?: number
+  autoApplyChallengeDeposit?: boolean
+  sourceChallengePackageId?: string | null
   onClose: () => void
   onRenewed: (pkg: MemberPackageRecord, paymentInfo?: RenewPaymentSubmissionInfo) => void
 }): JSX.Element | null {
@@ -53,6 +58,13 @@ export function RenewPackageModal({
   const isUpgradingFromChallenge = Boolean(
     currentPkg && isChallengePackageType(currentPkg.packageType)
   )
+  const isPassedChallengePkg = Boolean(
+    currentPkg &&
+      (currentPkg.challengeStatus === 'passed' ||
+        evaluatePackageChallengeStatus(currentPkg)?.status === 'passed')
+  )
+  const effectiveSourceChallengePkgId =
+    sourceChallengePackageId ?? (isPassedChallengePkg ? currentPkg?.id ?? null : null)
 
   const [actionMode, setActionMode] = useState<'renew' | 'upgrade'>('renew')
   const [selectedPkgType, setSelectedPkgType] = useState<string>('1 tháng')
@@ -114,10 +126,20 @@ export function RenewPackageModal({
     setReplacePrevious(
       Boolean(pkg && upgradingChallenge && pkg.status === 'Đang hoạt động')
     )
-    setPayment(createInitialPaymentCollectionState(defaultOpt.packageType, prices))
+    const shouldAutoDeposit = Boolean(
+      autoApplyChallengeDeposit ||
+        (pkg &&
+          (pkg.challengeStatus === 'passed' ||
+            evaluatePackageChallengeStatus(pkg)?.status === 'passed'))
+    )
+    setPayment(
+      createInitialPaymentCollectionState(defaultOpt.packageType, prices, {
+        applyChallengeDeposit: shouldAutoDeposit
+      })
+    )
     setError(null)
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [open, member])
+  }, [open, member, autoApplyChallengeDeposit, sourceChallengePackageId])
 
   useEffect(() => {
     if (!open || !member) return
@@ -201,6 +223,11 @@ export function RenewPackageModal({
       const effectiveReplace = Boolean(
         currentPkg && (replacePrevious || actionMode === 'upgrade')
       )
+      const willCreatePendingPayment = shouldCreatePendingPaymentConfirmation({
+        finalAmount: payment.finalAmount,
+        isFreeTrial: payment.isFreeTrial,
+        packageName: activeOption.packageType
+      })
       const res = await window.hwApi.renewOrUpgradePackage({
         memberId: member.id,
         previousPackageId: currentPkg?.id ?? null,
@@ -213,7 +240,11 @@ export function RenewPackageModal({
         coachName: coachName || undefined,
         paymentMethod: mapPaymentMethodToPackageNote(payment.paymentMethod),
         promoNote: promoNote.trim() || payment.note.trim() || undefined,
-        packageCategory: activeOption.category
+        packageCategory: activeOption.category,
+        sourceChallengePackageId: effectiveSourceChallengePkgId,
+        resolveChallengeImmediately: Boolean(
+          effectiveSourceChallengePkgId && !willCreatePendingPayment
+        )
       })
 
       if (!res.success || !res.data) {
@@ -225,13 +256,7 @@ export function RenewPackageModal({
       let submittedAmount = 0
       let paymentError: string | undefined
 
-      if (
-        shouldCreatePendingPaymentConfirmation({
-          finalAmount: payment.finalAmount,
-          isFreeTrial: payment.isFreeTrial,
-          packageName: activeOption.packageType
-        })
-      ) {
+      if (willCreatePendingPayment) {
         const payRes = await window.hwApi.createPaymentConfirmation({
           memberId: member.id,
           memberCode: member.memberCode,
@@ -239,6 +264,7 @@ export function RenewPackageModal({
           memberPhone: member.phone,
           sourceAction: actionMode,
           packageId: createdPkg.id,
+          memberPackageId: effectiveSourceChallengePkgId,
           packageName: activeOption.packageType,
           packageStartDate: startDate,
           packageEndDate: endDate || null,

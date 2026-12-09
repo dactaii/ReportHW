@@ -48,6 +48,7 @@ import type {
   RevenueExportScope,
   ScanRequest,
   SettingsSnapshot,
+  SubmitChallengeRefundPayload,
   TogglePackageActivePayload,
   UnifiedCheckinHistoryItem,
   UpdateCashDrawerEntryPayload,
@@ -591,6 +592,10 @@ export function registerIpcHandlers(options: RegisterIpcOptions): () => void {
 
   ipcMain.handle('hw:checkin-recent', async (_event, limit?: number) => {
     return checkinService.listRecentCheckins(limit)
+  })
+
+  ipcMain.handle('hw:checkin-list-challenge-notifications', async () => {
+    return checkinService.listChallengeNotifications()
   })
 
   ipcMain.handle(
@@ -1627,6 +1632,15 @@ export function registerIpcHandlers(options: RegisterIpcOptions): () => void {
       const check = requireAdmin()
       if (!check.ok) return { success: false, errorMessage: check.errorMessage }
       return paymentConfirmationService.rejectPaymentRequest(payload)
+    }
+  )
+
+  ipcMain.handle(
+    'payment:submit-challenge-refund',
+    async (_event, payload: SubmitChallengeRefundPayload) => {
+      const check = requireAuthenticated()
+      if (!check.ok) return { success: false, errorMessage: check.errorMessage }
+      return paymentConfirmationService.submitChallengeRefundRequest(payload)
     }
   )
 

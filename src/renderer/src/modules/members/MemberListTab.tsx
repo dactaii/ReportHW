@@ -13,7 +13,9 @@ import {
   Users
 } from 'lucide-react'
 import { PACKAGE_PRESETS } from '@shared/checkin-constants'
+import { isChallengePackageType } from '@shared/member-helpers'
 import type { MemberAggregateStats, MemberSummaryItem } from '@shared/types'
+import { ChallengeStatusBadge } from '../checkin/ChallengeStatusBadge'
 import {
   formatDaysRemainingTag,
   formatPackageDateRange,
@@ -368,6 +370,11 @@ export function MemberListTab({
                         >
                           {m.effectiveStatus}
                         </span>
+                        {pkg && isChallengePackageType(pkg.packageType) && (
+                          <div className="mt-1">
+                            <ChallengeStatusBadge pkg={pkg} showResolutionHint />
+                          </div>
+                        )}
                       </td>
 
                       <td

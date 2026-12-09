@@ -7,10 +7,18 @@ import {
   type TimeSlot
 } from '@shared/checkin-constants'
 import {
+  CHALLENGE_DEFAULT_TARGET_SESSIONS,
+  evaluateChallengeStatus,
+  normalizeChallengeResolution,
+  normalizeChallengeStatus,
+  resolveChallengeEndDate
+} from '@shared/challenge-helpers'
+import {
   appendDatedPackageNote,
   buildPackageActionNote,
   calculatePausedEndDate,
   computeMemberStatus,
+  isChallengePackageType,
   resolvePrimaryPackage
 } from '@shared/member-helpers'
 import { isAdminRole } from '@shared/rbac'
@@ -33,6 +41,10 @@ import type {
 import type { RollingLogger } from '../logger'
 import { checkInternetConnectivity } from '../network'
 import type { SupabaseAuthService } from './auth-service'
+import {
+  recalculateChallengePackageStatus,
+  syncExpiredChallengePackages
+} from './challenge-sync'
 import type { SupabaseClientManager } from './client-manager'
 import { recordLifecycleEvent } from './lifecycle-service'
 
@@ -51,6 +63,10 @@ interface RawMemberPackageRow {
   coach_name: string | null
   notes: string | null
   created_at: string
+  challenge_status?: string | null
+  challenge_resolution?: string | null
+  challenge_completed_at?: string | null
+  challenge_target_sessions?: number | null
 }
 
 interface RawMemberWithPackagesRow {
@@ -66,7 +82,7 @@ interface RawMemberWithPackagesRow {
 }
 
 const PACKAGE_SELECT_COLUMNS =
-  'id, member_id, service_type, package_type, is_unlimited, total_sessions, sessions_used, start_date, end_date, pause_days, status, coach_name, notes, created_at'
+  'id, member_id, service_type, package_type, is_unlimited, total_sessions, sessions_used, start_date, end_date, pause_days, status, coach_name, notes, created_at, challenge_status, challenge_resolution, challenge_completed_at, challenge_target_sessions'
 
 function normalizePackageStatus(raw: string): PackageStatus {
   if (
@@ -80,22 +96,71 @@ function normalizePackageStatus(raw: string): PackageStatus {
   return 'Đang hoạt động'
 }
 
-function mapPackageRow(row: RawMemberPackageRow): MemberPackageRecord {
+function mapPackageRow(
+  row: RawMemberPackageRow,
+  todayUtc7: string = getVnTodayDateString()
+): MemberPackageRecord {
+  const packageType = String(row.package_type)
+  const isUnlimited = Boolean(row.is_unlimited)
+  const totalSessions = isUnlimited ? null : row.total_sessions
+  const sessionsUsed = Number.isFinite(row.sessions_used) ? Number(row.sessions_used) : 0
+  const isChallenge = isChallengePackageType(packageType)
+  const challengeTarget = Math.max(
+    1,
+    Number(row.challenge_target_sessions ?? totalSessions ?? CHALLENGE_DEFAULT_TARGET_SESSIONS)
+  )
+  const challengeResolution = normalizeChallengeResolution(row.challenge_resolution)
+  const dbChallengeStatus = normalizeChallengeStatus(row.challenge_status)
+  let challengeStatus = dbChallengeStatus
+
+  if (isChallenge) {
+    const evalChallenge = evaluateChallengeStatus({
+      isChallenge: true,
+      startDate: String(row.start_date),
+      endDate: row.end_date ? String(row.end_date) : null,
+      validSessions: sessionsUsed,
+      targetSessions: challengeTarget,
+      todayYmd: todayUtc7,
+      currentResolution: challengeResolution
+    })
+    if (
+      challengeResolution === 'pending_refund' ||
+      challengeResolution === 'pending_renewal' ||
+      challengeResolution === 'renewed' ||
+      challengeResolution === 'refunded'
+    ) {
+      challengeStatus = 'passed'
+    } else if (evalChallenge.status === 'passed' || evalChallenge.status === 'failed') {
+      challengeStatus = evalChallenge.status
+    } else {
+      challengeStatus = dbChallengeStatus ?? evalChallenge.status
+    }
+  }
+
   return {
     id: String(row.id),
     memberId: String(row.member_id),
     serviceType: row.service_type === 'PT 1:1' ? 'PT 1:1' : 'MEMBER',
-    packageType: String(row.package_type),
-    isUnlimited: Boolean(row.is_unlimited),
-    totalSessions: row.is_unlimited ? null : row.total_sessions,
-    sessionsUsed: Number.isFinite(row.sessions_used) ? Number(row.sessions_used) : 0,
+    packageType,
+    isUnlimited,
+    totalSessions,
+    sessionsUsed,
     startDate: String(row.start_date),
     endDate: row.end_date ? String(row.end_date) : null,
     pauseDays: Number.isFinite(row.pause_days) ? Number(row.pause_days) : 0,
     status: normalizePackageStatus(String(row.status)),
     coachName: row.coach_name ? String(row.coach_name) : null,
     notes: row.notes ? String(row.notes) : null,
-    createdAt: String(row.created_at ?? new Date().toISOString())
+    createdAt: String(row.created_at ?? new Date().toISOString()),
+    ...(isChallenge
+      ? {
+          challengeStatus,
+          challengeResolution:
+            challengeStatus === 'passed' ? (challengeResolution ?? 'pending') : challengeResolution,
+          challengeCompletedAt: row.challenge_completed_at ?? null,
+          challengeTargetSessions: challengeTarget
+        }
+      : {})
   }
 }
 
@@ -117,7 +182,7 @@ function buildMemberSummary(
   todayUtc7: string
 ): MemberSummaryItem {
   const profile = mapMemberProfile(row)
-  const packages = (row.member_packages ?? []).map(mapPackageRow)
+  const packages = (row.member_packages ?? []).map((p) => mapPackageRow(p, todayUtc7))
   const primaryPackage = resolvePrimaryPackage(packages, todayUtc7)
   const computed = computeMemberStatus(primaryPackage, todayUtc7)
 
@@ -252,6 +317,9 @@ export class MemberService {
   async listMembersWithSummary(): Promise<ServiceActionResult<MembersListResult>> {
     try {
       const client = this.clientManager.getClient()
+      const todayUtc7 = getVnTodayDateString()
+      await syncExpiredChallengePackages(client, this.logger, todayUtc7)
+
       const { data, error } = await client
         .from('members')
         .select(
@@ -263,7 +331,6 @@ export class MemberService {
         return { success: false, errorMessage: error.message }
       }
 
-      const todayUtc7 = getVnTodayDateString()
       const rawRows = (data ?? []) as unknown as RawMemberWithPackagesRow[]
       const members = rawRows.map((row) => buildMemberSummary(row, todayUtc7))
 
@@ -310,7 +377,7 @@ export class MemberService {
         client
           .from('member_checkins')
           .select(
-            'id, checkin_code, member_id, package_id, checkin_date, time_slot, arrival_time, service_content, coach_name, status, notes, created_by, created_by_name, created_at, members(member_code, full_name, phone), member_packages(service_type, package_type)'
+            'id, checkin_code, member_id, package_id, checkin_date, time_slot, arrival_time, service_content, coach_name, status, notes, is_extra_session, extra_session_reason, created_by, created_by_name, created_at, members(member_code, full_name, phone), member_packages(service_type, package_type)'
           )
           .eq('member_id', memberId)
           .order('checkin_date', { ascending: false })
@@ -334,10 +401,10 @@ export class MemberService {
       const member = mapMemberProfile(
         memberRes.data as unknown as Omit<RawMemberWithPackagesRow, 'member_packages'>
       )
-      const packages = ((packagesRes.data ?? []) as unknown as RawMemberPackageRow[]).map(
-        mapPackageRow
-      )
       const todayUtc7 = getVnTodayDateString()
+      const packages = ((packagesRes.data ?? []) as unknown as RawMemberPackageRow[]).map((p) =>
+        mapPackageRow(p, todayUtc7)
+      )
       const primaryPackage = resolvePrimaryPackage(packages, todayUtc7)
       const computedStatus = computeMemberStatus(primaryPackage, todayUtc7)
 
@@ -370,6 +437,9 @@ export class MemberService {
           coachName: String(row.coach_name),
           status: row.status as MemberCheckinStatus,
           notes: typeof row.notes === 'string' ? row.notes : null,
+          isExtraSession: Boolean(row.is_extra_session),
+          extraSessionReason:
+            typeof row.extra_session_reason === 'string' ? row.extra_session_reason : null,
           createdBy: typeof row.created_by === 'string' ? row.created_by : null,
           createdByName: typeof row.created_by_name === 'string' ? row.created_by_name : null,
           createdAt: String(row.created_at ?? new Date().toISOString())
@@ -484,6 +554,20 @@ export class MemberService {
         note: payload.packageNotes
       })
 
+      const todayUtc7 = getVnTodayDateString()
+      const isChallenge = isChallengePackageType(packageType)
+      const effectiveEndDate = isChallenge
+        ? resolveChallengeEndDate(startDate, payload.endDate) || null
+        : payload.endDate?.trim() || null
+      const challengeTarget = isChallenge
+        ? Math.max(1, Number(payload.totalSessions ?? CHALLENGE_DEFAULT_TARGET_SESSIONS))
+        : CHALLENGE_DEFAULT_TARGET_SESSIONS
+      const initialChallengeStatus = isChallenge
+        ? effectiveEndDate && todayUtc7 > effectiveEndDate
+          ? 'failed'
+          : 'in_progress'
+        : null
+
       const { data: pkgRow, error: pkgErr } = await client
         .from('member_packages')
         .insert({
@@ -491,14 +575,18 @@ export class MemberService {
           service_type: 'MEMBER',
           package_type: packageType,
           is_unlimited: payload.isUnlimited,
-          total_sessions: payload.isUnlimited ? null : payload.totalSessions ?? null,
+          total_sessions: payload.isUnlimited
+            ? null
+            : payload.totalSessions ?? (isChallenge ? challengeTarget : null),
           sessions_used: 0,
           start_date: startDate,
-          end_date: payload.endDate?.trim() || null,
+          end_date: effectiveEndDate,
           pause_days: 0,
-          status: 'Đang hoạt động',
+          status: initialChallengeStatus === 'failed' ? 'Hết hạn' : 'Đang hoạt động',
           coach_name: payload.coachName?.trim() || null,
-          notes: formattedPkgNotes
+          notes: formattedPkgNotes,
+          challenge_status: initialChallengeStatus,
+          challenge_target_sessions: challengeTarget
         })
         .select(PACKAGE_SELECT_COLUMNS)
         .single()
@@ -656,6 +744,19 @@ export class MemberService {
         note: payload.promoNote
       })
 
+      const isChallenge = isChallengePackageType(packageType)
+      const effectiveEndDate = isChallenge
+        ? resolveChallengeEndDate(startDate, payload.endDate) || null
+        : payload.endDate?.trim() || null
+      const challengeTarget = isChallenge
+        ? Math.max(1, Number(payload.totalSessions ?? CHALLENGE_DEFAULT_TARGET_SESSIONS))
+        : CHALLENGE_DEFAULT_TARGET_SESSIONS
+      const initialChallengeStatus = isChallenge
+        ? effectiveEndDate && todayUtc7 > effectiveEndDate
+          ? 'failed'
+          : 'in_progress'
+        : null
+
       const { data, error } = await client
         .from('member_packages')
         .insert({
@@ -663,14 +764,18 @@ export class MemberService {
           service_type: 'MEMBER',
           package_type: packageType,
           is_unlimited: payload.isUnlimited,
-          total_sessions: payload.isUnlimited ? null : payload.totalSessions ?? null,
+          total_sessions: payload.isUnlimited
+            ? null
+            : payload.totalSessions ?? (isChallenge ? challengeTarget : null),
           sessions_used: 0,
           start_date: startDate,
-          end_date: payload.endDate?.trim() || null,
+          end_date: effectiveEndDate,
           pause_days: 0,
-          status: 'Đang hoạt động',
+          status: initialChallengeStatus === 'failed' ? 'Hết hạn' : 'Đang hoạt động',
           coach_name: payload.coachName?.trim() || null,
-          notes: formattedNotes
+          notes: formattedNotes,
+          challenge_status: initialChallengeStatus,
+          challenge_target_sessions: challengeTarget
         })
         .select(PACKAGE_SELECT_COLUMNS)
         .single()
@@ -680,6 +785,14 @@ export class MemberService {
           success: false,
           errorMessage: error?.message ?? 'Không thể lưu gói gia hạn / nâng cấp.'
         }
+      }
+
+      if (payload.sourceChallengePackageId && payload.resolveChallengeImmediately) {
+        await client
+          .from('member_packages')
+          .update({ challenge_resolution: 'renewed' })
+          .eq('id', payload.sourceChallengePackageId)
+          .eq('challenge_status', 'passed')
       }
 
       const mapped = mapPackageRow(data as unknown as RawMemberPackageRow)
@@ -861,7 +974,18 @@ export class MemberService {
         }
       }
 
-      const mapped = mapPackageRow(data as unknown as RawMemberPackageRow)
+      let mapped = mapPackageRow(data as unknown as RawMemberPackageRow)
+      if (isChallengePackageType(mapped.packageType)) {
+        await recalculateChallengePackageStatus(client, this.logger, mapped.id)
+        const { data: refreshedPkg } = await client
+          .from('member_packages')
+          .select(PACKAGE_SELECT_COLUMNS)
+          .eq('id', mapped.id)
+          .maybeSingle()
+        if (refreshedPkg) {
+          mapped = mapPackageRow(refreshedPkg as unknown as RawMemberPackageRow)
+        }
+      }
       this.logger.info('Members', `Admin đã chỉnh sửa gói tập ${mapped.id} (${mapped.packageType}).`)
       return { success: true, data: mapped }
     } catch (err) {

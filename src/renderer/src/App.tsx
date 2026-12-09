@@ -131,12 +131,16 @@ export function App(): JSX.Element {
           if (seenPendingIdsRef.current.has(evt.recordId)) return
           seenPendingIdsRef.current.add(evt.recordId)
         }
+        const isExpense =
+          evt.direction === 'expense' || evt.sourceAction === 'challenge_refund'
         const memberLabel = evt.memberName ?? 'Học viên'
         const amountLabel = formatRevenueVnd(evt.finalAmount ?? 0)
         const byLabel = evt.createdByName ? ` · Tạo bởi ${evt.createdByName}` : ''
         pushToast(
           'info',
-          'Có khoản thu mới cần xác nhận',
+          isExpense
+            ? 'Có yêu cầu hoàn cọc Challenge cần duyệt chi'
+            : 'Có khoản thu mới cần xác nhận',
           `${memberLabel} · ${amountLabel}${byLabel}`,
           {
             label: 'Xem ngay',
@@ -480,7 +484,7 @@ export function App(): JSX.Element {
             authSession.configured ||
             Boolean(settings?.config.supabaseUrl && settings?.config.supabaseAnonKey)
           }
-          appVersion={settings?.appVersion ?? '1.8.6'}
+          appVersion={settings?.appVersion ?? '1.8.7'}
           onLoginSuccess={(session) => {
             setAuthSession(session)
             setActiveModule('home')
@@ -590,7 +594,7 @@ export function App(): JSX.Element {
         <Sidebar
           activeModule={activeModule}
           collapsed={sidebarCollapsed}
-          appVersion={settings?.appVersion ?? '1.8.6'}
+          appVersion={settings?.appVersion ?? '1.8.7'}
           userRole={currentUser.role}
           pendingRevenueCount={currentUser.role === 'admin' ? pendingPaymentCount : 0}
           onSelectModule={navigateModule}
