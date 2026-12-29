@@ -315,9 +315,17 @@ export function getCheckinEligibilityWarning(
     challengeEval?.isChallenge || isChallengePackageType(activePackage.packageType)
   )
 
+  const checkDate = targetCheckinDateYmd?.trim() || todayYmd
+
   if (isChallenge) {
     const evalRes =
       challengeEval ?? evaluatePackageChallengeStatus(activePackage, todayYmd)!
+    const effectiveEnd = resolveChallengeEndDate(activePackage.startDate, activePackage.endDate)
+    const isDateInChallengeWindow =
+      isValidYmd(activePackage.startDate) &&
+      isValidYmd(effectiveEnd) &&
+      checkDate >= activePackage.startDate &&
+      checkDate <= effectiveEnd
 
     if (evalRes.status === 'passed') {
       return {
@@ -333,19 +341,32 @@ export function getCheckinEligibilityWarning(
     }
 
     if (evalRes.status === 'failed') {
+      if (!isDateInChallengeWindow) {
+        return {
+          type: 'challenge_failed',
+          title: 'Gói Challenge đã hết hạn 14 ngày (TT thất bại)',
+          message: `Gói Challenge đã quá hạn 14 ngày (TT thất bại) — chỉ đạt ${evalRes.validSessions}/${evalRes.targetSessions} buổi`,
+          statusBadgeLabel: formatChallengeBadgeText(evalRes),
+          suggestRenewal: true,
+          autoApplyChallengeDeposit: false,
+          validSessions: evalRes.validSessions,
+          targetSessions: evalRes.targetSessions
+        }
+      }
+      // Retroactive check-in bù within [startDate, effectiveEnd]: fall through to daily limit check
+    } else if (!isDateInChallengeWindow) {
       return {
         type: 'challenge_failed',
-        title: 'Gói Challenge đã hết hạn 14 ngày (TT thất bại)',
-        message: `Gói Challenge đã quá hạn 14 ngày (TT thất bại) — chỉ đạt ${evalRes.validSessions}/${evalRes.targetSessions} buổi`,
+        title: 'Ngày check-in nằm ngoài thời hạn Challenge',
+        message: `Ngày tập ${formatYmdToDmy(checkDate)} nằm ngoài thời hạn Challenge (${formatYmdToDmy(activePackage.startDate)} → ${formatYmdToDmy(effectiveEnd)}), sẽ không được tính vào mục tiêu ${evalRes.targetSessions} buổi.`,
         statusBadgeLabel: formatChallengeBadgeText(evalRes),
-        suggestRenewal: true,
+        suggestRenewal: false,
         autoApplyChallengeDeposit: false,
         validSessions: evalRes.validSessions,
         targetSessions: evalRes.targetSessions
       }
     }
 
-    const checkDate = targetCheckinDateYmd?.trim() || todayYmd
     const dateSessionsCount =
       activePackage.challengeCheckinsByDate?.[checkDate] ??
       (checkDate === todayYmd ? evalRes.todaySessionsCount : 0)
@@ -371,6 +392,17 @@ export function getCheckinEligibilityWarning(
     return null
   }
   if (computed.isExpired) {
+    const isDateInPackageWindow =
+      computed.effectiveStatus === 'Hết hạn' &&
+      isValidYmd(activePackage.startDate) &&
+      isValidYmd(activePackage.endDate) &&
+      checkDate >= activePackage.startDate &&
+      checkDate <= activePackage.endDate
+
+    if (isDateInPackageWindow) {
+      return null
+    }
+
     const reasonText =
       computed.effectiveStatus === 'Hết buổi'
         ? `Gói tập hiện tại (${activePackage.packageType}) đã hết buổi (${activePackage.sessionsUsed}/${activePackage.totalSessions ?? 0}).`

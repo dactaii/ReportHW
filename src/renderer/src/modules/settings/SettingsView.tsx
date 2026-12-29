@@ -1,13 +1,20 @@
 import { useEffect, useState } from 'react'
 import {
+  ArrowDownToLine,
+  CheckCircle2,
   Database,
+  ExternalLink,
   Eye,
   EyeOff,
   FolderOpen,
   KeyRound,
+  Loader2,
   Lock,
+  RefreshCw,
   RotateCcw,
+  RotateCw,
   Save,
+  Sparkles,
   Terminal,
   Upload,
   UserCheck,
@@ -22,11 +29,13 @@ import { canViewSensitiveSettings, getRoleDisplayName } from '@shared/rbac'
 import type {
   AdMarkerRule,
   AppConfig,
+  AppUpdateStatus,
   AuthUserProfile,
   LogEntry,
   ServiceAccountInfo,
   SettingsSnapshot
 } from '@shared/types'
+import { formatBytes, formatDownloadSpeed } from '@shared/updater-helpers'
 import { AdMarkerManager } from '@renderer/components/AdMarkerManager'
 import { LogViewerModal } from '@renderer/components/LogDrawer'
 import { CredentialsDropzone } from './CredentialsDropzone'
@@ -45,7 +54,12 @@ export function SettingsView({
   onOpenUserDataFolder,
   onOpenChangePassword,
   onOpenCsvImport,
-  onTestSupabase
+  onTestSupabase,
+  updateStatus,
+  onCheckForUpdates,
+  onDownloadUpdate,
+  onQuitAndInstallUpdate,
+  onOpenExternalUrl
 }: {
   settings: SettingsSnapshot | null
   currentUser: AuthUserProfile
@@ -61,6 +75,11 @@ export function SettingsView({
   onOpenChangePassword: () => void
   onOpenCsvImport: () => void
   onTestSupabase: (url: string, anonKey: string) => Promise<void>
+  updateStatus: AppUpdateStatus | null
+  onCheckForUpdates: () => Promise<void>
+  onDownloadUpdate: () => Promise<void>
+  onQuitAndInstallUpdate: () => void
+  onOpenExternalUrl: (url: string) => void
 }): JSX.Element {
   const [form, setForm] = useState<AppConfig | null>(settings?.config ?? null)
   const [showMetaToken, setShowMetaToken] = useState(false)
@@ -99,7 +118,8 @@ export function SettingsView({
         await onSaveConfig(form)
       } else {
         await onSaveConfig({
-          minimizeToTray: form.minimizeToTray
+          minimizeToTray: form.minimizeToTray,
+          enableAutoUpdate: form.enableAutoUpdate
         })
       }
     } finally {
@@ -525,26 +545,6 @@ export function SettingsView({
                   className="h-4 w-4 rounded border-slate-300 accent-[#0D6EFD]"
                 />
               </label>
-
-              {canSeeSensitive && (
-                <label className="flex cursor-pointer items-center justify-between border-t border-[#EEF2F7] pt-3 dark:border-slate-800">
-                  <div>
-                    <p className="font-semibold text-[#1E293B] dark:text-slate-200">
-                      Bật kiểm tra cập nhật tự động (Auto-Update)
-                    </p>
-                    <p className="text-[#64748B] dark:text-slate-400">
-                      Mặc định tắt cho bản cá nhân cục bộ; chỉ hoạt động khi cấu hình nguồn phát
-                      hành.
-                    </p>
-                  </div>
-                  <input
-                    type="checkbox"
-                    checked={form.enableAutoUpdate}
-                    onChange={(e) => updateField('enableAutoUpdate', e.target.checked)}
-                    className="h-4 w-4 rounded border-slate-300 accent-[#0D6EFD]"
-                  />
-                </label>
-              )}
             </div>
 
             {canSeeSensitive && (
@@ -580,6 +580,211 @@ export function SettingsView({
                 </div>
               </div>
             )}
+          </section>
+
+          {/* Auto-Update Card (visible to both Admin and Receptionist) */}
+          <section className="hw-card p-5">
+            <div className="flex flex-wrap items-start justify-between gap-3">
+              <div>
+                <span className="hw-section-title text-[#0D6EFD] dark:text-sky-400">
+                  CẬP NHẬT PHẦN MỀM
+                </span>
+                <h2 className="mt-1 flex flex-wrap items-center gap-2 text-sm font-bold text-[#1E293B] dark:text-slate-100">
+                  <Sparkles className="h-4 w-4 text-[#1677FF] dark:text-sky-400" />
+                  <span>Cập nhật ứng dụng (Auto-Update)</span>
+                  <span className="rounded-full bg-slate-100 px-2 py-0.5 font-mono text-[11px] font-bold text-slate-700 dark:bg-slate-800 dark:text-slate-200">
+                    v{settings.appVersion}
+                  </span>
+                  {updateStatus?.isPortable ? (
+                    <span className="rounded-full bg-amber-100 px-2 py-0.5 text-[11px] font-bold text-amber-800 dark:bg-amber-950/70 dark:text-amber-300">
+                      Bản Portable
+                    </span>
+                  ) : (
+                    <span className="rounded-full bg-emerald-100 px-2 py-0.5 text-[11px] font-bold text-emerald-800 dark:bg-emerald-950/70 dark:text-emerald-300">
+                      Bản cài đặt — Tự động cập nhật
+                    </span>
+                  )}
+                </h2>
+                <p className="mt-0.5 text-xs text-[#64748B] dark:text-slate-400">
+                  Tự động phát hiện bản phát hành mới từ GitHub Releases (dactaii/ReportHW) để tải
+                  và cập nhật trực tiếp trong ứng dụng.
+                </p>
+              </div>
+
+              <div className="flex flex-wrap items-center gap-2">
+                {updateStatus?.phase === 'downloaded' && (
+                  <button
+                    type="button"
+                    onClick={onQuitAndInstallUpdate}
+                    className="inline-flex items-center gap-1.5 rounded-lg bg-emerald-500 px-3 py-1.5 text-xs font-bold text-slate-950 transition-colors hover:bg-emerald-400"
+                  >
+                    <RotateCw className="h-3.5 w-3.5" />
+                    <span>Khởi động lại &amp; Cài đặt</span>
+                  </button>
+                )}
+
+                {updateStatus?.phase === 'available' && (
+                  <button
+                    type="button"
+                    onClick={() => void onDownloadUpdate()}
+                    className="hw-btn-primary text-xs"
+                  >
+                    <ArrowDownToLine className="h-3.5 w-3.5" />
+                    <span>Tải bản v{updateStatus.availableVersion}</span>
+                  </button>
+                )}
+
+                <button
+                  type="button"
+                  disabled={
+                    updateStatus?.phase === 'checking' || updateStatus?.phase === 'downloading'
+                  }
+                  onClick={() => void onCheckForUpdates()}
+                  className="hw-btn-secondary text-xs disabled:opacity-60"
+                >
+                  {updateStatus?.phase === 'checking' ? (
+                    <Loader2 className="h-3.5 w-3.5 animate-spin text-[#1677FF]" />
+                  ) : (
+                    <RefreshCw className="h-3.5 w-3.5 text-[#1677FF]" />
+                  )}
+                  <span>
+                    {updateStatus?.phase === 'checking'
+                      ? 'Đang kiểm tra...'
+                      : 'Kiểm tra cập nhật ngay'}
+                  </span>
+                </button>
+
+                <button
+                  type="button"
+                  onClick={() =>
+                    onOpenExternalUrl(
+                      updateStatus?.releaseUrl ??
+                        'https://github.com/dactaii/ReportHW/releases/latest'
+                    )
+                  }
+                  className="hw-btn-secondary text-xs"
+                >
+                  <ExternalLink className="h-3.5 w-3.5 text-[#1677FF]" />
+                  <span>Trang phát hành</span>
+                </button>
+              </div>
+            </div>
+
+            {/* Live Update Status Feedback */}
+            <div className="mt-4 rounded-xl border border-slate-200 bg-[#F8FAFC] px-3.5 py-2.5 text-xs dark:border-slate-800 dark:bg-slate-950/60">
+              {(!updateStatus || updateStatus.phase === 'idle') && (
+                <p className="text-[#64748B] dark:text-slate-400">
+                  Chưa kiểm tra trong phiên này. Bấm <strong>Kiểm tra cập nhật ngay</strong> hoặc
+                  ứng dụng sẽ tự kiểm tra ở nền khi mở.
+                </p>
+              )}
+
+              {updateStatus?.phase === 'checking' && (
+                <p className="flex items-center gap-2 text-sky-400">
+                  <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                  Đang kiểm tra phiên bản mới trên GitHub Releases...
+                </p>
+              )}
+
+              {updateStatus?.phase === 'not-available' && (
+                <p className="flex items-center gap-2 font-medium text-emerald-400">
+                  <CheckCircle2 className="h-3.5 w-3.5" />
+                  <span>
+                    Bạn đang sử dụng phiên bản mới nhất (<strong>v{settings.appVersion}</strong>).
+                  </span>
+                </p>
+              )}
+
+              {updateStatus?.phase === 'available' && (
+                <div className="space-y-1.5">
+                  <p className="font-semibold text-sky-300">
+                    Phát hiện phiên bản mới <strong>v{updateStatus.availableVersion}</strong>! Bấm{' '}
+                    <strong>Tải bản v{updateStatus.availableVersion}</strong> để bắt đầu cập nhật.
+                  </p>
+                  {updateStatus.releaseNotes && (
+                    <pre className="max-h-24 overflow-y-auto whitespace-pre-wrap rounded-lg border border-slate-800 bg-slate-900/70 px-2.5 py-1.5 font-sans text-[11px] text-slate-300">
+                      {updateStatus.releaseNotes}
+                    </pre>
+                  )}
+                </div>
+              )}
+
+              {updateStatus?.phase === 'downloading' && (
+                <div className="space-y-1.5">
+                  <div className="flex flex-wrap items-center justify-between gap-2 text-sky-300">
+                    <span className="font-semibold">
+                      Đang tải bản cập nhật v{updateStatus.availableVersion}…
+                    </span>
+                    <span className="font-mono text-[11px] tabular-nums">
+                      {(updateStatus.downloadPercent ?? 0).toFixed(1)}% ·{' '}
+                      {formatBytes(updateStatus.transferredBytes ?? 0)} /{' '}
+                      {updateStatus.totalBytes ? formatBytes(updateStatus.totalBytes) : '…'} ·{' '}
+                      {formatDownloadSpeed(updateStatus.bytesPerSecond ?? 0)}
+                    </span>
+                  </div>
+                  <div className="h-1.5 w-full overflow-hidden rounded-full bg-slate-800">
+                    <div
+                      className="h-full rounded-full bg-gradient-to-r from-sky-400 to-blue-500 transition-[width] duration-200"
+                      style={{
+                        width: `${Math.max(0, Math.min(100, updateStatus.downloadPercent ?? 0))}%`
+                      }}
+                    />
+                  </div>
+                </div>
+              )}
+
+              {updateStatus?.phase === 'downloaded' && (
+                <p className="flex items-center gap-2 font-semibold text-emerald-400">
+                  <CheckCircle2 className="h-3.5 w-3.5" />
+                  <span>
+                    Đã tải xong <strong>v{updateStatus.availableVersion}</strong>. Bấm{' '}
+                    <strong>Khởi động lại &amp; Cài đặt</strong> để hoàn tất (hoặc ứng dụng sẽ tự
+                    cài khi thoát).
+                  </span>
+                </p>
+              )}
+
+              {updateStatus?.phase === 'unsupported-portable' && (
+                <p className="text-amber-300">
+                  Có bản mới <strong>v{updateStatus.availableVersion}</strong>. Bạn đang chạy bản{' '}
+                  <strong>Portable</strong> nên không thể tự ghi đè — vui lòng bấm{' '}
+                  <strong>Trang phát hành</strong> để tải bản <strong>Setup</strong> 1 lần duy nhất
+                  cho các lần sau tự động cập nhật.
+                </p>
+              )}
+
+              {updateStatus?.phase === 'dev-mode' && (
+                <p className="text-slate-400">{updateStatus.errorMessage}</p>
+              )}
+
+              {updateStatus?.phase === 'error' && (
+                <p className="text-rose-400">{updateStatus.errorMessage}</p>
+              )}
+
+              {updateStatus?.checkedAt && (
+                <p className="mt-1.5 text-[11px] text-slate-500">
+                  Lần kiểm tra gần nhất:{' '}
+                  {new Date(updateStatus.checkedAt).toLocaleString('vi-VN')}
+                </p>
+              )}
+            </div>
+
+            <label className="mt-4 flex cursor-pointer items-center justify-between border-t border-[#EEF2F7] pt-3 text-xs dark:border-slate-800">
+              <div>
+                <p className="font-semibold text-[#1E293B] dark:text-slate-200">
+                  Tự động kiểm tra cập nhật mới khi mở ứng dụng
+                </p>
+                <p className="text-[#64748B] dark:text-slate-400">
+                  Ứng dụng chỉ hiện thông báo khi có bản mới và chờ bạn bấm tải về.
+                </p>
+              </div>
+              <input
+                type="checkbox"
+                checked={form.enableAutoUpdate}
+                onChange={(e) => updateField('enableAutoUpdate', e.target.checked)}
+                className="h-4 w-4 rounded border-slate-300 accent-[#0D6EFD]"
+              />
+            </label>
           </section>
 
           {/* Compact On-Demand System Logs Utility Card */}

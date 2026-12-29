@@ -22,6 +22,7 @@ import {
   PACKAGE_STATUSES,
   type PackageStatus
 } from '@shared/checkin-constants'
+import { resolveChallengeEndDate } from '@shared/challenge-helpers'
 import { isChallengePackageType } from '@shared/member-helpers'
 import {
   buildDropdownOptionsWithCurrent,
@@ -101,6 +102,7 @@ export function MemberDetailDrawer({
   const [deletingMember, setDeletingMember] = useState(false)
   const [pendingDeletePkg, setPendingDeletePkg] = useState<MemberPackageRecord | null>(null)
   const [deletingPkgId, setDeletingPkgId] = useState<string | null>(null)
+  const [promotingCheckinId, setPromotingCheckinId] = useState<string | null>(null)
 
   const adminPkgOptions = useMemo(
     () => buildDropdownOptionsWithCurrent(toSelectableCatalogOptions(catalogPrices), pkgType),
@@ -254,6 +256,25 @@ export function MemberDetailDrawer({
       onMemberMutated()
     } finally {
       setDeletingPkgId(null)
+    }
+  }
+
+  const handlePromoteExtraCheckin = async (checkinId: string): Promise<void> => {
+    setPromotingCheckinId(checkinId)
+    try {
+      const res = await window.hwApi.updateMemberCheckin(checkinId, {
+        isExtraSession: false,
+        extraSessionReason: null
+      })
+      if (!res.success) {
+        onNotify('error', 'Không thể cập nhật buổi tập', res.errorMessage)
+        return
+      }
+      onNotify('success', 'Đã tính buổi tập vào tiến độ gói Challenge')
+      void loadDetail()
+      onMemberMutated()
+    } finally {
+      setPromotingCheckinId(null)
     }
   }
 
@@ -954,6 +975,40 @@ export function MemberDetailDrawer({
                           )}
                         </div>
                         <div className="flex shrink-0 items-center gap-1.5">
+                          {c.isExtraSession &&
+                            c.status === 'Đi đúng giờ' &&
+                            (() => {
+                              const linkedPkg =
+                                detail.packages.find((p) => p.id === c.packageId) ?? null
+                              if (!linkedPkg || !isChallengePackageType(linkedPkg.packageType)) {
+                                return null
+                              }
+                              const effectiveEnd = resolveChallengeEndDate(
+                                linkedPkg.startDate,
+                                linkedPkg.endDate
+                              )
+                              const inWindow =
+                                Boolean(linkedPkg.startDate && effectiveEnd) &&
+                                c.checkinDate >= linkedPkg.startDate &&
+                                c.checkinDate <= effectiveEnd
+                              if (!inWindow) return null
+                              return (
+                                <button
+                                  type="button"
+                                  disabled={promotingCheckinId === c.id}
+                                  onClick={() => void handlePromoteExtraCheckin(c.id)}
+                                  title="Chuyển buổi dư này thành buổi hợp lệ trong hạn Challenge"
+                                  className="inline-flex items-center gap-1 rounded-full border border-emerald-500/70 bg-emerald-950/60 px-2 py-0.5 text-[11px] font-bold text-emerald-300 transition-colors hover:bg-emerald-900/70 disabled:opacity-50"
+                                >
+                                  {promotingCheckinId === c.id ? (
+                                    <Loader2 className="h-3 w-3 animate-spin" />
+                                  ) : (
+                                    <Check className="h-3 w-3" />
+                                  )}
+                                  <span>Tính vào gói</span>
+                                </button>
+                              )
+                            })()}
                           {c.isExtraSession && (
                             <span className="rounded-full border border-amber-600/70 bg-amber-950/70 px-2 py-0.5 text-[11px] font-bold text-amber-300">
                               Buổi dư

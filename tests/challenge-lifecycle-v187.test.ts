@@ -655,7 +655,7 @@ describe('HW Manager v1.8.7 — Challenge Lifecycle, Check-in Notifications & Th
     expect(passedWarning?.autoApplyChallengeDeposit).toBe(true)
     expect(passedWarning?.suggestRenewal).toBe(true)
 
-    // Expired Challenge (< 7) -> challenge_failed warning
+    // Expired Challenge (< 7) with check-in date OUTSIDE window -> challenge_failed warning
     const failedWarning = getCheckinEligibilityWarning(
       { id: 'm1', fullName: 'HV A' },
       { ...challengePkg, sessionsUsed: 4 },
@@ -666,25 +666,65 @@ describe('HW Manager v1.8.7 — Challenge Lifecycle, Check-in Notifications & Th
     expect(failedWarning?.type).toBe('challenge_failed')
     expect(failedWarning?.autoApplyChallengeDeposit).toBe(false)
 
-    // Expired regular package -> package_expired warning
+    // Expired Challenge (< 7) with RETROACTIVE check-in date INSIDE [startDate, endDate] -> ALLOWED (null warning)
+    const retroactiveAllowed = getCheckinEligibilityWarning(
+      { id: 'm1', fullName: 'HV A' },
+      { ...challengePkg, sessionsUsed: 5 },
+      null,
+      '2026-12-28',
+      '2026-12-12'
+    )
+    expect(retroactiveAllowed).toBeNull()
+
+    // Already reached 7/7 -> still returns challenge_passed even for date inside window
+    const retroactiveAfterPassed = getCheckinEligibilityWarning(
+      { id: 'm1', fullName: 'HV A' },
+      { ...challengePkg, sessionsUsed: 7 },
+      null,
+      '2026-12-28',
+      '2026-12-12'
+    )
+    expect(retroactiveAfterPassed?.type).toBe('challenge_passed')
+
+    // Expired regular package -> package_expired warning when outside window, null when inside window
+    const regularPkg = {
+      id: 'pkg-reg',
+      packageType: '12 buổi',
+      isUnlimited: false,
+      totalSessions: 12,
+      sessionsUsed: 12,
+      startDate: '2026-11-01',
+      endDate: '2026-12-30',
+      pauseDays: 0,
+      status: 'Hết buổi' as const
+    }
     const regularExpired = getCheckinEligibilityWarning(
       { id: 'm2', fullName: 'HV B' },
-      {
-        id: 'pkg-reg',
-        packageType: '12 buổi',
-        isUnlimited: false,
-        totalSessions: 12,
-        sessionsUsed: 12,
-        startDate: '2026-11-01',
-        endDate: '2026-12-30',
-        pauseDays: 0,
-        status: 'Hết buổi'
-      },
+      regularPkg,
       null,
       '2026-12-08',
       '2026-12-08'
     )
     expect(regularExpired?.type).toBe('package_expired')
+
+    const regularTimeExpiredRetro = getCheckinEligibilityWarning(
+      { id: 'm2', fullName: 'HV B' },
+      {
+        id: 'pkg-reg-time',
+        packageType: '1 tháng',
+        isUnlimited: true,
+        totalSessions: null,
+        sessionsUsed: 5,
+        startDate: '2026-11-01',
+        endDate: '2026-12-01',
+        pauseDays: 0,
+        status: 'Hết hạn'
+      },
+      null,
+      '2026-12-28',
+      '2026-11-20'
+    )
+    expect(regularTimeExpiredRetro).toBeNull()
   })
 
   it('reaches TT thành công on 7th check-in, supports undo deletion, and auto-expires missed Challenges', async () => {
@@ -725,10 +765,11 @@ describe('HW Manager v1.8.7 — Challenge Lifecycle, Check-in Notifications & Th
     expect(notifs1.data).toHaveLength(1)
     expect(notifs1.data?.[0].challengeStatus).toBe('passed')
 
-    // Undo safety: deleting accidental 7th check-in reverts status back to in_progress
+    // Undo safety: deleting accidental 7th check-in reverts status back to in_progress (when within window)
     const delRes = await h.checkinService.deleteMemberCheckin(seventhId)
     expect(delRes.success).toBe(true)
     expect(h.packages[0].sessions_used).toBe(6)
+    await recalculateChallengePackageStatus(h.client as never, h.logger, 'pkg-ch-1', '2026-12-10')
     expect(h.packages[0].challenge_status).toBe('in_progress')
     expect(h.packages[0].challenge_resolution).toBeNull()
 
@@ -756,8 +797,27 @@ describe('HW Manager v1.8.7 — Challenge Lifecycle, Check-in Notifications & Th
     expect(h.packages[0].challenge_status).toBe('failed')
     expect(h.packages[0].status).toBe('Hết hạn')
 
-    // Test batch sweep helper on expired in_progress Challenge package
+    // Retroactive check-in bù inside window upgrades failed ('Hết hạn') -> passed ('Hết buổi')!
+    const retroRes = await h.checkinService.createMemberCheckin({
+      memberId: 'mem-1',
+      packageId: 'pkg-ch-1',
+      checkinDate: '2026-12-10',
+      timeSlot: '18:30 - 19:45',
+      coachName: 'HLV Minh',
+      status: 'Đi đúng giờ',
+      isExtraSession: false
+    })
+    expect(retroRes.success).toBe(true)
+    expect(h.packages[0].sessions_used).toBe(7)
+    expect(h.packages[0].challenge_status).toBe('passed')
+    expect(h.packages[0].status).toBe('Hết buổi')
+    expect(h.packages[0].challenge_resolution).toBe('pending')
+
+    // Test batch sweep helper on expired in_progress Challenge package (< 7)
+    h.checkins.splice(h.checkins.length - 1, 1)
+    h.packages[0].sessions_used = 6
     h.packages[0].challenge_status = 'in_progress'
+    h.packages[0].challenge_resolution = null
     h.packages[0].status = 'Đang hoạt động'
     const swept = await syncExpiredChallengePackages(h.client as never, h.logger, '2026-12-16')
     expect(swept).toBe(1)

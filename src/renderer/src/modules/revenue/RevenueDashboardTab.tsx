@@ -18,11 +18,13 @@ import {
   Wallet,
   X
 } from 'lucide-react'
-import { formatYmdToDmy } from '@shared/checkin-constants'
+import { formatYmdToDmy, getVnTodayDateString } from '@shared/checkin-constants'
 import { computeDetailedFunnel } from '@shared/funnel-helpers'
 import {
   formatRevenueVnd,
   formatYearMonthVi,
+  isInstallmentPaymentPlan,
+  summarizeOrderInstallments,
   toYearMonth
 } from '@shared/revenue-helpers'
 import type {
@@ -83,6 +85,18 @@ export function RevenueDashboardTab({
 
   const pendingRefunds = refunds.filter((r) => r.payoutStatus === 'Chờ chi')
   const pendingRefundsTotal = pendingRefunds.reduce((sum, r) => sum + r.refundAmount, 0)
+  const todayStr = getVnTodayDateString()
+  const urgentInstallmentsCount = orders.filter((o) => {
+    if (
+      !isInstallmentPaymentPlan(o.paymentPlan) &&
+      o.installment2Status !== 'Chưa thu' &&
+      (o.installmentCount ?? 1) <= 1
+    ) {
+      return false
+    }
+    const s = summarizeOrderInstallments(o, todayStr)
+    return s.urgency === 'overdue' || s.urgency === 'due_today' || s.urgency === 'due_soon'
+  }).length
 
   const monthOrders = orders.filter((o) => toYearMonth(o.dataMonth) === yearMonth)
   const hasAnyPtLegacy = monthlyStats.some((m) => m.ptLegacyCount > 0)
@@ -215,15 +229,21 @@ export function RevenueDashboardTab({
             <button
               type="button"
               onClick={onJumpToDebtOrders}
-              className="inline-flex items-center gap-2 rounded-xl border border-amber-200 bg-amber-50 px-3.5 py-2 text-xs font-semibold text-amber-800 transition-colors hover:bg-amber-100 dark:border-amber-900/60 dark:bg-amber-950/50 dark:text-amber-300 dark:hover:bg-amber-950/80"
+              className={`inline-flex items-center gap-2 rounded-xl border px-3.5 py-2 text-xs font-semibold transition-colors ${
+                urgentInstallmentsCount > 0
+                  ? 'border-rose-300 bg-rose-50 text-rose-800 hover:bg-rose-100 dark:border-rose-900/60 dark:bg-rose-950/50 dark:text-rose-300 dark:hover:bg-rose-950/80'
+                  : 'border-amber-200 bg-amber-50 text-amber-800 hover:bg-amber-100 dark:border-amber-900/60 dark:bg-amber-950/50 dark:text-amber-300 dark:hover:bg-amber-950/80'
+              }`}
             >
-              <AlertTriangle className="h-4 w-4 shrink-0 text-amber-600 dark:text-amber-400" />
+              <AlertTriangle className="h-4 w-4 shrink-0" />
               <span className="whitespace-nowrap">
-                {installmentDebt.unpaidInstallmentCount} đơn thanh toán 2 đợt đang Chưa thu:
+                {installmentDebt.unpaidInstallmentCount} đơn trả theo đợt chưa thu
+                {urgentInstallmentsCount > 0 ? ` (${urgentInstallmentsCount} quá hạn / sắp hạn)` : ''}:
               </span>
               <span className="whitespace-nowrap font-bold tabular-nums">
                 {formatRevenueVnd(installmentDebt.unpaidInstallmentTotal)}
               </span>
+              <span className="underline opacity-80">Xem lịch nhắc</span>
             </button>
           )}
 
@@ -753,17 +773,23 @@ export function RevenueDashboardTab({
                       <span className="text-[#475569] dark:text-slate-300">
                         {o.paymentMethod === 'Chuyển khoản' ? 'CK' : o.paymentMethod === 'Tiền mặt' ? 'TM' : 'Khác'}
                       </span>
-                      {o.paymentPlan === 'Thanh toán 2 đợt' && (
-                        <span
-                          className={`ml-1.5 inline-flex rounded-full px-1.5 py-0.5 text-[10.5px] font-semibold ${
-                            o.installment2Status === 'Chưa thu'
-                              ? 'bg-amber-100 text-amber-800 dark:bg-amber-950/70 dark:text-amber-300'
-                              : 'bg-emerald-100 text-emerald-700 dark:bg-emerald-950/70 dark:text-emerald-300'
-                          }`}
-                        >
-                          {o.installment2Status === 'Chưa thu' ? 'Chưa thu Đ2' : 'Đã thu Đ2'}
-                        </span>
-                      )}
+                      {isInstallmentPaymentPlan(o.paymentPlan) && (() => {
+                        const instSummary = summarizeOrderInstallments(o, todayStr)
+                        const unpaid = instSummary.remainingAmount > 0
+                        return (
+                          <span
+                            className={`ml-1.5 inline-flex rounded-full px-1.5 py-0.5 text-[10.5px] font-semibold ${
+                              unpaid
+                                ? 'bg-amber-100 text-amber-800 dark:bg-amber-950/70 dark:text-amber-300'
+                                : 'bg-emerald-100 text-emerald-700 dark:bg-emerald-950/70 dark:text-emerald-300'
+                            }`}
+                          >
+                            {unpaid
+                              ? `Còn ${instSummary.paidCount}/${instSummary.totalCount} đợt`
+                              : `Đủ ${instSummary.totalCount} đợt`}
+                          </span>
+                        )
+                      })()}
                     </td>
                     <td className="whitespace-nowrap px-3 py-2 tabular-nums text-[#64748B] dark:text-slate-400">
                       {o.paymentDate ? formatYmdToDmy(o.paymentDate) : '—'}

@@ -27,14 +27,17 @@ extraResources:
 asar: true
 afterSign: scripts/after-sign.cjs
 
-# Toggleable electron-updater publish template (inactive unless enableAutoUpdate + HW_UPDATE_URL/repo set)
+# GitHub Releases auto-update configuration (public repo: dactaii/ReportHW)
 publish:
-  provider: generic
-  url: https://example.invalid/hw-manager-updates
+  provider: github
+  owner: dactaii
+  repo: ReportHW
+  releaseType: release
 
 win:
   icon: build/icon.ico
   requestedExecutionLevel: asInvoker
+  verifyUpdateCodeSignature: false
   target:
     - target: nsis
       arch:

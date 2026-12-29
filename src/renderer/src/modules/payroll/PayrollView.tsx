@@ -561,6 +561,7 @@ export function PayrollView({
             <PayrollSummaryTab
               payrollRows={payrollRows}
               summary={summary}
+              config={config}
               markingAllPaid={busyBulk}
               onTogglePaid={handleTogglePaid}
               onMarkAllPaid={handleMarkAllPaid}

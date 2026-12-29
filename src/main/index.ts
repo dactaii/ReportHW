@@ -27,7 +27,7 @@ import { PayrollService } from './core/supabase/payroll-service'
 import { SupabaseRealtimeService } from './core/supabase/realtime-service'
 import { RevenueService } from './core/supabase/revenue-service'
 import { registerIpcHandlers } from './ipc'
-import { configureAutoUpdater } from './updater'
+import { AutoUpdaterService } from './updater'
 
 // Ensure WebSocket is available in Electron main process for Supabase Realtime
 import WebSocket from 'ws'
@@ -42,6 +42,7 @@ let wasMaximizedBeforeHide = true
 let currentConfig: AppConfig = { ...DEFAULT_APP_CONFIG }
 let logger: RollingLogger | null = null
 let cleanupIpc: (() => void) | null = null
+let updaterService: AutoUpdaterService | null = null
 
 function resolveAppIconPath(preferIco = process.platform === 'win32'): string | null {
   const icoCandidates = [
@@ -173,6 +174,13 @@ function setupSystemTray(): void {
     {
       label: 'Mở HW Manager',
       click: () => showAndFocusWindow()
+    },
+    {
+      label: 'Kiểm tra cập nhật',
+      click: () => {
+        showAndFocusWindow()
+        void updaterService?.checkForUpdates({ silent: false })
+      }
     },
     {
       label: 'Cài đặt hệ thống',
@@ -403,6 +411,13 @@ if (!gotLock) {
       }
     })
 
+    updaterService = new AutoUpdaterService({
+      logger,
+      beforeQuitAndInstall: () => {
+        isQuitting = true
+      }
+    })
+
     const cleanupIpcBase = registerIpcHandlers({
       configStore,
       logger,
@@ -417,6 +432,7 @@ if (!gotLock) {
       revenueService,
       paymentConfirmationService,
       packageCatalogService,
+      updaterService,
       getMainWindow: () => mainWindow,
       onConfigUpdated: (updated) => {
         currentConfig = updated
@@ -428,12 +444,13 @@ if (!gotLock) {
         if (changed && currentUser) {
           void realtimeService.start({ isAdmin: currentUser.role === 'admin' })
         }
-        configureAutoUpdater({ enabled: updated.enableAutoUpdate, logger: logger! })
+        updaterService?.configure({ enabled: updated.enableAutoUpdate })
       }
     })
 
     cleanupIpc = () => {
       offAuthState()
+      updaterService?.dispose()
       void realtimeService.stop()
       cleanupIpcBase()
     }
@@ -443,7 +460,7 @@ if (!gotLock) {
 
     setupSystemTray()
     createMainWindow()
-    configureAutoUpdater({ enabled: currentConfig.enableAutoUpdate, logger })
+    updaterService.configure({ enabled: currentConfig.enableAutoUpdate })
 
     app.on('activate', () => {
       if (BrowserWindow.getAllWindows().length === 0 || !mainWindow || mainWindow.isDestroyed()) {

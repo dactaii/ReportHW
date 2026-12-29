@@ -1,11 +1,13 @@
 import { describe, expect, it } from 'vitest'
 import {
+  buildInstallmentSchedule,
   computeChallengePerformance,
   computeFunnelStats,
   computeMonthlyRevenueStats,
   excelSerialToIsoDate,
   formatYearMonthVi,
   normalizeRevenuePackageType,
+  summarizeOrderInstallments,
   toYearMonth,
   type RefundVoucherLike,
   type RevenueOrderLike
@@ -127,6 +129,90 @@ describe('Revenue Helpers — Normalization, Excel Dates & Monthly Analytics (v1
     expect(perf.refundedCashCount).toBe(1)
     expect(perf.convertedToVoucherCount).toBe(1)
     expect(perf.upgradedToMemberCount).toBe(1)
+  })
+
+  it('builds exact multi-month installment schedules, classifies urgency, and books 100% revenue in registration month', () => {
+    // 3 installments of 7,000,000 with default split -> sum MUST equal exact total
+    const sched3 = buildInstallmentSchedule({
+      totalAmount: 7_000_000,
+      installmentCount: 3,
+      firstPaidDate: '2026-12-28',
+      nextDueDate: '2027-01-28',
+      firstMethod: 'Chuyển khoản',
+      markFirstPaid: true
+    })
+    expect(sched3).toHaveLength(3)
+    expect(sched3[0].status).toBe('Đã thu')
+    expect(sched3[1].dueDate).toBe('2027-01-28')
+    expect(sched3[2].dueDate).toBe('2027-02-28')
+    expect(sched3.reduce((s, i) => s + i.amount, 0)).toBe(7_000_000)
+
+    // Custom first payment of 2,000,000 split over 3 installments -> remaining 5,000,000 (2.5M + 2.5M)
+    const schedCustom = buildInstallmentSchedule({
+      totalAmount: 7_000_000,
+      installmentCount: 3,
+      firstAmount: 2_000_000,
+      firstPaidDate: '2026-12-28',
+      nextDueDate: '2027-01-02',
+      markFirstPaid: true
+    })
+    expect(schedCustom.map((i) => i.amount)).toEqual([2_000_000, 2_500_000, 2_500_000])
+
+    // Urgency classification
+    expect(
+      summarizeOrderInstallments(
+        { finalAmount: 7_000_000, paymentPlan: 'Trả theo đợt', installmentSchedule: schedCustom },
+        '2027-01-05'
+      ).urgency
+    ).toBe('overdue')
+    expect(
+      summarizeOrderInstallments(
+        { finalAmount: 7_000_000, paymentPlan: 'Trả theo đợt', installmentSchedule: schedCustom },
+        '2027-01-02'
+      ).urgency
+    ).toBe('due_today')
+    expect(
+      summarizeOrderInstallments(
+        { finalAmount: 7_000_000, paymentPlan: 'Trả theo đợt', installmentSchedule: schedCustom },
+        '2026-12-28'
+      ).urgency
+    ).toBe('due_soon')
+    expect(
+      summarizeOrderInstallments(
+        { finalAmount: 7_000_000, paymentPlan: 'Trả theo đợt', installmentSchedule: sched3 },
+        '2026-12-28'
+      ).urgency
+    ).toBe('upcoming')
+    expect(
+      summarizeOrderInstallments(
+        {
+          finalAmount: 7_000_000,
+          paymentPlan: 'Trả theo đợt',
+          installmentSchedule: schedCustom.map((i) => ({ ...i, status: 'Đã thu' as const }))
+        },
+        '2027-01-05'
+      ).urgency
+    ).toBe('completed')
+
+    // 100% revenue booked in registration month (2026-12), remaining unpaid balance in installmentDebt
+    const orders: RevenueOrderLike[] = [
+      {
+        memberCode: 'KH0900',
+        serviceType: 'MEMBER',
+        packageType: '3 tháng',
+        voucherAmount: 0,
+        finalAmount: 7_000_000,
+        dataMonth: '2026-12',
+        paymentPlan: 'Trả theo đợt',
+        installmentSchedule: schedCustom
+      }
+    ]
+    const analytics = computeMonthlyRevenueStats(orders, [])
+    expect(analytics.months[0].yearMonth).toBe('2026-12')
+    expect(analytics.months[0].commissionRevenue).toBe(7_000_000)
+    expect(analytics.months[0].netRevenue).toBe(7_000_000)
+    expect(analytics.installmentDebt.unpaidInstallmentCount).toBe(1)
+    expect(analytics.installmentDebt.unpaidInstallmentTotal).toBe(5_000_000)
   })
 })
 

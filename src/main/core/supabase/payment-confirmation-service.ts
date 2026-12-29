@@ -18,7 +18,12 @@ import {
   canManagePaymentConfirmations,
   canSubmitPaymentConfirmation
 } from '@shared/rbac'
-import { normalizeRevenuePackageType } from '@shared/revenue-helpers'
+import {
+  buildInstallmentSchedule,
+  normalizeRevenuePackageType,
+  type InstallmentItem,
+  type RevenuePaymentMethod
+} from '@shared/revenue-helpers'
 import type {
   ConfirmPaymentRequestPayload,
   CreatePaymentConfirmationPayload,
@@ -53,6 +58,11 @@ export interface RawPaymentConfirmationRow {
   discount_reason: string | null
   final_amount: number | string
   payment_method: string
+  installment_count?: number | null
+  installment_first_amount?: number | string | null
+  installment_next_due_date?: string | null
+  installment_schedule?: InstallmentItem[] | null
+  installment_first_method?: string | null
   bank_name?: string | null
   bank_account?: string | null
   bank_account_holder?: string | null
@@ -128,6 +138,26 @@ export function mapPaymentConfirmationRow(
     discountReason: row.discount_reason ? String(row.discount_reason) : null,
     finalAmount: toInt(row.final_amount),
     paymentMethod: normalizePaymentMethod(String(row.payment_method)),
+    installmentCount:
+      row.installment_count !== null && row.installment_count !== undefined
+        ? Math.max(1, toInt(row.installment_count))
+        : 1,
+    installmentFirstAmount:
+      row.installment_first_amount !== null && row.installment_first_amount !== undefined
+        ? toInt(row.installment_first_amount)
+        : null,
+    installmentNextDueDate: row.installment_next_due_date
+      ? String(row.installment_next_due_date)
+      : null,
+    installmentSchedule: Array.isArray(row.installment_schedule)
+      ? row.installment_schedule
+      : null,
+    installmentFirstMethod:
+      row.installment_first_method === 'cash' ||
+      row.installment_first_method === 'card' ||
+      row.installment_first_method === 'transfer'
+        ? row.installment_first_method
+        : null,
     bankName: row.bank_name ? String(row.bank_name) : null,
     bankAccount: row.bank_account ? String(row.bank_account) : null,
     bankAccountHolder: row.bank_account_holder ? String(row.bank_account_holder) : null,
@@ -298,7 +328,11 @@ export class PaymentConfirmationService {
       originalPrice: payload.originalPrice,
       discountAmount: payload.discountAmount,
       finalAmount: payload.finalAmount,
-      isFreeTrial: payload.isFreeTrial
+      isFreeTrial: payload.isFreeTrial,
+      paymentMethod: payload.paymentMethod,
+      installmentCount: payload.installmentCount,
+      installmentFirstAmount: payload.installmentFirstAmount,
+      installmentNextDueDate: payload.installmentNextDueDate
     })
     if (!validation.valid) {
       return { success: false, errorMessage: validation.error }
@@ -321,6 +355,41 @@ export class PaymentConfirmationService {
     const paymentMethod = normalizePaymentMethod(payload.paymentMethod)
     const sourceAction = normalizeSourceAction(payload.sourceAction)
 
+    const isInstallment = paymentMethod === 'installment'
+    const installmentCount = isInstallment
+      ? Math.max(2, Math.min(12, Math.round(Number(payload.installmentCount) || 2)))
+      : 1
+    const installmentFirstMethod = isInstallment
+      ? payload.installmentFirstMethod === 'cash' || payload.installmentFirstMethod === 'card'
+        ? payload.installmentFirstMethod
+        : 'transfer'
+      : null
+    const installmentFirstAmount = isInstallment
+      ? Math.max(1, Math.round(Number(payload.installmentFirstAmount) || Math.round(finalAmount / installmentCount)))
+      : null
+    const installmentNextDueDate = isInstallment
+      ? payload.installmentNextDueDate?.trim() || null
+      : null
+    const firstRevMethod: RevenuePaymentMethod =
+      installmentFirstMethod === 'cash'
+        ? 'Tiền mặt'
+        : installmentFirstMethod === 'card'
+          ? 'Khác'
+          : 'Chuyển khoản'
+    const installmentSchedule = isInstallment
+      ? Array.isArray(payload.installmentSchedule) && payload.installmentSchedule.length > 0
+        ? payload.installmentSchedule
+        : buildInstallmentSchedule({
+            totalAmount: finalAmount,
+            installmentCount,
+            firstAmount: installmentFirstAmount ?? undefined,
+            firstPaidDate: getVnTodayDateString(),
+            nextDueDate: installmentNextDueDate,
+            firstMethod: firstRevMethod,
+            markFirstPaid: true
+          })
+      : null
+
     try {
       const { data, error } = await client
         .from('payment_confirmations')
@@ -342,6 +411,11 @@ export class PaymentConfirmationService {
           discount_reason: payload.discountReason?.trim() || null,
           final_amount: finalAmount,
           payment_method: paymentMethod,
+          installment_count: installmentCount,
+          installment_first_amount: installmentFirstAmount,
+          installment_next_due_date: installmentNextDueDate,
+          installment_schedule: installmentSchedule,
+          installment_first_method: installmentFirstMethod,
           note: payload.note?.trim() || null,
           status: 'pending',
           created_by: user.id,
@@ -665,7 +739,13 @@ export class PaymentConfirmationService {
             : null,
         p_payment_method: payload.paymentMethod ?? null,
         p_note: payload.note !== undefined ? (payload.note?.trim() ?? '') : null,
-        p_transaction_date: payload.transactionDate?.trim() || getVnTodayDateString()
+        p_transaction_date: payload.transactionDate?.trim() || getVnTodayDateString(),
+        p_installment_first_amount:
+          payload.installmentFirstAmount !== undefined && payload.installmentFirstAmount !== null
+            ? Math.round(Number(payload.installmentFirstAmount))
+            : null,
+        p_installment_next_due_date: payload.installmentNextDueDate?.trim() || null,
+        p_installment_first_method: payload.installmentFirstMethod ?? null
       })
 
       if (error || !data) {

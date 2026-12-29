@@ -12,6 +12,7 @@ import {
   Wallet,
   XCircle
 } from 'lucide-react'
+import { formatYmdToDmy } from '@shared/checkin-constants'
 import {
   buildBankDetailsSummary,
   getPaymentMethodLabel,
@@ -331,6 +332,17 @@ export function PaymentConfirmationsPanel({
                       <Wallet className="h-3.5 w-3.5 text-sky-400" />
                       {getPaymentMethodLabel(item.paymentMethod)}
                     </span>
+                    {item.paymentMethod === 'installment' && (
+                      <span className="inline-flex items-center gap-1 rounded-md border border-amber-500/40 bg-amber-500/15 px-2 py-0.5 text-[11px] font-bold text-amber-300">
+                        {item.installmentCount ?? 2} đợt
+                        {item.installmentFirstAmount
+                          ? ` · Đợt 1: ${formatRevenueVnd(item.installmentFirstAmount)}`
+                          : ''}
+                        {item.installmentNextDueDate
+                          ? ` · Hẹn Đ2: ${formatYmdToDmy(item.installmentNextDueDate)}`
+                          : ''}
+                      </span>
+                    )}
                   </div>
 
                   {/* Customer Bank Account Info for Expense Transfer */}

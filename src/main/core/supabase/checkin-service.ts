@@ -475,6 +475,12 @@ export class CheckinService {
       if (patch.coachName !== undefined) updateObj.coach_name = patch.coachName
       if (patch.status !== undefined) updateObj.status = patch.status
       if (patch.notes !== undefined) updateObj.notes = patch.notes?.trim() || null
+      if (patch.isExtraSession !== undefined) {
+        updateObj.is_extra_session = Boolean(patch.isExtraSession)
+      }
+      if (patch.extraSessionReason !== undefined) {
+        updateObj.extra_session_reason = patch.extraSessionReason?.trim() || null
+      }
 
       const { data, error } = await client
         .from('member_checkins')

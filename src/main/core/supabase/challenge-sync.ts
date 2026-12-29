@@ -122,7 +122,11 @@ export async function recalculateChallengePackageStatus(
     nextChallengeStatus = 'passed'
     nextCompletedAt = pkg.challenge_completed_at || new Date().toISOString()
     nextChallengeResolution = currentRes ?? 'pending'
-    if (pkg.status === 'Đang hoạt động' || pkg.status === 'Hết buổi') {
+    if (
+      pkg.status === 'Đang hoạt động' ||
+      pkg.status === 'Hết buổi' ||
+      pkg.status === 'Hết hạn'
+    ) {
       nextStatus = 'Hết buổi'
     }
   } else {
@@ -215,7 +219,8 @@ export async function syncExpiredChallengePackages(
         currentStatus !== 'failed' &&
         (!currentResolution || currentResolution === 'pending')
       const needsPassPromotion =
-        Number(row.sessions_used || 0) >= target && currentStatus !== 'passed'
+        Number(row.sessions_used || 0) >= target &&
+        (currentStatus !== 'passed' || row.status === 'Hết hạn')
 
       if (isMissingInitialState || isExpiredInProgress || needsPassPromotion) {
         await recalculateChallengePackageStatus(client, logger, row.id, todayYmd)

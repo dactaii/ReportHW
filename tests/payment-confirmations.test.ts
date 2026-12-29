@@ -10,6 +10,7 @@ import {
   mapPaymentMethodToCashflow,
   mapPaymentMethodToRevenue,
   PAYMENT_CONFIRMATION_METHODS,
+  PAYMENT_METHOD_OPTIONS,
   recalculatePaymentForPackageChange,
   resolvePackageDefaultPrice,
   shouldCreatePendingPaymentConfirmation,
@@ -432,7 +433,56 @@ describe('Payment Collection Helpers — Challenge Deduction, Custom Pricing & 0
     ).toBe(true)
   })
 
-  it('maps all 4 payment methods safely into Doanh thu and Chi và thu constraints', () => {
+  it('replaces VNPAY-QR with Trả theo đợt in PAYMENT_METHOD_OPTIONS and validates installment fields', () => {
+    expect(PAYMENT_METHOD_OPTIONS).toHaveLength(4)
+    expect(PAYMENT_METHOD_OPTIONS.map((o) => o.value)).toEqual([
+      'transfer',
+      'cash',
+      'installment',
+      'card'
+    ])
+    expect(PAYMENT_METHOD_OPTIONS.find((o) => o.value === 'installment')?.label).toBe(
+      'Trả theo đợt'
+    )
+
+    expect(
+      validatePaymentCollection({
+        originalPrice: 7_200_000,
+        discountAmount: 0,
+        finalAmount: 7_200_000,
+        paymentMethod: 'installment',
+        installmentCount: 3,
+        installmentFirstAmount: 2_400_000,
+        installmentNextDueDate: '2027-01-28'
+      }).valid
+    ).toBe(true)
+
+    expect(
+      validatePaymentCollection({
+        originalPrice: 7_200_000,
+        discountAmount: 0,
+        finalAmount: 7_200_000,
+        paymentMethod: 'installment',
+        installmentCount: 3,
+        installmentFirstAmount: 7_200_000,
+        installmentNextDueDate: '2027-01-28'
+      }).valid
+    ).toBe(false)
+
+    expect(
+      validatePaymentCollection({
+        originalPrice: 7_200_000,
+        discountAmount: 0,
+        finalAmount: 7_200_000,
+        paymentMethod: 'installment',
+        installmentCount: 3,
+        installmentFirstAmount: 2_400_000,
+        installmentNextDueDate: ''
+      }).valid
+    ).toBe(false)
+  })
+
+  it('maps all payment methods safely into Doanh thu and Chi và thu constraints', () => {
     const validRevenueMethods = new Set(['Chuyển khoản', 'Tiền mặt', 'Khác'])
     const validCashflowSources = new Set(['Chuyển khoản', 'Tiền mặt', 'Khác'])
     for (const method of PAYMENT_CONFIRMATION_METHODS) {

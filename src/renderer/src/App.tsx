@@ -5,6 +5,7 @@ import { formatRevenueVnd } from '@shared/revenue-helpers'
 import type {
   AdMarkerRule,
   AppConfig,
+  AppUpdateStatus,
   AuthSessionState,
   LeadRow,
   LogEntry,
@@ -18,6 +19,7 @@ import type {
 import { Sidebar } from './components/Sidebar'
 import { ToastHost, type ToastAction, type ToastItem } from './components/ToastHost'
 import { TopHeader } from './components/TopHeader'
+import { UpdateBanner } from './components/UpdateBanner'
 import { AdsReportView } from './modules/ads-report/AdsReportView'
 import { getVnDatePreset } from './modules/ads-report/kpi'
 import { ChangePasswordModal } from './modules/auth/ChangePasswordModal'
@@ -76,6 +78,8 @@ export function App(): JSX.Element {
   const [pendingPaymentCount, setPendingPaymentCount] = useState(0)
   const [focusPendingPulse, setFocusPendingPulse] = useState(0)
   const seenPendingIdsRef = useRef<Set<string>>(new Set())
+  const [updateStatus, setUpdateStatus] = useState<AppUpdateStatus | null>(null)
+  const [dismissedUpdateVersion, setDismissedUpdateVersion] = useState<string | null>(null)
 
   const pushToast = useCallback(
     (
@@ -193,13 +197,15 @@ export function App(): JSX.Element {
       window.hwApi.getSettings(),
       window.hwApi.getAuthSession(),
       window.hwApi.getRecentLogs(),
-      window.hwApi.getSupabaseConnectionStatus()
+      window.hwApi.getSupabaseConnectionStatus(),
+      window.hwApi.getUpdateStatus()
     ])
-      .then(([snap, session, recentLogs, status]) => {
+      .then(([snap, session, recentLogs, status, updStatus]) => {
         setSettings(snap)
         setAuthSession(session)
         setLogs(recentLogs)
         setSupabaseStatus(status)
+        setUpdateStatus(updStatus)
       })
       .finally(() => setAuthLoading(false))
 
@@ -233,12 +239,20 @@ export function App(): JSX.Element {
       setRealtimePulse((p) => p + 1)
     })
 
+    const offUpdater = window.hwApi.onUpdateStatusChange((nextStatus) => {
+      setUpdateStatus(nextStatus)
+      if (nextStatus.phase === 'downloaded') {
+        setDismissedUpdateVersion(null)
+      }
+    })
+
     return () => {
       offProgress()
       offLog()
       offNav()
       offSupaStatus()
       offRealtime()
+      offUpdater()
     }
   }, [])
 
@@ -461,6 +475,47 @@ export function App(): JSX.Element {
     }
   }
 
+  const handleCheckForUpdates = useCallback(async (): Promise<void> => {
+    const res = await window.hwApi.checkForUpdates({ silent: false })
+    setUpdateStatus(res.status)
+    if (res.status.phase === 'not-available') {
+      pushToast(
+        'success',
+        'Bạn đang dùng phiên bản mới nhất',
+        `HW Manager v${res.status.currentVersion}`
+      )
+    } else if (res.status.phase === 'available' || res.status.phase === 'unsupported-portable') {
+      setDismissedUpdateVersion(null)
+      pushToast(
+        'info',
+        `Có phiên bản mới v${res.status.availableVersion}`,
+        res.status.phase === 'unsupported-portable'
+          ? 'Bản Portable cần tải file Setup mới để tự cập nhật.'
+          : 'Bấm "Tải & Cập nhật" ở thanh thông báo để cập nhật ngay.'
+      )
+    } else if (res.status.phase === 'dev-mode') {
+      pushToast('info', 'Đang chạy chế độ phát triển (dev)', res.status.errorMessage)
+    } else if (res.status.phase === 'error') {
+      pushToast('error', 'Kiểm tra cập nhật thất bại', res.errorMessage ?? res.status.errorMessage)
+    }
+  }, [pushToast])
+
+  const handleDownloadUpdate = useCallback(async (): Promise<void> => {
+    const res = await window.hwApi.downloadUpdate()
+    setUpdateStatus(res.status)
+    if (!res.success && res.errorMessage) {
+      pushToast('error', 'Không thể tải bản cập nhật', res.errorMessage)
+    }
+  }, [pushToast])
+
+  const handleQuitAndInstallUpdate = useCallback((): void => {
+    void window.hwApi.quitAndInstallUpdate().then((res) => {
+      if (!res.ok) {
+        pushToast('error', 'Không thể cài đặt bản cập nhật', res.errorMessage)
+      }
+    })
+  }, [pushToast])
+
   // Initial Auth Session Loading Screen
   if (authLoading) {
     return (
@@ -476,35 +531,45 @@ export function App(): JSX.Element {
   // Unauthenticated -> Show LoginView
   if (!authSession.authenticated || !currentUser) {
     return (
-      <>
-        <LoginView
-          initialSupabaseUrl={settings?.config.supabaseUrl ?? ''}
-          initialSupabaseAnonKey={settings?.config.supabaseAnonKey ?? ''}
-          isConfigured={
-            authSession.configured ||
-            Boolean(settings?.config.supabaseUrl && settings?.config.supabaseAnonKey)
-          }
-          appVersion={settings?.appVersion ?? '1.8.7'}
-          onLoginSuccess={(session) => {
-            setAuthSession(session)
-            setActiveModule('home')
-            pushToast(
-              'success',
-              `Xin chào, ${session.user?.fullName ?? 'bạn'}!`,
-              `Vai trò: ${session.user?.role === 'admin' ? 'Quản lý (Admin)' : 'Lễ tân'}`
-            )
-          }}
-          onSupabaseConfigured={async (url, anonKey) => {
-            const updated = await window.hwApi.saveConfig({
-              supabaseUrl: url,
-              supabaseAnonKey: anonKey
-            })
-            setSettings(updated)
-            setAuthSession((prev) => ({ ...prev, configured: true }))
-          }}
+      <div className="flex h-screen w-screen flex-col overflow-hidden bg-slate-950">
+        <UpdateBanner
+          status={updateStatus}
+          dismissedVersion={dismissedUpdateVersion}
+          onDownload={() => void handleDownloadUpdate()}
+          onQuitAndInstall={handleQuitAndInstallUpdate}
+          onOpenReleasePage={(url) => void window.hwApi.openExternalUrl(url)}
+          onDismiss={(version) => setDismissedUpdateVersion(version)}
         />
+        <div className="min-h-0 flex-1">
+          <LoginView
+            initialSupabaseUrl={settings?.config.supabaseUrl ?? ''}
+            initialSupabaseAnonKey={settings?.config.supabaseAnonKey ?? ''}
+            isConfigured={
+              authSession.configured ||
+              Boolean(settings?.config.supabaseUrl && settings?.config.supabaseAnonKey)
+            }
+            appVersion={settings?.appVersion ?? '1.8.9'}
+            onLoginSuccess={(session) => {
+              setAuthSession(session)
+              setActiveModule('home')
+              pushToast(
+                'success',
+                `Xin chào, ${session.user?.fullName ?? 'bạn'}!`,
+                `Vai trò: ${session.user?.role === 'admin' ? 'Quản lý (Admin)' : 'Lễ tân'}`
+              )
+            }}
+            onSupabaseConfigured={async (url, anonKey) => {
+              const updated = await window.hwApi.saveConfig({
+                supabaseUrl: url,
+                supabaseAnonKey: anonKey
+              })
+              setSettings(updated)
+              setAuthSession((prev) => ({ ...prev, configured: true }))
+            }}
+          />
+        </div>
         <ToastHost toasts={toasts} onDismiss={dismissToast} />
-      </>
+      </div>
     )
   }
 
@@ -524,6 +589,16 @@ export function App(): JSX.Element {
         onCheckConnection={() => void handleCheckConnection()}
         onOpenChangePassword={() => setChangePasswordOpen(true)}
         onSignOut={() => void handleSignOut()}
+      />
+
+      {/* Auto-Update Notification Banner */}
+      <UpdateBanner
+        status={updateStatus}
+        dismissedVersion={dismissedUpdateVersion}
+        onDownload={() => void handleDownloadUpdate()}
+        onQuitAndInstall={handleQuitAndInstallUpdate}
+        onOpenReleasePage={(url) => void window.hwApi.openExternalUrl(url)}
+        onDismiss={(version) => setDismissedUpdateVersion(version)}
       />
 
       {/* Offline Connectivity Banner */}
@@ -594,9 +669,11 @@ export function App(): JSX.Element {
         <Sidebar
           activeModule={activeModule}
           collapsed={sidebarCollapsed}
-          appVersion={settings?.appVersion ?? '1.8.7'}
+          appVersion={settings?.appVersion ?? '1.8.9'}
           userRole={currentUser.role}
           pendingRevenueCount={currentUser.role === 'admin' ? pendingPaymentCount : 0}
+          updateStatus={updateStatus}
+          onOpenUpdateBanner={() => setDismissedUpdateVersion(null)}
           onSelectModule={navigateModule}
           onToggleCollapse={() => setSidebarCollapsed((c) => !c)}
         />
@@ -727,6 +804,11 @@ export function App(): JSX.Element {
                 }
               }}
               onTestSupabase={handleTestSupabase}
+              updateStatus={updateStatus}
+              onCheckForUpdates={handleCheckForUpdates}
+              onDownloadUpdate={handleDownloadUpdate}
+              onQuitAndInstallUpdate={handleQuitAndInstallUpdate}
+              onOpenExternalUrl={(url) => void window.hwApi.openExternalUrl(url)}
             />
           )}
 

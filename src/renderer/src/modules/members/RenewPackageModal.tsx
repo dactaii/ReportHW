@@ -21,7 +21,11 @@ import {
   validatePaymentCollection,
   type PaymentCollectionState
 } from '@shared/payment-confirmation-helpers'
-import { formatRevenueVnd } from '@shared/revenue-helpers'
+import {
+  buildInstallmentSchedule,
+  formatRevenueVnd,
+  type RevenuePaymentMethod
+} from '@shared/revenue-helpers'
 import type {
   CoachRecord,
   MemberPackageRecord,
@@ -257,6 +261,25 @@ export function RenewPackageModal({
       let paymentError: string | undefined
 
       if (willCreatePendingPayment) {
+        const isInst = payment.paymentMethod === 'installment'
+        const firstRevMethod: RevenuePaymentMethod =
+          payment.installmentFirstMethod === 'cash'
+            ? 'Tiền mặt'
+            : payment.installmentFirstMethod === 'card'
+              ? 'Khác'
+              : 'Chuyển khoản'
+        const schedule = isInst
+          ? buildInstallmentSchedule({
+              totalAmount: payment.finalAmount,
+              installmentCount: payment.installmentCount,
+              firstAmount: payment.installmentFirstAmount,
+              firstPaidDate: getVnTodayDateString(),
+              nextDueDate: payment.installmentNextDueDate,
+              firstMethod: firstRevMethod,
+              markFirstPaid: true
+            })
+          : null
+
         const payRes = await window.hwApi.createPaymentConfirmation({
           memberId: member.id,
           memberCode: member.memberCode,
@@ -274,6 +297,11 @@ export function RenewPackageModal({
           discountReason: payment.discountReason.trim() || null,
           finalAmount: payment.finalAmount,
           paymentMethod: payment.paymentMethod,
+          installmentCount: isInst ? payment.installmentCount : 1,
+          installmentFirstAmount: isInst ? payment.installmentFirstAmount : null,
+          installmentNextDueDate: isInst ? payment.installmentNextDueDate || null : null,
+          installmentSchedule: schedule,
+          installmentFirstMethod: isInst ? payment.installmentFirstMethod : null,
           note: payment.note.trim() || promoNote.trim() || null,
           isFreeTrial: false
         })
@@ -482,6 +510,7 @@ export function RenewPackageModal({
             onChange={setPayment}
             prices={prices}
             isUpgradingFromChallenge={isUpgradingFromChallenge}
+            defaultNextDueBaseDate={startDate}
           />
 
           {error && (

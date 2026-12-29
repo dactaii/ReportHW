@@ -1,6 +1,7 @@
 import { contextBridge, ipcRenderer, webUtils } from 'electron'
 import type {
   AppConfig,
+  AppUpdateStatus,
   BulkFillAttendancePayload,
   CashflowCsvPreviewRequest,
   CashflowEntryRecord,
@@ -95,6 +96,21 @@ const hwApi: HwDesktopApi & { getPathForFile: (file: File) => string } = {
   openLogsFolder: () => ipcRenderer.invoke('hw:open-logs-folder'),
   openUserDataFolder: () => ipcRenderer.invoke('hw:open-userdata-folder'),
   openExternalUrl: (url: string) => ipcRenderer.invoke('hw:open-external-url', url),
+
+  getUpdateStatus: () => ipcRenderer.invoke('hw:updater-get-status'),
+  checkForUpdates: (options?: { silent?: boolean }) =>
+    ipcRenderer.invoke('hw:updater-check', options),
+  downloadUpdate: () => ipcRenderer.invoke('hw:updater-download'),
+  quitAndInstallUpdate: () => ipcRenderer.invoke('hw:updater-quit-and-install'),
+  onUpdateStatusChange: (callback: (status: AppUpdateStatus) => void) => {
+    const handler = (_event: Electron.IpcRendererEvent, payload: AppUpdateStatus): void => {
+      callback(payload)
+    }
+    ipcRenderer.on('hw:update-status', handler)
+    return () => {
+      ipcRenderer.removeListener('hw:update-status', handler)
+    }
+  },
 
   getPathForFile: (file: File): string => {
     try {
@@ -371,6 +387,8 @@ const hwApi: HwDesktopApi & { getPathForFile: (file: File) => string } = {
   deleteRevenueOrder: (id: string) => ipcRenderer.invoke('revenue:delete-order', id),
   markInstallment2Paid: (params: { orderId: string; paidDate: string }) =>
     ipcRenderer.invoke('revenue:mark-installment2-paid', params),
+  collectOrderInstallment: (payload: import('@shared/types').CollectInstallmentPayload) =>
+    ipcRenderer.invoke('revenue:collect-installment', payload),
   createRefundVoucher: (payload: CreateRefundVoucherPayload) =>
     ipcRenderer.invoke('revenue:create-refund-voucher', payload),
   updateRefundVoucher: (id: string, patch: UpdateRefundVoucherPayload) =>

@@ -16,11 +16,12 @@ export type EffectiveMemberStatus =
   | 'Hết hạn'
   | 'Chưa có gói'
 
-export type PaymentMethod = 'Chuyển khoản QR' | 'Tiền mặt' | 'Khác'
+export type PaymentMethod = 'Chuyển khoản QR' | 'Tiền mặt' | 'Trả theo đợt' | 'Khác'
 
 export const PAYMENT_METHODS: readonly PaymentMethod[] = [
   'Chuyển khoản QR',
   'Tiền mặt',
+  'Trả theo đợt',
   'Khác'
 ] as const
 

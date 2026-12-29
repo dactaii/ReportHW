@@ -9,15 +9,18 @@ import {
   Wallet
 } from 'lucide-react'
 import { formatVnd } from '@shared/cashflow-helpers'
-import type {
-  ComputedEmployeePayrollRow,
-  PayrollMonthSummary,
-  PayrollPaymentStatus
+import {
+  DEFAULT_PAYROLL_CONFIG,
+  type ComputedEmployeePayrollRow,
+  type PayrollMonthConfig,
+  type PayrollMonthSummary,
+  type PayrollPaymentStatus
 } from '@shared/payroll-helpers'
 
 export function PayrollSummaryTab({
   payrollRows,
   summary,
+  config = { yearMonth: '', ...DEFAULT_PAYROLL_CONFIG },
   markingAllPaid,
   onTogglePaid,
   onMarkAllPaid,
@@ -26,6 +29,7 @@ export function PayrollSummaryTab({
 }: {
   payrollRows: ComputedEmployeePayrollRow[]
   summary: PayrollMonthSummary
+  config?: PayrollMonthConfig
   markingAllPaid: boolean
   onTogglePaid: (row: ComputedEmployeePayrollRow, nextStatus: PayrollPaymentStatus) => Promise<void>
   onMarkAllPaid: (employeeIds: string[]) => Promise<void>
@@ -193,7 +197,7 @@ export function PayrollSummaryTab({
                     Tiền tăng ca
                   </th>
                   <th className="whitespace-nowrap border-b border-[#E6ECF5] bg-[#F8FAFC] px-2.5 py-2.5 text-right font-bold dark:border-slate-800 dark:bg-slate-900">
-                    Lương Lễ (×3)
+                    Lương Lễ (×{config.holidayMultiplier})
                   </th>
                   <th className="whitespace-nowrap border-b border-[#E6ECF5] bg-[#F8FAFC] px-2.5 py-2.5 text-right font-bold dark:border-slate-800 dark:bg-slate-900">
                     Phụ cấp &amp; Thưởng

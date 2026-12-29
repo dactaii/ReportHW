@@ -2,6 +2,7 @@ import { useCallback, useEffect, useMemo, useState } from 'react'
 import {
   AlertTriangle,
   BarChart3,
+  CalendarClock,
   CheckCircle2,
   ChevronLeft,
   ChevronRight,
@@ -16,8 +17,13 @@ import {
 } from 'lucide-react'
 import { getVnTodayDateString } from '@shared/checkin-constants'
 import { formatYearMonth } from '@shared/payroll-helpers'
-import { formatRevenueVnd } from '@shared/revenue-helpers'
+import {
+  formatRevenueVnd,
+  isInstallmentPaymentPlan,
+  summarizeOrderInstallments
+} from '@shared/revenue-helpers'
 import type {
+  CollectInstallmentPayload,
   ConfirmPaymentRequestPayload,
   CreateRefundVoucherPayload,
   CreateRevenueOrderPayload,
@@ -37,6 +43,7 @@ import { ConfirmActionModal } from '@renderer/components/ConfirmActionModal'
 import { PackageCatalogModal } from '@renderer/modules/members/PackageCatalogModal'
 import { ConfirmPaymentModal } from './ConfirmPaymentModal'
 import { ConfirmRefundPayoutModal } from './ConfirmRefundPayoutModal'
+import { InstallmentsTab } from './InstallmentsTab'
 import { PaymentConfirmationsPanel } from './PaymentConfirmationsPanel'
 import { RefundVoucherModal } from './RefundVoucherModal'
 import { RefundVouchersTab } from './RefundVouchersTab'
@@ -44,9 +51,9 @@ import { RejectPaymentModal } from './RejectPaymentModal'
 import { RevenueCsvImportModal } from './RevenueCsvImportModal'
 import { RevenueDashboardTab } from './RevenueDashboardTab'
 import { RevenueOrderModal } from './RevenueOrderModal'
-import { RevenueOrdersTab, type OrdersFilterPill } from './RevenueOrdersTab'
+import { RevenueOrdersTab } from './RevenueOrdersTab'
 
-type RevenueSubTab = 'pending' | 'dashboard' | 'orders' | 'refunds'
+type RevenueSubTab = 'pending' | 'dashboard' | 'installments' | 'orders' | 'refunds'
 
 export function RevenueView({
   supabaseStatus,
@@ -75,8 +82,6 @@ export function RevenueView({
   const [realtimePulse, setRealtimePulse] = useState(0)
 
   // Jump-filter presets
-  const [ordersInitialPill, setOrdersInitialPill] = useState<OrdersFilterPill>('all')
-  const [ordersTabKey, setOrdersTabKey] = useState(0)
   const [refundsInitialStatus, setRefundsInitialStatus] = useState<'all' | 'Chờ chi' | 'Đã chi'>(
     'all'
   )
@@ -279,10 +284,31 @@ export function RevenueView({
   ): Promise<void> => {
     const res = await window.hwApi.markInstallment2Paid({ orderId: order.id, paidDate })
     if (res.success) {
-      onNotify('success', `Đã xác nhận thu Đợt 2 cho ${order.memberName} (${order.memberCode})`)
+      onNotify('success', `Đã xác nhận thu đợt tiếp theo cho ${order.memberName} (${order.memberCode})`)
       await fetchOverview(true)
     } else {
-      onNotify('error', 'Không thể xác nhận thu Đợt 2', res.errorMessage)
+      onNotify('error', 'Không thể xác nhận thu đợt', res.errorMessage)
+    }
+  }
+
+  const handleCollectInstallment = async (payload: CollectInstallmentPayload): Promise<void> => {
+    setSaving(true)
+    try {
+      const res = await window.hwApi.collectOrderInstallment(payload)
+      if (res.success && res.data) {
+        onNotify(
+          'success',
+          `Đã thu Đợt ${payload.installmentIndex} cho ${res.data.memberName} (${res.data.memberCode})`,
+          payload.syncToCashflow !== false
+            ? 'Đã tự động ghi phiếu Thu vào sổ Chi và thu.'
+            : undefined
+        )
+        await fetchOverview(true)
+      } else {
+        onNotify('error', 'Không thể xác nhận thu đợt', res.errorMessage)
+      }
+    } finally {
+      setSaving(false)
     }
   }
 
@@ -442,6 +468,20 @@ export function RevenueView({
   }
 
   const unpaidDebtCount = overview?.installmentDebt.unpaidInstallmentCount ?? 0
+  const hasUrgentInstallment = useMemo(() => {
+    const allOrders = overview?.orders ?? []
+    return allOrders.some((o) => {
+      if (
+        !isInstallmentPaymentPlan(o.paymentPlan) &&
+        o.installment2Status !== 'Chưa thu' &&
+        (o.installmentCount ?? 1) <= 1
+      ) {
+        return false
+      }
+      const s = summarizeOrderInstallments(o, todayStr)
+      return s.urgency === 'overdue' || s.urgency === 'due_today'
+    })
+  }, [overview?.orders, todayStr])
   const pendingRefundsCount =
     overview?.refunds.filter((r) => r.payoutStatus === 'Chờ chi').length ?? 0
   const pendingPaymentsCount = useMemo(
@@ -487,7 +527,7 @@ export function RevenueView({
             </button>
           )}
 
-          {/* 4 Focused Sub-Tabs */}
+          {/* Sub-Tabs */}
           <div className="inline-flex flex-wrap rounded-xl border border-[#DCE4F0] bg-[#F8FAFC] p-0.5 text-xs dark:border-slate-700 dark:bg-slate-800">
             <SubTabButton
               active={activeTab === 'pending'}
@@ -502,6 +542,14 @@ export function RevenueView({
               icon={BarChart3}
               label="Báo cáo Doanh thu"
               onClick={() => setActiveTab('dashboard')}
+            />
+            <SubTabButton
+              active={activeTab === 'installments'}
+              icon={CalendarClock}
+              label="Trả theo đợt"
+              badge={unpaidDebtCount > 0 ? unpaidDebtCount : undefined}
+              badgeTone={hasUrgentInstallment ? 'rose' : 'amber'}
+              onClick={() => setActiveTab('installments')}
             />
             <SubTabButton
               active={activeTab === 'orders'}
@@ -616,9 +664,7 @@ export function RevenueView({
                 overview={overview}
                 onSelectMonth={handleSelectYearMonth}
                 onJumpToDebtOrders={() => {
-                  setOrdersInitialPill('debt')
-                  setOrdersTabKey((k) => k + 1)
-                  setActiveTab('orders')
+                  setActiveTab('installments')
                 }}
                 onJumpToPendingRefunds={() => {
                   setRefundsInitialStatus('Chờ chi')
@@ -630,12 +676,19 @@ export function RevenueView({
               />
             )}
 
+            {activeTab === 'installments' && (
+              <InstallmentsTab
+                orders={overview.orders}
+                saving={saving}
+                onCollectInstallment={handleCollectInstallment}
+                onEditOrder={(order) => setOrderModal({ open: true, mode: 'edit', order })}
+              />
+            )}
+
             {activeTab === 'orders' && (
               <RevenueOrdersTab
-                key={ordersTabKey}
                 orders={overview.orders}
                 yearMonth={yearMonth}
-                initialFilterPill={ordersInitialPill}
                 onEditOrder={(order) => setOrderModal({ open: true, mode: 'edit', order })}
                 onDeleteOrder={(order) => setConfirmDeleteOrderTarget(order)}
                 onMarkInstallment2Paid={handleMarkInstallment2Paid}

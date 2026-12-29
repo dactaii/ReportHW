@@ -74,10 +74,10 @@ export const ATTENDANCE_CODES: readonly AttendanceCodeMeta[] = [
   },
   {
     code: 'OT',
-    label: 'Tăng ca nửa công (+0.5)',
+    label: 'Tăng ca (+1.5 công)',
     shortLabel: 'OT',
-    workdayCredit: 0.5,
-    description: 'Tăng ca nửa công (+0.5 công)',
+    workdayCredit: 1.5,
+    description: 'Làm tăng ca (+1.5 công)',
     pillClass:
       'border-indigo-300 bg-indigo-50 text-indigo-700 hover:bg-indigo-100 dark:border-indigo-400/50 dark:bg-indigo-500/20 dark:text-indigo-200 dark:hover:bg-indigo-500/30',
     activePillClass:
@@ -126,10 +126,10 @@ export const ATTENDANCE_CODES: readonly AttendanceCodeMeta[] = [
   },
   {
     code: 'Lễ',
-    label: 'Làm ngày Lễ (×3)',
+    label: 'Làm ngày Lễ (×4)',
     shortLabel: 'Lễ',
     workdayCredit: 1.0,
-    description: 'Làm ngày lễ: tính 1.0 ngày công & hưởng 3× lương ngày (không cộng dồn thành 4×)',
+    description: 'Làm ngày lễ: tính 1.0 ngày công & hưởng 4× lương ngày',
     pillClass:
       'border-rose-200 bg-rose-50 text-rose-700 hover:bg-rose-100 dark:border-rose-900/60 dark:bg-rose-950/50 dark:text-rose-300',
     activePillClass:
@@ -200,7 +200,7 @@ export const DEFAULT_PAYROLL_CONFIG: Omit<PayrollMonthConfig, 'yearMonth'> = {
   ot1Rate: 50_000,
   tc1Rate: 80_000,
   tc2Rate: 160_000,
-  holidayMultiplier: 3,
+  holidayMultiplier: 4,
   isLocked: false
 }
 
@@ -258,7 +258,7 @@ export interface ComputedEmployeePayrollRow {
   countTC2: number
   countHoliday: number
   countOut: number
-  regularWorkdays: number // x+OT1 + 0.5*N + 0.5*OT (excluding Lễ)
+  regularWorkdays: number // x+OT1 + 0.5*N + 1.5*OT (excluding Lễ)
   convertedWorkdays: number // regularWorkdays + countHoliday (Lễ counts as 1.0 worked day)
 
   // Monetary calculations (all clean rounded VND integers except dailyWage)
@@ -369,9 +369,9 @@ export function computeEmployeePayroll(
 
   const countXDisplay = countXRaw + countOT1
   const regularWorkdays = normalizeZero(
-    Math.round((countXDisplay + 0.5 * countN + 0.5 * countOT) * 100) / 100
+    Math.round((countXDisplay + 0.5 * countN + 1.5 * countOT) * 100) / 100
   )
-  // v1.8.6: Lễ counts as 1.0 worked day in total workdays, while holidayPay covers 3× total (no 4× double-count)
+  // Lễ counts as 1.0 worked day in convertedWorkdays, while holidayPay covers holidayMultiplier× dailyWage (default 4×)
   const convertedWorkdays = normalizeZero(Math.round((regularWorkdays + countHoliday) * 100) / 100)
 
   const standardWorkdays =

@@ -266,6 +266,14 @@ export function AttendanceMatrixTab({
           {ATTENDANCE_CODES.map((meta) => {
             const isSelected = inputMode === 'paint' && activeBrush === meta.code
             const styles = ATTENDANCE_BADGE_STYLES[meta.code]
+            const displayLabel =
+              meta.code === 'Lễ'
+                ? `Làm ngày Lễ (×${config.holidayMultiplier})`
+                : meta.label
+            const displayDescription =
+              meta.code === 'Lễ'
+                ? `Làm ngày lễ: tính 1.0 ngày công & hưởng ${config.holidayMultiplier}× lương ngày`
+                : meta.description
             return (
               <button
                 key={meta.code}
@@ -275,14 +283,14 @@ export function AttendanceMatrixTab({
                   setInputMode('paint')
                   setActiveBrush(meta.code)
                 }}
-                title={meta.description}
+                title={displayDescription}
                 className={`inline-flex items-center gap-1 whitespace-nowrap rounded-lg border px-2 py-1 text-[11.5px] font-bold transition-all disabled:cursor-not-allowed disabled:opacity-50 ${
                   isSelected ? styles.activePill : styles.pill
                 }`}
               >
                 <span className="font-mono">{meta.shortLabel}</span>
                 <span className="hidden font-medium opacity-90 xl:inline">
-                  · {meta.label.replace(/\s*\([^)]*\)$/, '')}
+                  · {displayLabel.replace(/\s*\([^)]*\)$/, '')}
                 </span>
               </button>
             )
@@ -382,6 +390,9 @@ export function AttendanceMatrixTab({
                   <th className="min-w-[42px] whitespace-nowrap border-b border-l border-[#E6ECF5] bg-[#F8FAFC] px-1.5 py-2 text-center font-bold text-sky-700 dark:border-slate-800 dark:bg-slate-900 dark:text-sky-400">
                     N
                   </th>
+                  <th className="min-w-[42px] whitespace-nowrap border-b border-l border-[#E6ECF5] bg-[#F8FAFC] px-1.5 py-2 text-center font-bold text-indigo-700 dark:border-slate-800 dark:bg-slate-900 dark:text-indigo-400">
+                    OT
+                  </th>
                   <th className="min-w-[42px] whitespace-nowrap border-b border-l border-[#E6ECF5] bg-[#F8FAFC] px-1.5 py-2 text-center font-bold text-violet-700 dark:border-slate-800 dark:bg-slate-900 dark:text-violet-400">
                     OT1
                   </th>
@@ -428,12 +439,16 @@ export function AttendanceMatrixTab({
                         const styles = code ? ATTENDANCE_BADGE_STYLES[code] : null
                         const isToday = d.workDate === todayStr
 
+                        const cellLabel =
+                          meta?.code === 'Lễ'
+                            ? `Làm ngày Lễ (×${config.holidayMultiplier})`
+                            : meta?.label
                         return (
                           <td
                             key={d.workDate}
                             onClick={(e) => handleCellClick(e, row.employeeId, d.workDate, code)}
                             onContextMenu={(e) => openPopoverAt(e, row.employeeId, d.workDate)}
-                            title={`${row.fullName} · ${d.workDate}${meta ? ` · ${meta.label}` : ''}`}
+                            title={`${row.fullName} · ${d.workDate}${cellLabel ? ` · ${cellLabel}` : ''}`}
                             className={`select-none border-r border-b border-[#EEF2F7] p-0.5 text-center transition-colors dark:border-slate-800/80 ${
                               config.isLocked ? 'cursor-not-allowed' : 'cursor-pointer'
                             } ${
@@ -465,6 +480,9 @@ export function AttendanceMatrixTab({
                       </td>
                       <td className="min-w-[42px] border-b border-l border-[#EEF2F7] px-1.5 py-1.5 text-center font-semibold tabular-nums text-sky-700 dark:border-slate-800 dark:text-sky-400">
                         {row.countN || '—'}
+                      </td>
+                      <td className="min-w-[42px] border-b border-l border-[#EEF2F7] px-1.5 py-1.5 text-center font-semibold tabular-nums text-indigo-700 dark:border-slate-800 dark:text-indigo-400">
+                        {row.countOT || '—'}
                       </td>
                       <td className="min-w-[42px] border-b border-l border-[#EEF2F7] px-1.5 py-1.5 text-center font-semibold tabular-nums text-violet-700 dark:border-slate-800 dark:text-violet-400">
                         {row.countOT1 || '—'}
@@ -519,7 +537,11 @@ export function AttendanceMatrixTab({
                     setPopoverCell(null)
                     void onSetCell(target.employeeId, target.workDate, meta.code)
                   }}
-                  title={meta.label}
+                  title={
+                    meta.code === 'Lễ'
+                      ? `Làm ngày Lễ (×${config.holidayMultiplier})`
+                      : meta.label
+                  }
                   className={`rounded-lg border px-2 py-1.5 font-mono text-xs font-bold transition-colors ${styles.pill}`}
                 >
                   {meta.shortLabel}

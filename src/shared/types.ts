@@ -11,6 +11,7 @@ import type {
   ComputedFunnelStats,
   Installment2Status,
   InstallmentDebtSummary,
+  InstallmentItem,
   MonthlyRevenueStat,
   RefundMethod,
   RefundPayoutStatus,
@@ -357,6 +358,8 @@ export interface UpdateMemberCheckinPayload {
   coachName?: string
   status?: MemberCheckinStatus
   notes?: string | null
+  isExtraSession?: boolean
+  extraSessionReason?: string | null
 }
 
 export interface CreateTrialCheckinPayload {
@@ -1072,6 +1075,8 @@ export interface RevenueOrderRecord {
   pauseDays: number
   paymentMethod: RevenuePaymentMethod
   paymentPlan: RevenuePaymentPlan
+  installmentCount?: number
+  installmentSchedule?: InstallmentItem[] | null
   installment1Amount: number
   installment2Amount: number
   installment2DueDate: string | null
@@ -1155,6 +1160,8 @@ export interface CreateRevenueOrderPayload {
   pauseDays?: number
   paymentMethod: RevenuePaymentMethod
   paymentPlan: RevenuePaymentPlan
+  installmentCount?: number
+  installmentSchedule?: InstallmentItem[] | null
   installment1Amount?: number
   installment2Amount?: number
   installment2DueDate?: string | null
@@ -1185,6 +1192,8 @@ export interface UpdateRevenueOrderPayload {
   pauseDays?: number
   paymentMethod?: RevenuePaymentMethod
   paymentPlan?: RevenuePaymentPlan
+  installmentCount?: number
+  installmentSchedule?: InstallmentItem[] | null
   installment1Amount?: number
   installment2Amount?: number
   installment2DueDate?: string | null
@@ -1273,6 +1282,8 @@ export interface ParsedRevenueOrderCsvRow {
   pauseDays: number
   paymentMethod: RevenuePaymentMethod
   paymentPlan: RevenuePaymentPlan
+  installmentCount?: number
+  installmentSchedule?: InstallmentItem[] | null
   installment1Amount: number
   installment2Amount: number
   installment2DueDate: string | null
@@ -1319,6 +1330,16 @@ export interface RevenueCsvCommitResult {
 // Closed-Loop Membership Payment Confirmations ("Chờ xác nhận thu", v1.8.5)
 // ---------------------------------------------------------------------------
 
+export interface CollectInstallmentPayload {
+  orderId: string
+  installmentIndex: number // 2, 3, ...
+  paidDate: string // YYYY-MM-DD
+  amount?: number // optional override if paid differently
+  paymentMethod?: RevenuePaymentMethod
+  note?: string | null
+  syncToCashflow?: boolean
+}
+
 export interface PaymentConfirmationRecord {
   id: string
   direction: PaymentConfirmationDirection
@@ -1338,6 +1359,11 @@ export interface PaymentConfirmationRecord {
   discountReason: string | null
   finalAmount: number
   paymentMethod: PaymentConfirmationMethod
+  installmentCount?: number
+  installmentFirstAmount?: number | null
+  installmentNextDueDate?: string | null
+  installmentSchedule?: InstallmentItem[] | null
+  installmentFirstMethod?: 'transfer' | 'cash' | 'card' | null
   bankName: string | null
   bankAccount: string | null
   bankAccountHolder: string | null
@@ -1373,6 +1399,11 @@ export interface CreatePaymentConfirmationPayload {
   discountReason?: string | null
   finalAmount: number
   paymentMethod: PaymentConfirmationMethod
+  installmentCount?: number
+  installmentFirstAmount?: number | null
+  installmentNextDueDate?: string | null
+  installmentSchedule?: InstallmentItem[] | null
+  installmentFirstMethod?: 'transfer' | 'cash' | 'card' | null
   note?: string | null
   isFreeTrial?: boolean
 }
@@ -1415,6 +1446,9 @@ export interface ConfirmPaymentRequestPayload {
   requestId: string
   finalAmount?: number
   paymentMethod?: PaymentConfirmationMethod
+  installmentFirstAmount?: number | null
+  installmentNextDueDate?: string | null
+  installmentFirstMethod?: 'transfer' | 'cash' | 'card' | null
   note?: string | null
   transactionDate?: string
 }
@@ -1666,6 +1700,42 @@ export interface AppConfig {
   theme: ThemePreference
   minimizeToTray: boolean
   enableAutoUpdate: boolean
+  autoUpdateInitialized?: boolean
+}
+
+export type AppUpdatePhase =
+  | 'idle'
+  | 'checking'
+  | 'available'
+  | 'not-available'
+  | 'downloading'
+  | 'downloaded'
+  | 'error'
+  | 'unsupported-portable'
+  | 'dev-mode'
+
+export interface AppUpdateStatus {
+  phase: AppUpdatePhase
+  currentVersion: string
+  availableVersion?: string
+  releaseDate?: string
+  releaseNotes?: string
+  releaseUrl: string
+  downloadPercent?: number
+  transferredBytes?: number
+  totalBytes?: number
+  bytesPerSecond?: number
+  checkedAt?: string
+  errorMessage?: string
+  isPortable: boolean
+  isPackaged: boolean
+  autoCheckEnabled: boolean
+}
+
+export interface AppUpdateActionResult {
+  success: boolean
+  status: AppUpdateStatus
+  errorMessage?: string
 }
 
 export interface ServiceAccountInfo {
@@ -1801,6 +1871,11 @@ export interface HwDesktopApi {
   openLogsFolder(): Promise<{ ok: boolean; errorMessage?: string }>
   openUserDataFolder(): Promise<{ ok: boolean; errorMessage?: string }>
   openExternalUrl(url: string): Promise<{ ok: boolean; errorMessage?: string }>
+  getUpdateStatus(): Promise<AppUpdateStatus>
+  checkForUpdates(options?: { silent?: boolean }): Promise<AppUpdateActionResult>
+  downloadUpdate(): Promise<AppUpdateActionResult>
+  quitAndInstallUpdate(): Promise<{ ok: boolean; errorMessage?: string }>
+  onUpdateStatusChange(callback: (status: AppUpdateStatus) => void): () => void
   onScanProgress(callback: (event: ScanProgressEvent) => void): () => void
   onLogEntry(callback: (entry: LogEntry) => void): () => void
   onNavigate(callback: (moduleId: ModuleId) => void): () => void
@@ -1994,6 +2069,9 @@ export interface HwDesktopApi {
     orderId: string
     paidDate: string
   }): Promise<ServiceActionResult<RevenueOrderRecord>>
+  collectOrderInstallment(
+    payload: CollectInstallmentPayload
+  ): Promise<ServiceActionResult<RevenueOrderRecord>>
   createRefundVoucher(
     payload: CreateRefundVoucherPayload
   ): Promise<ServiceActionResult<RefundVoucherRecord>>

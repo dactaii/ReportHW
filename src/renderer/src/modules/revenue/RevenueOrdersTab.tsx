@@ -4,7 +4,9 @@ import { formatYmdToDmy, getVnTodayDateString } from '@shared/checkin-constants'
 import {
   formatRevenueVnd,
   formatYearMonthVi,
+  isInstallmentPaymentPlan,
   OFFICIAL_REVENUE_PACKAGES,
+  summarizeOrderInstallments,
   toYearMonth
 } from '@shared/revenue-helpers'
 import type { RevenueOrderRecord } from '@shared/types'
@@ -35,7 +37,13 @@ export function RevenueOrdersTab({
   const [busyOrderId, setBusyOrderId] = useState<string | null>(null)
 
   const debtCountAll = useMemo(
-    () => orders.filter((o) => o.installment2Status === 'Chưa thu').length,
+    () =>
+      orders.filter((o) => {
+        if (Array.isArray(o.installmentSchedule) && o.installmentSchedule.length > 0) {
+          return o.installmentSchedule.some((i) => i.status === 'Chưa thu' && i.amount > 0)
+        }
+        return o.installment2Status === 'Chưa thu'
+      }).length,
     [orders]
   )
 
@@ -46,7 +54,13 @@ export function RevenueOrdersTab({
         return false
       }
       if (filterPill === 'challenge' && !o.isChallenge) return false
-      if (filterPill === 'debt' && o.installment2Status !== 'Chưa thu') return false
+      if (filterPill === 'debt') {
+        const isUnpaid =
+          Array.isArray(o.installmentSchedule) && o.installmentSchedule.length > 0
+            ? o.installmentSchedule.some((i) => i.status === 'Chưa thu' && i.amount > 0)
+            : o.installment2Status === 'Chưa thu'
+        if (!isUnpaid) return false
+      }
       if (filterPill === 'passed' && !(o.isChallenge && o.challengePassed)) return false
       if (filterPill === 'voucher' && o.voucherAmount <= 0) return false
       if (packageFilter !== 'all' && o.packageType !== packageFilter) return false
@@ -254,41 +268,45 @@ export function RevenueOrdersTab({
                               ? 'TM'
                               : 'Khác'}
                         </span>
-                        {o.paymentPlan === 'Thanh toán đủ' ? (
+                        {!isInstallmentPaymentPlan(o.paymentPlan) ? (
                           <span className="whitespace-nowrap rounded-full bg-emerald-50 px-2 py-0.5 text-[11px] font-semibold text-emerald-700 dark:bg-emerald-950/50 dark:text-emerald-300">
                             Đủ
                           </span>
-                        ) : (
-                          <>
-                            <span
-                              className={`whitespace-nowrap rounded-full px-2 py-0.5 text-[11px] font-semibold tabular-nums ${
-                                o.installment2Status === 'Chưa thu'
-                                  ? 'bg-amber-100 text-amber-800 dark:bg-amber-950/60 dark:text-amber-300'
-                                  : 'bg-emerald-100 text-emerald-700 dark:bg-emerald-950/60 dark:text-emerald-300'
-                              }`}
-                              title={
-                                o.installment2DueDate
-                                  ? `Hạn Đợt 2: ${formatYmdToDmy(o.installment2DueDate)}`
-                                  : undefined
-                              }
-                            >
-                              {o.installment2Status === 'Chưa thu'
-                                ? `Chưa thu: ${formatRevenueVnd(o.installment2Amount)}`
-                                : 'Đã thu Đ2'}
-                            </span>
-                            {o.installment2Status === 'Chưa thu' && (
-                              <button
-                                type="button"
-                                disabled={busyOrderId === o.id}
-                                onClick={() => void handlePayInstallment2(o)}
-                                className="inline-flex items-center gap-1 whitespace-nowrap rounded-lg bg-emerald-600 px-2 py-0.5 text-[11px] font-semibold text-white hover:bg-emerald-700 disabled:opacity-50"
+                        ) : (() => {
+                          const s = summarizeOrderInstallments(o)
+                          const unpaid = s.remainingAmount > 0
+                          return (
+                            <>
+                              <span
+                                className={`whitespace-nowrap rounded-full px-2 py-0.5 text-[11px] font-semibold tabular-nums ${
+                                  unpaid
+                                    ? 'bg-amber-100 text-amber-800 dark:bg-amber-950/60 dark:text-amber-300'
+                                    : 'bg-emerald-100 text-emerald-700 dark:bg-emerald-950/60 dark:text-emerald-300'
+                                }`}
+                                title={
+                                  s.nextUnpaid?.dueDate
+                                    ? `Hạn Đợt ${s.nextUnpaid.index}: ${formatYmdToDmy(s.nextUnpaid.dueDate)}`
+                                    : undefined
+                                }
                               >
-                                <CheckCircle2 className="h-3 w-3" />
-                                Thu Đợt 2
-                              </button>
-                            )}
-                          </>
-                        )}
+                                {unpaid
+                                  ? `Còn ${s.paidCount}/${s.totalCount} · Nợ ${formatRevenueVnd(s.remainingAmount)}`
+                                  : `Đủ ${s.totalCount} đợt`}
+                              </span>
+                              {unpaid && s.nextUnpaid && (
+                                <button
+                                  type="button"
+                                  disabled={busyOrderId === o.id}
+                                  onClick={() => void handlePayInstallment2(o)}
+                                  className="inline-flex items-center gap-1 whitespace-nowrap rounded-lg bg-emerald-600 px-2 py-0.5 text-[11px] font-semibold text-white hover:bg-emerald-700 disabled:opacity-50"
+                                >
+                                  <CheckCircle2 className="h-3 w-3" />
+                                  Thu Đợt {s.nextUnpaid.index}
+                                </button>
+                              )}
+                            </>
+                          )
+                        })()}
                       </div>
                     </td>
                     <td className="whitespace-nowrap px-3 py-2.5 tabular-nums">

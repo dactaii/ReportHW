@@ -14,15 +14,19 @@ import {
 } from '@shared/challenge-helpers'
 import { isChallengePackageType } from '@shared/member-helpers'
 import {
+  buildInstallmentSchedule,
   computeChallengePerformance,
   computeFunnelStats,
   computeMonthlyRevenueStats,
   DEFAULT_PACKAGE_PRICES,
   formatYearMonthVi,
   isChallengeRevenueOrder,
+  isInstallmentPaymentPlan,
+  normalizeOrderInstallments,
   normalizeRevenuePackageType,
   toYearMonth,
   type Installment2Status,
+  type InstallmentItem,
   type MonthlyRevenueStat,
   type RefundMethod,
   type RefundPayoutStatus,
@@ -32,6 +36,7 @@ import {
 } from '@shared/revenue-helpers'
 import type {
   CoachRecord,
+  CollectInstallmentPayload,
   CreateRefundVoucherPayload,
   CreateRevenueOrderPayload,
   LifecycleFromStage,
@@ -79,6 +84,8 @@ interface RawRevenueOrderRow {
   pause_days: number
   payment_method: string
   payment_plan: string
+  installment_count?: number | null
+  installment_schedule?: InstallmentItem[] | null
   installment1_amount: number | string
   installment2_amount: number | string
   installment2_due_date: string | null
@@ -196,7 +203,22 @@ function mapRevenueOrder(row: RawRevenueOrderRow): RevenueOrderRecord {
       ? row.payment_method
       : 'Chuyển khoản'
   const paymentPlan: RevenuePaymentPlan =
-    row.payment_plan === 'Thanh toán 2 đợt' ? 'Thanh toán 2 đợt' : 'Thanh toán đủ'
+    row.payment_plan === 'Trả theo đợt'
+      ? 'Trả theo đợt'
+      : row.payment_plan === 'Thanh toán 2 đợt'
+        ? 'Thanh toán 2 đợt'
+        : 'Thanh toán đủ'
+  const installmentSchedule = Array.isArray(row.installment_schedule)
+    ? row.installment_schedule
+    : null
+  const installmentCount =
+    row.installment_count !== null && row.installment_count !== undefined
+      ? Math.max(1, Number(row.installment_count))
+      : installmentSchedule && installmentSchedule.length > 0
+        ? installmentSchedule.length
+        : paymentPlan === 'Thanh toán 2 đợt'
+          ? 2
+          : 1
   const installment2Status: Installment2Status =
     row.installment2_status === 'Chưa thu' || row.installment2_status === 'Đã thu'
       ? row.installment2_status
@@ -229,6 +251,8 @@ function mapRevenueOrder(row: RawRevenueOrderRow): RevenueOrderRecord {
     pauseDays: Number(row.pause_days) || 0,
     paymentMethod,
     paymentPlan,
+    installmentCount,
+    installmentSchedule,
     installment1Amount: toInt(row.installment1_amount),
     installment2Amount: toInt(row.installment2_amount),
     installment2DueDate: row.installment2_due_date ? String(row.installment2_due_date) : null,
@@ -599,7 +623,12 @@ export class RevenueService {
         orders
       )
 
-      const installmentDebtOrders = orders.filter((o) => o.installment2Status === 'Chưa thu')
+      const installmentDebtOrders = orders.filter((o) => {
+        if (Array.isArray(o.installmentSchedule) && o.installmentSchedule.length > 0) {
+          return o.installmentSchedule.some((item) => item.status === 'Chưa thu' && item.amount > 0)
+        }
+        return o.installment2Status === 'Chưa thu'
+      })
 
       const trialRows = (trialsRes.data ?? []) as Array<{
         id: string
@@ -905,21 +934,73 @@ export class RevenueService {
       const isChallenge = isChallengeRevenueOrder({ packageType })
       const finalAmount = Math.max(0, Math.round(Number(payload.finalAmount) || 0))
       const paymentPlan: RevenuePaymentPlan =
-        payload.paymentPlan === 'Thanh toán 2 đợt' ? 'Thanh toán 2 đợt' : 'Thanh toán đủ'
-      const installment1Amount =
-        paymentPlan === 'Thanh toán 2 đợt'
-          ? Math.max(0, Math.round(Number(payload.installment1Amount) || 0))
-          : finalAmount
-      const installment2Amount =
-        paymentPlan === 'Thanh toán 2 đợt'
-          ? Math.max(0, Math.round(Number(payload.installment2Amount) || 0))
-          : 0
-      const installment2Status: Installment2Status =
-        paymentPlan === 'Thanh toán 2 đợt'
-          ? payload.installment2Status === 'Đã thu'
+        payload.paymentPlan === 'Trả theo đợt'
+          ? 'Trả theo đợt'
+          : payload.paymentPlan === 'Thanh toán 2 đợt'
+            ? 'Thanh toán 2 đợt'
+            : 'Thanh toán đủ'
+      const isInstPlan = isInstallmentPaymentPlan(paymentPlan)
+      const installmentCount = isInstPlan
+        ? Math.max(
+            2,
+            Math.min(
+              12,
+              Math.round(
+                Number(
+                  payload.installmentCount ??
+                    (payload.installmentSchedule?.length || 2)
+                ) || 2
+              )
+            )
+          )
+        : 1
+
+      const rawSchedule = isInstPlan
+        ? Array.isArray(payload.installmentSchedule) && payload.installmentSchedule.length > 0
+          ? payload.installmentSchedule
+          : buildInstallmentSchedule({
+              totalAmount: finalAmount,
+              installmentCount,
+              firstAmount:
+                payload.installment1Amount !== undefined && Number(payload.installment1Amount) > 0
+                  ? Math.round(Number(payload.installment1Amount))
+                  : undefined,
+              firstPaidDate: payload.paymentDate || getVnTodayDateString(),
+              nextDueDate: payload.installment2DueDate || null,
+              firstMethod: payload.paymentMethod,
+              markFirstPaid: true
+            })
+        : null
+
+      const unpaidItems = rawSchedule
+        ? rawSchedule.filter((i) => i.status === 'Chưa thu' && i.amount > 0)
+        : []
+      const unpaidTotal = unpaidItems.reduce((sum, i) => sum + Math.max(0, Math.round(i.amount)), 0)
+      const earliestUnpaidDue =
+        unpaidItems
+          .map((i) => i.dueDate)
+          .filter((d): d is string => Boolean(d))
+          .sort()[0] ?? null
+
+      const installment1Amount = isInstPlan
+        ? rawSchedule && rawSchedule[0]
+          ? Math.max(0, Math.round(rawSchedule[0].amount))
+          : Math.max(0, Math.round(Number(payload.installment1Amount) || 0))
+        : finalAmount
+      const installment2Amount = isInstPlan
+        ? rawSchedule
+          ? unpaidTotal
+          : Math.max(0, Math.round(Number(payload.installment2Amount) || 0))
+        : 0
+      const installment2Status: Installment2Status = isInstPlan
+        ? rawSchedule
+          ? unpaidTotal > 0
+            ? 'Chưa thu'
+            : 'Đã thu'
+          : payload.installment2Status === 'Đã thu'
             ? 'Đã thu'
             : 'Chưa thu'
-          : 'Không có'
+        : 'Không có'
 
       const dataMonth =
         toYearMonth(payload.dataMonth) ||
@@ -946,12 +1027,15 @@ export class RevenueService {
           pause_days: Math.max(0, Math.round(Number(payload.pauseDays) || 0)),
           payment_method: payload.paymentMethod,
           payment_plan: paymentPlan,
+          installment_count: installmentCount,
+          installment_schedule: rawSchedule,
           installment1_amount: installment1Amount,
           installment2_amount: installment2Amount,
-          installment2_due_date:
-            paymentPlan === 'Thanh toán 2 đợt' ? payload.installment2DueDate || null : null,
+          installment2_due_date: isInstPlan
+            ? earliestUnpaidDue ?? payload.installment2DueDate ?? null
+            : null,
           installment2_paid_date:
-            paymentPlan === 'Thanh toán 2 đợt' && installment2Status === 'Đã thu'
+            isInstPlan && installment2Status === 'Đã thu'
               ? payload.installment2PaidDate || getVnTodayDateString()
               : null,
           installment2_status: installment2Status,
@@ -1045,10 +1129,34 @@ export class RevenueService {
     if (patch.paymentPlan !== undefined) {
       updateObj.payment_plan = patch.paymentPlan
       if (patch.paymentPlan === 'Thanh toán đủ') {
+        updateObj.installment_count = 1
+        updateObj.installment_schedule = null
         updateObj.installment2_amount = 0
         updateObj.installment2_due_date = null
         updateObj.installment2_paid_date = null
         updateObj.installment2_status = 'Không có'
+      }
+    }
+    if (patch.installmentCount !== undefined) {
+      updateObj.installment_count = Math.max(1, Math.min(12, Math.round(Number(patch.installmentCount) || 1)))
+    }
+    if (patch.installmentSchedule !== undefined) {
+      updateObj.installment_schedule = patch.installmentSchedule
+      if (Array.isArray(patch.installmentSchedule) && patch.installmentSchedule.length > 0) {
+        const unpaidItems = patch.installmentSchedule.filter(
+          (i) => i.status === 'Chưa thu' && i.amount > 0
+        )
+        const unpaidTotal = unpaidItems.reduce((sum, i) => sum + Math.max(0, Math.round(i.amount)), 0)
+        const earliestDue =
+          unpaidItems
+            .map((i) => i.dueDate)
+            .filter((d): d is string => Boolean(d))
+            .sort()[0] ?? null
+        updateObj.installment_count = patch.installmentSchedule.length
+        updateObj.installment1_amount = Math.max(0, Math.round(patch.installmentSchedule[0].amount || 0))
+        updateObj.installment2_amount = unpaidTotal
+        updateObj.installment2_due_date = earliestDue
+        updateObj.installment2_status = unpaidTotal > 0 ? 'Chưa thu' : 'Đã thu'
       }
     }
     if (patch.installment1Amount !== undefined) {
@@ -1112,6 +1220,138 @@ export class RevenueService {
     return { success: true }
   }
 
+  async collectOrderInstallment(
+    payload: CollectInstallmentPayload
+  ): Promise<ServiceActionResult<RevenueOrderRecord>> {
+    const guard = await this.ensureAdminOnline()
+    if (!guard.ok) {
+      return { success: false, offline: guard.offline, errorMessage: guard.errorMessage }
+    }
+    const { client } = guard
+
+    try {
+      const { data: existingRaw, error: fetchErr } = await client
+        .from('revenue_orders')
+        .select('*')
+        .eq('id', payload.orderId)
+        .single()
+
+      if (fetchErr || !existingRaw) {
+        return {
+          success: false,
+          errorMessage: `Không tìm thấy đơn doanh thu: ${fetchErr?.message ?? 'unknown'}`
+        }
+      }
+
+      const existing = mapRevenueOrder(existingRaw as RawRevenueOrderRow)
+      const schedule = normalizeOrderInstallments(existing)
+      if (schedule.length === 0) {
+        return { success: false, errorMessage: 'Đơn hàng này không có lịch trả theo đợt.' }
+      }
+
+      const targetIdx = schedule.findIndex((i) => i.index === payload.installmentIndex)
+      if (targetIdx < 0) {
+        return {
+          success: false,
+          errorMessage: `Không tìm thấy Đợt ${payload.installmentIndex} trong lịch thanh toán.`
+        }
+      }
+
+      const targetItem = schedule[targetIdx]
+      if (targetItem.status === 'Đã thu') {
+        return {
+          success: false,
+          errorMessage: `Đợt ${payload.installmentIndex} đã được thu trước đó.`
+        }
+      }
+
+      const cleanDate = payload.paidDate?.trim() || getVnTodayDateString()
+      const collectedAmount =
+        payload.amount !== undefined && Number.isFinite(Number(payload.amount)) && Number(payload.amount) > 0
+          ? Math.round(Number(payload.amount))
+          : Math.max(0, Math.round(targetItem.amount))
+      const method: RevenuePaymentMethod = payload.paymentMethod ?? existing.paymentMethod ?? 'Chuyển khoản'
+
+      const nextSchedule: InstallmentItem[] = schedule.map((item, idx) =>
+        idx === targetIdx
+          ? {
+              ...item,
+              amount: collectedAmount,
+              status: 'Đã thu',
+              paidDate: cleanDate,
+              paymentMethod: method,
+              note: payload.note?.trim() || item.note || null
+            }
+          : item
+      )
+
+      const unpaidItems = nextSchedule.filter((i) => i.status === 'Chưa thu' && i.amount > 0)
+      const unpaidTotal = unpaidItems.reduce((sum, i) => sum + Math.max(0, Math.round(i.amount)), 0)
+      const earliestUnpaidDue =
+        unpaidItems
+          .map((i) => i.dueDate)
+          .filter((d): d is string => Boolean(d))
+          .sort()[0] ?? null
+      const allPaid = unpaidTotal <= 0
+
+      // Keep final_amount & data_month strictly intact (100% revenue booked in registration month)
+      const { data: updatedRaw, error: updErr } = await client
+        .from('revenue_orders')
+        .update({
+          installment_count: nextSchedule.length,
+          installment_schedule: nextSchedule,
+          installment1_amount: Math.max(0, Math.round(nextSchedule[0]?.amount ?? 0)),
+          installment2_amount: unpaidTotal,
+          installment2_due_date: earliestUnpaidDue,
+          installment2_paid_date: allPaid ? cleanDate : existing.installment2PaidDate,
+          installment2_status: allPaid ? 'Đã thu' : 'Chưa thu'
+        })
+        .eq('id', payload.orderId)
+        .select('*')
+        .single()
+
+      if (updErr || !updatedRaw) {
+        return {
+          success: false,
+          errorMessage: `Không thể cập nhật thu Đợt ${payload.installmentIndex}: ${updErr?.message ?? 'unknown'}`
+        }
+      }
+
+      if (payload.syncToCashflow !== false && collectedAmount > 0) {
+        const user = this.authService.getCurrentUser()
+        const { error: cfErr } = await client.from('cashflow_entries').insert({
+          entry_date: cleanDate,
+          entry_type: 'Thu',
+          description: `[Thu học phí Đợt ${payload.installmentIndex}/${nextSchedule.length}] ${existing.memberName} - ${existing.packageType}`,
+          category: 'Doanh thu gói tập',
+          amount: collectedAmount,
+          payment_source: method,
+          notes: payload.note?.trim() || `Mã KH: ${existing.memberCode}`,
+          created_by: user?.id ?? null,
+          created_by_name: user?.fullName || user?.email || 'Quản lý'
+        })
+        if (cfErr) {
+          this.logger.warn(
+            'RevenueService',
+            `Đã xác nhận thu Đợt ${payload.installmentIndex} nhưng lỗi đồng bộ Chi và thu: ${cfErr.message}`
+          )
+        }
+      }
+
+      const updated = mapRevenueOrder(updatedRaw as RawRevenueOrderRow)
+      this.logger.info(
+        'RevenueService',
+        `Đã thu Đợt ${payload.installmentIndex}/${nextSchedule.length} (${collectedAmount.toLocaleString('vi-VN')} ₫) — ${updated.memberName} (${updated.memberCode}).`
+      )
+      return { success: true, data: updated }
+    } catch (err) {
+      return {
+        success: false,
+        errorMessage: err instanceof Error ? err.message : String(err)
+      }
+    }
+  }
+
   async markInstallment2Paid(
     orderId: string,
     paidDate: string
@@ -1121,6 +1361,26 @@ export class RevenueService {
       return { success: false, offline: guard.offline, errorMessage: guard.errorMessage }
     }
     const { client } = guard
+
+    const { data: existingRaw } = await client
+      .from('revenue_orders')
+      .select('*')
+      .eq('id', orderId)
+      .maybeSingle()
+
+    if (existingRaw) {
+      const existing = mapRevenueOrder(existingRaw as RawRevenueOrderRow)
+      const schedule = normalizeOrderInstallments(existing)
+      const nextUnpaid = schedule.find((i) => i.status === 'Chưa thu')
+      if (nextUnpaid) {
+        return this.collectOrderInstallment({
+          orderId,
+          installmentIndex: nextUnpaid.index,
+          paidDate: paidDate?.trim() || getVnTodayDateString(),
+          syncToCashflow: true
+        })
+      }
+    }
 
     const cleanDate = paidDate?.trim() || getVnTodayDateString()
     const { data, error } = await client

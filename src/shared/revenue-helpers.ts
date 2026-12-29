@@ -1,9 +1,251 @@
+import { addMonthsToYmd, getVnTodayDateString } from './checkin-constants'
+import { diffCalendarDaysYmd } from './member-helpers'
+
 export type RevenuePaymentMethod = 'Chuyển khoản' | 'Tiền mặt' | 'Khác'
-export type RevenuePaymentPlan = 'Thanh toán đủ' | 'Thanh toán 2 đợt'
+export type RevenuePaymentPlan = 'Thanh toán đủ' | 'Trả theo đợt' | 'Thanh toán 2 đợt'
 export type Installment2Status = 'Không có' | 'Chưa thu' | 'Đã thu'
 export type RefundRewardType = 'Không' | 'Hoàn tiền' | 'TESTI' | 'VOUCHER'
 export type RefundMethod = 'Hoàn tiền' | 'TESTI'
 export type RefundPayoutStatus = 'Chờ chi' | 'Đã chi'
+
+export interface InstallmentItem {
+  index: number // 1-based: 1, 2, 3, ...
+  amount: number // VND integer
+  dueDate: string | null // YYYY-MM-DD
+  paidDate: string | null // YYYY-MM-DD
+  status: 'Đã thu' | 'Chưa thu'
+  paymentMethod?: RevenuePaymentMethod
+  note?: string | null
+}
+
+export type InstallmentUrgency =
+  | 'overdue'
+  | 'due_today'
+  | 'due_soon'
+  | 'upcoming'
+  | 'no_date'
+  | 'completed'
+
+export interface OrderInstallmentSummary {
+  items: InstallmentItem[]
+  totalCount: number
+  paidCount: number
+  paidAmount: number
+  remainingAmount: number
+  nextUnpaid: InstallmentItem | null
+  daysUntilNextDue: number | null // negative = overdue, 0 = today, positive = days left
+  urgency: InstallmentUrgency
+}
+
+export function isInstallmentPaymentPlan(plan?: string | null): boolean {
+  return plan === 'Trả theo đợt' || plan === 'Thanh toán 2 đợt'
+}
+
+export function buildInstallmentSchedule(input: {
+  totalAmount: number
+  installmentCount: number
+  firstAmount?: number
+  firstPaidDate?: string | null
+  nextDueDate?: string | null
+  firstMethod?: RevenuePaymentMethod
+  markFirstPaid?: boolean
+}): InstallmentItem[] {
+  const total = Math.max(0, Math.round(Number(input.totalAmount) || 0))
+  const count = Math.max(2, Math.min(12, Math.round(Number(input.installmentCount) || 2)))
+
+  const hasCustomFirst =
+    input.firstAmount !== undefined &&
+    input.firstAmount !== null &&
+    Number.isFinite(Number(input.firstAmount)) &&
+    Math.round(Number(input.firstAmount)) > 0 &&
+    Math.round(Number(input.firstAmount)) < total
+
+  const firstAmt = hasCustomFirst
+    ? Math.round(Number(input.firstAmount))
+    : Math.round(total / count)
+
+  const remaining = Math.max(0, total - firstAmt)
+  const restCount = count - 1
+  const baseRestAmt = restCount > 0 ? Math.floor(remaining / restCount) : 0
+  let distributed = 0
+
+  const firstDate = input.firstPaidDate?.trim() || null
+  const nextDue =
+    input.nextDueDate?.trim() && /^\d{4}-\d{2}-\d{2}$/.test(input.nextDueDate.trim())
+      ? input.nextDueDate.trim()
+      : null
+  const markFirstPaid = input.markFirstPaid !== false
+
+  const items: InstallmentItem[] = [
+    {
+      index: 1,
+      amount: firstAmt,
+      dueDate: firstDate,
+      paidDate: markFirstPaid ? firstDate : null,
+      status: markFirstPaid ? 'Đã thu' : 'Chưa thu',
+      paymentMethod: input.firstMethod ?? 'Chuyển khoản',
+      note: null
+    }
+  ]
+
+  for (let i = 2; i <= count; i++) {
+    const isLast = i === count
+    const amt = isLast ? Math.max(0, remaining - distributed) : baseRestAmt
+    distributed += amt
+
+    let dueDate: string | null = null
+    if (nextDue) {
+      dueDate = i === 2 ? nextDue : addMonthsToYmd(nextDue, i - 2)
+    }
+
+    items.push({
+      index: i,
+      amount: amt,
+      dueDate,
+      paidDate: null,
+      status: amt <= 0 ? 'Đã thu' : 'Chưa thu',
+      note: null
+    })
+  }
+
+  return items
+}
+
+export function normalizeOrderInstallments(order: {
+  finalAmount: number
+  paymentPlan?: string | null
+  paymentDate?: string | null
+  paymentMethod?: RevenuePaymentMethod
+  installmentCount?: number | null
+  installmentSchedule?: InstallmentItem[] | null
+  installment1Amount?: number
+  installment2Amount?: number
+  installment2DueDate?: string | null
+  installment2PaidDate?: string | null
+  installment2Status?: Installment2Status | string
+}): InstallmentItem[] {
+  if (Array.isArray(order.installmentSchedule) && order.installmentSchedule.length > 0) {
+    return [...order.installmentSchedule]
+      .map((item, idx) => ({
+        index: Number.isFinite(Number(item.index)) && Number(item.index) >= 1 ? Math.round(Number(item.index)) : idx + 1,
+        amount: Math.max(0, Math.round(Number(item.amount) || 0)),
+        dueDate: item.dueDate && /^\d{4}-\d{2}-\d{2}$/.test(String(item.dueDate).trim())
+          ? String(item.dueDate).trim()
+          : null,
+        paidDate: item.paidDate && /^\d{4}-\d{2}-\d{2}$/.test(String(item.paidDate).trim())
+          ? String(item.paidDate).trim()
+          : null,
+        status: (item.status === 'Đã thu' ? 'Đã thu' : 'Chưa thu') as 'Đã thu' | 'Chưa thu',
+        paymentMethod: item.paymentMethod,
+        note: item.note ?? null
+      }))
+      .sort((a, b) => a.index - b.index)
+  }
+
+  const inst2Amt = Math.max(0, Math.round(Number(order.installment2Amount) || 0))
+  const isInst = isInstallmentPaymentPlan(order.paymentPlan) || inst2Amt > 0 || order.installment2Status === 'Chưa thu'
+  if (!isInst) return []
+
+  const total = Math.max(0, Math.round(Number(order.finalAmount) || 0))
+  const inst1Amt = Math.max(
+    0,
+    Math.round(Number(order.installment1Amount) || Math.max(0, total - inst2Amt))
+  )
+  const resolvedInst2Amt = inst2Amt > 0 ? inst2Amt : Math.max(0, total - inst1Amt)
+  const inst2Paid = order.installment2Status === 'Đã thu'
+
+  return [
+    {
+      index: 1,
+      amount: inst1Amt,
+      dueDate: order.paymentDate || null,
+      paidDate: order.paymentDate || null,
+      status: 'Đã thu',
+      paymentMethod: order.paymentMethod,
+      note: null
+    },
+    {
+      index: 2,
+      amount: resolvedInst2Amt,
+      dueDate: order.installment2DueDate || null,
+      paidDate: inst2Paid ? (order.installment2PaidDate || null) : null,
+      status: inst2Paid ? 'Đã thu' : 'Chưa thu',
+      note: null
+    }
+  ]
+}
+
+export function summarizeOrderInstallments(
+  order: {
+    finalAmount: number
+    paymentPlan?: string | null
+    paymentDate?: string | null
+    paymentMethod?: RevenuePaymentMethod
+    installmentCount?: number | null
+    installmentSchedule?: InstallmentItem[] | null
+    installment1Amount?: number
+    installment2Amount?: number
+    installment2DueDate?: string | null
+    installment2PaidDate?: string | null
+    installment2Status?: Installment2Status | string
+  },
+  todayYmd: string = getVnTodayDateString()
+): OrderInstallmentSummary {
+  const items = normalizeOrderInstallments(order)
+  let paidCount = 0
+  let paidAmount = 0
+  let remainingAmount = 0
+  const unpaid: InstallmentItem[] = []
+
+  for (const item of items) {
+    if (item.status === 'Đã thu') {
+      paidCount += 1
+      paidAmount += item.amount
+    } else {
+      remainingAmount += item.amount
+      unpaid.push(item)
+    }
+  }
+
+  unpaid.sort((a, b) => {
+    if (a.dueDate && b.dueDate) return a.dueDate.localeCompare(b.dueDate)
+    if (a.dueDate) return -1
+    if (b.dueDate) return 1
+    return a.index - b.index
+  })
+
+  const nextUnpaid = unpaid[0] ?? null
+  let daysUntilNextDue: number | null = null
+  let urgency: InstallmentUrgency = 'completed'
+
+  if (nextUnpaid) {
+    if (nextUnpaid.dueDate && /^\d{4}-\d{2}-\d{2}$/.test(nextUnpaid.dueDate)) {
+      daysUntilNextDue = diffCalendarDaysYmd(todayYmd, nextUnpaid.dueDate)
+      if (daysUntilNextDue < 0) {
+        urgency = 'overdue'
+      } else if (daysUntilNextDue === 0) {
+        urgency = 'due_today'
+      } else if (daysUntilNextDue <= 7) {
+        urgency = 'due_soon'
+      } else {
+        urgency = 'upcoming'
+      }
+    } else {
+      urgency = 'no_date'
+    }
+  }
+
+  return {
+    items,
+    totalCount: items.length,
+    paidCount,
+    paidAmount,
+    remainingAmount,
+    nextUnpaid,
+    daysUntilNextDue,
+    urgency
+  }
+}
 
 export const REVENUE_PAYMENT_METHODS: readonly RevenuePaymentMethod[] = [
   'Chuyển khoản',
@@ -13,6 +255,7 @@ export const REVENUE_PAYMENT_METHODS: readonly RevenuePaymentMethod[] = [
 
 export const REVENUE_PAYMENT_PLANS: readonly RevenuePaymentPlan[] = [
   'Thanh toán đủ',
+  'Trả theo đợt',
   'Thanh toán 2 đợt'
 ] as const
 
@@ -273,6 +516,8 @@ export interface RevenueOrderLike {
   finalAmount: number
   dataMonth: string
   paymentPlan?: RevenuePaymentPlan | string
+  installmentCount?: number | null
+  installmentSchedule?: InstallmentItem[] | null
   installment1Amount?: number
   installment2Amount?: number
   installment2Status?: Installment2Status | string
@@ -459,7 +704,17 @@ export function computeMonthlyRevenueStats(
       bucket.commissionRevenue += finalAmt
     }
 
-    if (o.installment2Status === 'Chưa thu') {
+    if (Array.isArray(o.installmentSchedule) && o.installmentSchedule.length > 0) {
+      const remaining = o.installmentSchedule.reduce(
+        (sum, item) =>
+          item.status === 'Chưa thu' ? sum + Math.max(0, Math.round(Number(item.amount) || 0)) : sum,
+        0
+      )
+      if (remaining > 0) {
+        unpaidInstallmentCount += 1
+        unpaidInstallmentTotal += remaining
+      }
+    } else if (o.installment2Status === 'Chưa thu') {
       unpaidInstallmentCount += 1
       unpaidInstallmentTotal += Math.max(0, Math.round(Number(o.installment2Amount) || 0))
     }

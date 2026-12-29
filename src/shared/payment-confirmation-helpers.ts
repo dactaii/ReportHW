@@ -1,3 +1,4 @@
+import { addMonthsToYmd, getVnTodayDateString } from './checkin-constants'
 import type { PaymentMethod } from './member-helpers'
 import {
   DEFAULT_PACKAGE_PRICES,
@@ -24,10 +25,13 @@ export type PaymentConfirmationSource = (typeof PAYMENT_CONFIRMATION_SOURCES)[nu
 export const PAYMENT_CONFIRMATION_METHODS = [
   'transfer',
   'cash',
-  'vnpay_qr',
-  'card'
+  'installment',
+  'card',
+  'vnpay_qr'
 ] as const
 export type PaymentConfirmationMethod = (typeof PAYMENT_CONFIRMATION_METHODS)[number]
+
+export type InstallmentFirstMethod = 'transfer' | 'cash' | 'card'
 
 export const PAYMENT_CONFIRMATION_STATUSES = ['pending', 'confirmed', 'rejected'] as const
 export type PaymentConfirmationStatus = (typeof PAYMENT_CONFIRMATION_STATUSES)[number]
@@ -41,8 +45,17 @@ export interface PaymentMethodOption {
 export const PAYMENT_METHOD_OPTIONS: readonly PaymentMethodOption[] = [
   { value: 'transfer', label: 'Chuyển khoản', shortLabel: 'Chuyển khoản' },
   { value: 'cash', label: 'Tiền mặt', shortLabel: 'Tiền mặt' },
-  { value: 'vnpay_qr', label: 'VNPAY-QR', shortLabel: 'VNPAY-QR' },
+  { value: 'installment', label: 'Trả theo đợt', shortLabel: 'Trả theo đợt' },
   { value: 'card', label: 'Quẹt thẻ', shortLabel: 'Quẹt thẻ' }
+] as const
+
+export const FIRST_INSTALLMENT_METHOD_OPTIONS: readonly {
+  readonly value: InstallmentFirstMethod
+  readonly label: string
+}[] = [
+  { value: 'transfer', label: 'Chuyển khoản' },
+  { value: 'cash', label: 'Tiền mặt' },
+  { value: 'card', label: 'Quẹt thẻ' }
 ] as const
 
 export const REFUND_PAYMENT_METHOD_OPTIONS: readonly PaymentMethodOption[] = [
@@ -65,6 +78,11 @@ export interface PaymentCollectionState {
   paymentMethod: PaymentConfirmationMethod
   note: string
   isFreeTrial: boolean
+  installmentCount: number
+  installmentFirstAmount: number
+  installmentFirstManual: boolean
+  installmentNextDueDate: string
+  installmentFirstMethod: InstallmentFirstMethod
 }
 
 export function isFreeTrialPackage(packageName?: string | null): boolean {
@@ -171,6 +189,7 @@ export function createInitialPaymentCollectionState(
     applyChallengeDeposit?: boolean
     isFreeTrial?: boolean
     paymentMethod?: PaymentConfirmationMethod
+    baseDateYmd?: string
   }
 ): PaymentCollectionState {
   const freeTrial = Boolean(options?.isFreeTrial || isFreeTrialPackage(packageName))
@@ -181,6 +200,7 @@ export function createInitialPaymentCollectionState(
     applyChallengeDeposit: applyChallenge,
     isFreeTrial: freeTrial
   })
+  const baseDate = options?.baseDateYmd?.trim() || getVnTodayDateString()
 
   return {
     originalPrice: breakdown.originalPrice,
@@ -191,7 +211,12 @@ export function createInitialPaymentCollectionState(
     manualFinalOverride: false,
     paymentMethod: options?.paymentMethod ?? 'transfer',
     note: '',
-    isFreeTrial: freeTrial
+    isFreeTrial: freeTrial,
+    installmentCount: 2,
+    installmentFirstAmount: Math.round(breakdown.finalAmount / 2),
+    installmentFirstManual: false,
+    installmentNextDueDate: addMonthsToYmd(baseDate, 1),
+    installmentFirstMethod: 'transfer'
   }
 }
 
@@ -212,6 +237,7 @@ export function recalculatePaymentForPackageChange(
     manualFinalAmount: null,
     isFreeTrial: effectiveFreeTrial
   })
+  const safeCount = Math.max(2, Math.min(12, Math.round(Number(prev.installmentCount) || 2)))
 
   return {
     ...prev,
@@ -225,7 +251,11 @@ export function recalculatePaymentForPackageChange(
         : prev.discountReason,
     finalAmount: breakdown.finalAmount,
     manualFinalOverride: false,
-    isFreeTrial: effectiveFreeTrial
+    isFreeTrial: effectiveFreeTrial,
+    installmentCount: safeCount,
+    installmentFirstAmount: prev.installmentFirstManual
+      ? prev.installmentFirstAmount
+      : Math.round(breakdown.finalAmount / safeCount)
   }
 }
 
@@ -246,6 +276,10 @@ export function validatePaymentCollection(input: {
   discountAmount: number
   finalAmount: number
   isFreeTrial?: boolean
+  paymentMethod?: PaymentConfirmationMethod
+  installmentCount?: number
+  installmentFirstAmount?: number | null
+  installmentNextDueDate?: string | null
 }): { valid: boolean; error?: string } {
   if (
     !Number.isFinite(input.originalPrice) ||
@@ -256,6 +290,28 @@ export function validatePaymentCollection(input: {
   }
   if (input.originalPrice < 0 || input.discountAmount < 0 || input.finalAmount < 0) {
     return { valid: false, error: 'Số tiền không được nhỏ hơn 0đ.' }
+  }
+  if (
+    input.paymentMethod === 'installment' &&
+    !input.isFreeTrial &&
+    Math.round(input.finalAmount) > 0
+  ) {
+    const count = Math.round(Number(input.installmentCount) || 0)
+    if (count < 2 || count > 12) {
+      return { valid: false, error: 'Số đợt trả góp phải từ 2 đến 12 đợt.' }
+    }
+    const firstAmt = Math.round(Number(input.installmentFirstAmount) || 0)
+    const totalAmt = Math.round(input.finalAmount)
+    if (firstAmt <= 0 || firstAmt >= totalAmt) {
+      return {
+        valid: false,
+        error: 'Số tiền đóng Đợt 1 phải lớn hơn 0đ và nhỏ hơn tổng học phí.'
+      }
+    }
+    const nextDue = (input.installmentNextDueDate ?? '').trim()
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(nextDue)) {
+      return { valid: false, error: 'Vui lòng chọn ngày hẹn đóng tiền đợt tiếp theo.' }
+    }
   }
   return { valid: true }
 }
@@ -286,26 +342,36 @@ export function validatePositiveVndAmount(
 export function getPaymentMethodLabel(method: PaymentConfirmationMethod | string): string {
   const found = PAYMENT_METHOD_OPTIONS.find((m) => m.value === method)
   if (found) return found.label
+  if (method === 'installment' || method === 'Trả theo đợt') return 'Trả theo đợt'
   if (method === 'Tiền mặt') return 'Tiền mặt'
   if (method === 'Chuyển khoản' || method === 'Chuyển khoản QR') return 'Chuyển khoản'
-  if (method === 'VNPAY-QR') return 'VNPAY-QR'
+  if (method === 'vnpay_qr' || method === 'VNPAY-QR') return 'VNPAY-QR'
   if (method === 'Quẹt thẻ') return 'Quẹt thẻ'
   return 'Chuyển khoản'
 }
 
-export function mapPaymentMethodToRevenue(method: PaymentConfirmationMethod): RevenuePaymentMethod {
-  if (method === 'cash') return 'Tiền mặt'
-  if (method === 'transfer' || method === 'vnpay_qr') return 'Chuyển khoản'
+export function mapPaymentMethodToRevenue(
+  method: PaymentConfirmationMethod,
+  firstMethod?: InstallmentFirstMethod | null
+): RevenuePaymentMethod {
+  const effective = method === 'installment' ? (firstMethod ?? 'transfer') : method
+  if (effective === 'cash') return 'Tiền mặt'
+  if (effective === 'transfer' || effective === 'vnpay_qr') return 'Chuyển khoản'
   return 'Khác'
 }
 
-export function mapPaymentMethodToCashflow(method: PaymentConfirmationMethod): string {
-  if (method === 'cash') return 'Tiền mặt'
-  if (method === 'transfer' || method === 'vnpay_qr') return 'Chuyển khoản'
+export function mapPaymentMethodToCashflow(
+  method: PaymentConfirmationMethod,
+  firstMethod?: InstallmentFirstMethod | null
+): string {
+  const effective = method === 'installment' ? (firstMethod ?? 'transfer') : method
+  if (effective === 'cash') return 'Tiền mặt'
+  if (effective === 'transfer' || effective === 'vnpay_qr') return 'Chuyển khoản'
   return 'Khác'
 }
 
 export function mapPaymentMethodToPackageNote(method: PaymentConfirmationMethod): PaymentMethod {
+  if (method === 'installment') return 'Trả theo đợt'
   if (method === 'cash') return 'Tiền mặt'
   if (method === 'transfer' || method === 'vnpay_qr') return 'Chuyển khoản QR'
   return 'Khác'

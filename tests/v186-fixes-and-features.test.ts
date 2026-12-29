@@ -641,7 +641,12 @@ describe('v1.8.6 Regression & Operational Upgrades', () => {
           manualFinalOverride: false,
           paymentMethod: 'transfer',
           note: '',
-          isFreeTrial: false
+          isFreeTrial: false,
+          installmentCount: 2,
+          installmentFirstAmount: 0,
+          installmentFirstManual: false,
+          installmentNextDueDate: '2027-01-28',
+          installmentFirstMethod: 'transfer'
         },
         '3 tháng',
         updatedCatalog.data

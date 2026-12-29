@@ -126,6 +126,7 @@ import {
   buildRevenueCsvContent,
   type RevenueService
 } from './core/supabase/revenue-service'
+import type { AutoUpdaterService } from './updater'
 
 export interface RegisterIpcOptions {
   configStore: ConfigStore
@@ -141,6 +142,7 @@ export interface RegisterIpcOptions {
   revenueService: RevenueService
   paymentConfirmationService: PaymentConfirmationService
   packageCatalogService: PackageCatalogService
+  updaterService: AutoUpdaterService
   getMainWindow: () => BrowserWindow | null
   onConfigUpdated: (config: AppConfig) => void
 }
@@ -160,6 +162,7 @@ export function registerIpcHandlers(options: RegisterIpcOptions): () => void {
     revenueService,
     paymentConfirmationService,
     packageCatalogService,
+    updaterService,
     getMainWindow,
     onConfigUpdated
   } = options
@@ -244,6 +247,33 @@ export function registerIpcHandlers(options: RegisterIpcOptions): () => void {
     }
   )
 
+  const unsubscribeUpdaterStatus = updaterService.onStatusChange((status) => {
+    const win = getMainWindow()
+    if (win && !win.isDestroyed()) {
+      win.webContents.send('hw:update-status', status)
+    }
+  })
+
+  // --------------------------------------------------------------------------
+  // Auto-Updater IPC Handlers (accessible to all roles, incl. before login)
+  // --------------------------------------------------------------------------
+
+  ipcMain.handle('hw:updater-get-status', async () => {
+    return updaterService.getStatus()
+  })
+
+  ipcMain.handle('hw:updater-check', async (_event, options?: { silent?: boolean }) => {
+    return updaterService.checkForUpdates(options)
+  })
+
+  ipcMain.handle('hw:updater-download', async () => {
+    return updaterService.downloadUpdate()
+  })
+
+  ipcMain.handle('hw:updater-quit-and-install', async () => {
+    return updaterService.quitAndInstall()
+  })
+
   // --------------------------------------------------------------------------
   // Existing v1.2.1 Settings, Ads Report & System IPC Handlers
   // --------------------------------------------------------------------------
@@ -260,6 +290,8 @@ export function registerIpcHandlers(options: RegisterIpcOptions): () => void {
       safePartial = {}
       if (partial.theme !== undefined) safePartial.theme = partial.theme
       if (partial.minimizeToTray !== undefined) safePartial.minimizeToTray = partial.minimizeToTray
+      if (partial.enableAutoUpdate !== undefined)
+        safePartial.enableAutoUpdate = partial.enableAutoUpdate
     }
 
     const updated = await configStore.saveConfig(safePartial)
@@ -1414,6 +1446,15 @@ export function registerIpcHandlers(options: RegisterIpcOptions): () => void {
   )
 
   ipcMain.handle(
+    'revenue:collect-installment',
+    async (_event, payload: import('@shared/types').CollectInstallmentPayload) => {
+      const check = requireAdmin()
+      if (!check.ok) return { success: false, errorMessage: check.errorMessage }
+      return revenueService.collectOrderInstallment(payload)
+    }
+  )
+
+  ipcMain.handle(
     'revenue:create-refund-voucher',
     async (_event, payload: CreateRefundVoucherPayload) => {
       const check = requireAdmin()
@@ -1706,6 +1747,7 @@ export function registerIpcHandlers(options: RegisterIpcOptions): () => void {
     unsubscribePayrollRealtimeUpdate()
     unsubscribeRevenueRealtimeUpdate()
     unsubscribePaymentConfirmationRealtime()
+    unsubscribeUpdaterStatus()
     activeScanController?.abort()
   }
 }

@@ -137,7 +137,11 @@ export class ConfigStore {
 
   async saveConfig(partial: Partial<AppConfig>): Promise<AppConfig> {
     const current = await this.loadConfig()
-    const merged = this.normalizeConfig({ ...current, ...partial })
+    const stampedPartial: Partial<AppConfig> =
+      partial.enableAutoUpdate !== undefined
+        ? { ...partial, autoUpdateInitialized: true }
+        : partial
+    const merged = this.normalizeConfig({ ...current, ...stampedPartial })
     await this.writeTextAtomically(this.getConfigPath(), JSON.stringify(merged, null, 2))
     return merged
   }
@@ -312,9 +316,12 @@ export class ConfigStore {
           ? partial.minimizeToTray
           : DEFAULT_APP_CONFIG.minimizeToTray,
       enableAutoUpdate:
-        typeof partial.enableAutoUpdate === 'boolean'
-          ? partial.enableAutoUpdate
-          : DEFAULT_APP_CONFIG.enableAutoUpdate
+        partial.autoUpdateInitialized === true
+          ? typeof partial.enableAutoUpdate === 'boolean'
+            ? partial.enableAutoUpdate
+            : DEFAULT_APP_CONFIG.enableAutoUpdate
+          : true,
+      autoUpdateInitialized: true
     }
   }
 

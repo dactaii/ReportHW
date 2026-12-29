@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from 'react'
 import { AlertCircle, Loader2, Search, Sparkles, X } from 'lucide-react'
-import { getVnTodayDateString } from '@shared/checkin-constants'
+import { addMonthsToYmd, getVnTodayDateString } from '@shared/checkin-constants'
 import {
   buildDropdownOptionsWithCurrent,
   computeCatalogPackageEndDate,
@@ -8,10 +8,12 @@ import {
 } from '@shared/package-catalog-helpers'
 import { validatePositiveVndAmount } from '@shared/payment-confirmation-helpers'
 import {
+  buildInstallmentSchedule,
   DEFAULT_PACKAGE_PRICES,
   formatRevenueVnd,
   INSTALLMENT2_STATUSES,
   isChallengeRevenueOrder,
+  isInstallmentPaymentPlan,
   REFUND_REWARD_TYPES,
   REVENUE_PAYMENT_METHODS,
   REVENUE_PAYMENT_PLANS,
@@ -83,6 +85,7 @@ export function RevenueOrderModal({
   const [dataMonth, setDataMonth] = useState(defaultYearMonth)
   const [paymentMethod, setPaymentMethod] = useState<RevenuePaymentMethod>('Chuyển khoản')
   const [paymentPlan, setPaymentPlan] = useState<RevenuePaymentPlan>('Thanh toán đủ')
+  const [installmentCount, setInstallmentCount] = useState('2')
   const [installment1Amount, setInstallment1Amount] = useState('0')
   const [installment2Amount, setInstallment2Amount] = useState('0')
   const [installment2DueDate, setInstallment2DueDate] = useState('')
@@ -166,11 +169,18 @@ export function RevenueOrderModal({
       setDataMonth(order.dataMonth)
       setPaymentMethod(order.paymentMethod)
       setPaymentPlan(order.paymentPlan)
+      const orderInstCount =
+        order.installmentCount && order.installmentCount >= 2
+          ? order.installmentCount
+          : order.installmentSchedule && order.installmentSchedule.length >= 2
+            ? order.installmentSchedule.length
+            : 2
+      setInstallmentCount(String(orderInstCount))
       setInstallment1Amount(String(order.installment1Amount))
       setInstallment2Amount(String(order.installment2Amount))
       setInstallment2DueDate(order.installment2DueDate ?? '')
       setInstallment2Status(
-        order.paymentPlan === 'Thanh toán 2 đợt' ? order.installment2Status : 'Chưa thu'
+        isInstallmentPaymentPlan(order.paymentPlan) ? order.installment2Status : 'Chưa thu'
       )
       setChallengePassed(order.challengePassed)
       setChallengeBack(order.challengeBack)
@@ -201,9 +211,10 @@ export function RevenueOrderModal({
       setDataMonth(defaultYearMonth)
       setPaymentMethod('Chuyển khoản')
       setPaymentPlan('Thanh toán đủ')
+      setInstallmentCount('2')
       setInstallment1Amount('0')
       setInstallment2Amount('0')
-      setInstallment2DueDate('')
+      setInstallment2DueDate(addMonthsToYmd(today, 1))
       setInstallment2Status('Chưa thu')
       setChallengePassed(false)
       setChallengeBack(false)
@@ -297,8 +308,21 @@ export function RevenueOrderModal({
     }
 
     const finalNum = finalValidation.amount
+    const isInst = isInstallmentPaymentPlan(paymentPlan)
+    const safeInstCount = Math.max(2, Math.min(12, Math.round(Number(installmentCount) || 2)))
     const inst1 = Math.max(0, Math.round(Number(installment1Amount) || 0))
     const inst2 = Math.max(0, Math.round(Number(installment2Amount) || 0))
+    const builtSchedule = isInst
+      ? buildInstallmentSchedule({
+          totalAmount: finalNum,
+          installmentCount: safeInstCount,
+          firstAmount: inst1 > 0 && inst1 < finalNum ? inst1 : undefined,
+          firstPaidDate: paymentDate || today,
+          nextDueDate: installment2DueDate || null,
+          firstMethod: paymentMethod,
+          markFirstPaid: true
+        })
+      : null
 
     if (mode === 'create') {
       await onCreate({
@@ -318,12 +342,12 @@ export function RevenueOrderModal({
         pauseDays: Math.max(0, Math.round(Number(pauseDays) || 0)),
         paymentMethod,
         paymentPlan,
-        installment1Amount: paymentPlan === 'Thanh toán 2 đợt' ? inst1 : finalNum,
-        installment2Amount: paymentPlan === 'Thanh toán 2 đợt' ? inst2 : 0,
-        installment2DueDate:
-          paymentPlan === 'Thanh toán 2 đợt' ? installment2DueDate || null : null,
-        installment2Status:
-          paymentPlan === 'Thanh toán 2 đợt' ? installment2Status : 'Không có',
+        installmentCount: isInst ? safeInstCount : 1,
+        installmentSchedule: builtSchedule,
+        installment1Amount: isInst ? inst1 : finalNum,
+        installment2Amount: isInst ? Math.max(0, finalNum - inst1) : 0,
+        installment2DueDate: isInst ? installment2DueDate || null : null,
+        installment2Status: isInst ? (installment2Status === 'Đã thu' ? 'Đã thu' : 'Chưa thu') : 'Không có',
         challengePassed: isChallenge ? challengePassed : false,
         challengeBack: isChallenge ? challengeBack : false,
         refundRewardType: isChallenge ? refundRewardType : 'Không',
@@ -349,12 +373,12 @@ export function RevenueOrderModal({
         pauseDays: Math.max(0, Math.round(Number(pauseDays) || 0)),
         paymentMethod,
         paymentPlan,
-        installment1Amount: paymentPlan === 'Thanh toán 2 đợt' ? inst1 : finalNum,
-        installment2Amount: paymentPlan === 'Thanh toán 2 đợt' ? inst2 : 0,
-        installment2DueDate:
-          paymentPlan === 'Thanh toán 2 đợt' ? installment2DueDate || null : null,
-        installment2Status:
-          paymentPlan === 'Thanh toán 2 đợt' ? installment2Status : 'Không có',
+        installmentCount: isInst ? safeInstCount : 1,
+        installmentSchedule: builtSchedule,
+        installment1Amount: isInst ? inst1 : finalNum,
+        installment2Amount: isInst ? inst2 : 0,
+        installment2DueDate: isInst ? installment2DueDate || null : null,
+        installment2Status: isInst ? installment2Status : 'Không có',
         challengePassed: isChallenge ? challengePassed : false,
         challengeBack: isChallenge ? challengeBack : false,
         refundRewardType: isChallenge ? refundRewardType : 'Không',
@@ -675,10 +699,14 @@ export function RevenueOrderModal({
                     onChange={(e) => {
                       const nextPlan = e.target.value as RevenuePaymentPlan
                       setPaymentPlan(nextPlan)
-                      if (nextPlan === 'Thanh toán 2 đợt' && Number(installment1Amount) === 0) {
-                        const half = Math.round((Number(finalAmount) || 0) / 2)
-                        setInstallment1Amount(String(half))
-                        setInstallment2Amount(String(Math.max(0, (Number(finalAmount) || 0) - half)))
+                      if (isInstallmentPaymentPlan(nextPlan) && Number(installment1Amount) === 0) {
+                        const cnt = Math.max(2, Math.min(12, Math.round(Number(installmentCount) || 2)))
+                        const first = Math.round((Number(finalAmount) || 0) / cnt)
+                        setInstallment1Amount(String(first))
+                        setInstallment2Amount(String(Math.max(0, (Number(finalAmount) || 0) - first)))
+                        if (!installment2DueDate) {
+                          setInstallment2DueDate(addMonthsToYmd(paymentDate || today, 1))
+                        }
                         setInstallment2Status('Chưa thu')
                       }
                     }}
@@ -693,8 +721,29 @@ export function RevenueOrderModal({
                 </div>
               </div>
 
-              {paymentPlan === 'Thanh toán 2 đợt' && (
-                <div className="mt-3 grid grid-cols-2 gap-2.5 rounded-xl border border-amber-200 bg-amber-50/70 p-2.5 sm:grid-cols-4 dark:border-amber-900/60 dark:bg-amber-950/30">
+              {isInstallmentPaymentPlan(paymentPlan) && (
+                <div className="mt-3 grid grid-cols-2 gap-2.5 rounded-xl border border-amber-200 bg-amber-50/70 p-2.5 sm:grid-cols-5 dark:border-amber-900/60 dark:bg-amber-950/30">
+                  <div>
+                    <label className="mb-1 block font-semibold text-amber-900 dark:text-amber-300">
+                      Số đợt
+                    </label>
+                    <input
+                      type="number"
+                      min={2}
+                      max={12}
+                      step={1}
+                      value={installmentCount}
+                      onChange={(e) => {
+                        const cnt = Math.max(2, Math.min(12, Math.round(Number(e.target.value) || 2)))
+                        setInstallmentCount(String(cnt))
+                        const f = Math.max(0, Number(finalAmount) || 0)
+                        const first = Math.round(f / cnt)
+                        setInstallment1Amount(String(first))
+                        setInstallment2Amount(String(Math.max(0, f - first)))
+                      }}
+                      className="hw-input py-1 text-xs tabular-nums"
+                    />
+                  </div>
                   <div>
                     <label className="mb-1 block font-semibold text-amber-900 dark:text-amber-300">
                       Tiền Đợt 1 (VNĐ)
@@ -715,7 +764,7 @@ export function RevenueOrderModal({
                   </div>
                   <div>
                     <label className="mb-1 block font-semibold text-amber-900 dark:text-amber-300">
-                      Tiền Đợt 2 (VNĐ)
+                      Còn lại (VNĐ)
                     </label>
                     <input
                       type="number"
@@ -739,7 +788,7 @@ export function RevenueOrderModal({
                   </div>
                   <div>
                     <label className="mb-1 block font-semibold text-amber-900 dark:text-amber-300">
-                      Trạng thái Đợt 2
+                      Trạng thái
                     </label>
                     <select
                       value={installment2Status}

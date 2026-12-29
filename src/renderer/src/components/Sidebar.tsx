@@ -12,7 +12,7 @@ import {
   Users,
   Wallet
 } from 'lucide-react'
-import type { ModuleId, UserRole } from '@shared/types'
+import type { AppUpdateStatus, ModuleId, UserRole } from '@shared/types'
 import { isAdminRole } from '@shared/rbac'
 
 export function Sidebar({
@@ -21,6 +21,8 @@ export function Sidebar({
   appVersion,
   userRole,
   pendingRevenueCount = 0,
+  updateStatus,
+  onOpenUpdateBanner,
   onSelectModule,
   onToggleCollapse
 }: {
@@ -29,10 +31,18 @@ export function Sidebar({
   appVersion: string
   userRole: UserRole
   pendingRevenueCount?: number
+  updateStatus?: AppUpdateStatus | null
+  onOpenUpdateBanner?: () => void
   onSelectModule: (id: ModuleId) => void
   onToggleCollapse: () => void
 }): JSX.Element {
   const showAdminSection = isAdminRole(userRole)
+  const hasUpdateBadge =
+    updateStatus &&
+    (updateStatus.phase === 'available' ||
+      updateStatus.phase === 'downloading' ||
+      updateStatus.phase === 'downloaded' ||
+      updateStatus.phase === 'unsupported-portable')
 
   return (
     <aside
@@ -170,18 +180,72 @@ export function Sidebar({
       {/* Footer Brand & Version */}
       <div className="border-t border-[#EEF2F7] px-3 py-2.5 dark:border-slate-800">
         {collapsed ? (
-          <div
-            title={`Happy Warriors · v${appVersion}`}
-            className="text-center font-mono text-xs text-slate-400 dark:text-slate-500"
-          >
-            v{appVersion}
+          <div className="flex flex-col items-center gap-1">
+            <div
+              title={`Happy Warriors · v${appVersion}`}
+              className="text-center font-mono text-xs text-slate-400 dark:text-slate-500"
+            >
+              v{appVersion}
+            </div>
+            {hasUpdateBadge && updateStatus && (
+              <button
+                type="button"
+                onClick={onOpenUpdateBanner}
+                title={
+                  updateStatus.phase === 'downloaded'
+                    ? `Đã tải xong v${updateStatus.availableVersion} — bấm để cài đặt`
+                    : `Có phiên bản mới v${updateStatus.availableVersion ?? ''}`
+                }
+                className={`h-2.5 w-2.5 rounded-full transition-transform hover:scale-125 ${
+                  updateStatus.phase === 'downloaded'
+                    ? 'bg-emerald-400'
+                    : updateStatus.phase === 'unsupported-portable'
+                      ? 'bg-amber-400'
+                      : 'animate-pulse bg-sky-400'
+                }`}
+              />
+            )}
           </div>
         ) : (
-          <div className="flex items-center justify-between text-xs text-slate-400 dark:text-slate-500">
-            <span className="truncate font-semibold text-slate-500 dark:text-slate-400">
-              Happy Warriors
-            </span>
-            <span className="font-mono">v{appVersion}</span>
+          <div className="space-y-1.5">
+            <div className="flex items-center justify-between text-xs text-slate-400 dark:text-slate-500">
+              <span className="truncate font-semibold text-slate-500 dark:text-slate-400">
+                Happy Warriors
+              </span>
+              <span className="font-mono">v{appVersion}</span>
+            </div>
+            {hasUpdateBadge && updateStatus && (
+              <button
+                type="button"
+                onClick={onOpenUpdateBanner}
+                className={`flex w-full items-center justify-center gap-1.5 rounded-lg px-2 py-1 text-[11px] font-bold transition-colors ${
+                  updateStatus.phase === 'downloaded'
+                    ? 'bg-emerald-500/15 text-emerald-400 hover:bg-emerald-500/25'
+                    : updateStatus.phase === 'downloading'
+                      ? 'bg-sky-500/15 text-sky-300 hover:bg-sky-500/25'
+                      : updateStatus.phase === 'unsupported-portable'
+                        ? 'bg-amber-500/15 text-amber-300 hover:bg-amber-500/25'
+                        : 'bg-blue-500/15 text-sky-300 hover:bg-blue-500/25'
+                }`}
+              >
+                <span
+                  className={`h-1.5 w-1.5 rounded-full ${
+                    updateStatus.phase === 'downloaded'
+                      ? 'bg-emerald-400'
+                      : updateStatus.phase === 'unsupported-portable'
+                        ? 'bg-amber-400'
+                        : 'animate-pulse bg-sky-400'
+                  }`}
+                />
+                <span className="truncate">
+                  {updateStatus.phase === 'downloaded'
+                    ? `Cài đặt v${updateStatus.availableVersion}`
+                    : updateStatus.phase === 'downloading'
+                      ? `Đang tải ${(updateStatus.downloadPercent ?? 0).toFixed(0)}%`
+                      : `Có bản mới v${updateStatus.availableVersion}`}
+                </span>
+              </button>
+            )}
           </div>
         )}
       </div>

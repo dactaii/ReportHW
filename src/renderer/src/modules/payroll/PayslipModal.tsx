@@ -92,11 +92,12 @@ export function PayslipModal({
               <KV label="Ngày công chuẩn" value={`${config.standardWorkdays} ngày`} />
               <KV label="Ngày đủ ca (x + OT1)" value={`${row.countXDisplay} ngày`} />
               <KV label="Nửa ngày (N)" value={`${row.countN} ngày`} />
+              <KV label="Tăng ca OT (1.5 công)" value={`${row.countOT} ngày`} />
               <KV
                 label="Tăng ca (OT1/TC1/TC2)"
                 value={`${row.countOT1} / ${row.countTC1} / ${row.countTC2}`}
               />
-              <KV label="Làm ngày Lễ (×3)" value={`${row.countHoliday} ngày`} />
+              <KV label={`Làm ngày Lễ (×${config.holidayMultiplier})`} value={`${row.countHoliday} ngày`} />
               <KV label="Ngày nghỉ (OFF)" value={`${row.countOFF} ngày`} />
               <KV
                 label="Tổng công quy đổi"

@@ -14,7 +14,11 @@ import {
   validatePaymentCollection,
   type PaymentCollectionState
 } from '@shared/payment-confirmation-helpers'
-import { formatRevenueVnd } from '@shared/revenue-helpers'
+import {
+  buildInstallmentSchedule,
+  formatRevenueVnd,
+  type RevenuePaymentMethod
+} from '@shared/revenue-helpers'
 import type {
   CoachRecord,
   MemberWithActivePackage,
@@ -216,6 +220,25 @@ export function QuickCreateMemberModal({
           packageName: activeOption.packageType
         })
       ) {
+        const isInst = payment.paymentMethod === 'installment'
+        const firstRevMethod: RevenuePaymentMethod =
+          payment.installmentFirstMethod === 'cash'
+            ? 'Tiền mặt'
+            : payment.installmentFirstMethod === 'card'
+              ? 'Khác'
+              : 'Chuyển khoản'
+        const schedule = isInst
+          ? buildInstallmentSchedule({
+              totalAmount: payment.finalAmount,
+              installmentCount: payment.installmentCount,
+              firstAmount: payment.installmentFirstAmount,
+              firstPaidDate: getVnTodayDateString(),
+              nextDueDate: payment.installmentNextDueDate,
+              firstMethod: firstRevMethod,
+              markFirstPaid: true
+            })
+          : null
+
         const payRes = await window.hwApi.createPaymentConfirmation({
           memberId: createdMember.id,
           memberCode: createdMember.memberCode,
@@ -232,6 +255,11 @@ export function QuickCreateMemberModal({
           discountReason: payment.discountReason.trim() || null,
           finalAmount: payment.finalAmount,
           paymentMethod: payment.paymentMethod,
+          installmentCount: isInst ? payment.installmentCount : 1,
+          installmentFirstAmount: isInst ? payment.installmentFirstAmount : null,
+          installmentNextDueDate: isInst ? payment.installmentNextDueDate || null : null,
+          installmentSchedule: schedule,
+          installmentFirstMethod: isInst ? payment.installmentFirstMethod : null,
           note: payment.note.trim() || notes.trim() || null,
           isFreeTrial: payment.isFreeTrial
         })
@@ -415,6 +443,7 @@ export function QuickCreateMemberModal({
             value={payment}
             onChange={setPayment}
             prices={prices}
+            defaultNextDueBaseDate={startDate}
             showFreeTrialToggle
           />
 

@@ -46,7 +46,8 @@ export const DEFAULT_APP_CONFIG: AppConfig = {
   supabaseAnonKey: '',
   theme: 'dark',
   minimizeToTray: true,
-  enableAutoUpdate: false
+  enableAutoUpdate: true,
+  autoUpdateInitialized: true
 }
 
 export const SHEET_EXPORT_HEADERS = [

@@ -16,6 +16,7 @@ import {
 import {
   evaluatePackageChallengeStatus,
   getCheckinEligibilityWarning,
+  resolveChallengeEndDate,
   type CheckinEligibilityWarning
 } from '@shared/challenge-helpers'
 import {
@@ -693,6 +694,28 @@ export function QuickCheckinTab({
                           </span>
                         </p>
                       )}
+                      {isChallengePackageType(pkg.packageType) &&
+                        checkinDate < todayStr &&
+                        (() => {
+                          const effectiveEnd = resolveChallengeEndDate(pkg.startDate, pkg.endDate)
+                          const targetSessions =
+                            pkg.challengeTargetSessions ?? pkg.totalSessions ?? 7
+                          const inWindow =
+                            Boolean(pkg.startDate && effectiveEnd) &&
+                            checkinDate >= pkg.startDate &&
+                            checkinDate <= effectiveEnd
+                          if (!inWindow || pkg.sessionsUsed >= targetSessions) return null
+                          return (
+                            <p className="flex items-center gap-1 rounded-lg border border-sky-200 bg-sky-50 px-2 py-1 text-[12px] font-medium text-sky-700 dark:border-sky-800/70 dark:bg-sky-950/50 dark:text-sky-300">
+                              <Clock className="h-3.5 w-3.5 shrink-0 text-sky-500" />
+                              <span>
+                                Check-in bù ngày <strong>{formatYmdToDmy(checkinDate)}</strong> nằm
+                                trong hạn thử thách ({formatYmdToDmy(pkg.startDate)} →{' '}
+                                {formatYmdToDmy(effectiveEnd)}) — sẽ được tính vào tiến độ Challenge.
+                              </span>
+                            </p>
+                          )
+                        })()}
                     </div>
                   ) : (
                     <p className="mt-1 flex items-center gap-1 text-[12.5px] text-amber-700 dark:text-amber-300">

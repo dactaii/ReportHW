@@ -1,14 +1,16 @@
 import { useEffect, useState } from 'react'
 import { AlertCircle, Building2, Check, CheckCircle2, Copy, Loader2, X } from 'lucide-react'
-import { getVnTodayDateString } from '@shared/checkin-constants'
+import { addMonthsToYmd, formatYmdToDmy, getVnTodayDateString } from '@shared/checkin-constants'
 import {
   buildBankDetailsSummary,
   buildCashflowIncomeDescription,
   buildCashflowRefundDescription,
+  FIRST_INSTALLMENT_METHOD_OPTIONS,
   getSourceActionLabel,
   PAYMENT_METHOD_OPTIONS,
   REFUND_PAYMENT_METHOD_OPTIONS,
   validatePositiveVndAmount,
+  type InstallmentFirstMethod,
   type PaymentConfirmationMethod
 } from '@shared/payment-confirmation-helpers'
 import { formatRevenueVnd } from '@shared/revenue-helpers'
@@ -31,15 +33,26 @@ export function ConfirmPaymentModal({
   const [finalAmountInput, setFinalAmountInput] = useState('')
   const [paymentMethod, setPaymentMethod] = useState<PaymentConfirmationMethod>('transfer')
   const [transactionDate, setTransactionDate] = useState(getVnTodayDateString())
+  const [firstAmountInput, setFirstAmountInput] = useState('')
+  const [nextDueDate, setNextDueDate] = useState('')
+  const [firstMethod, setFirstMethod] = useState<InstallmentFirstMethod>('transfer')
   const [note, setNote] = useState('')
   const [error, setError] = useState<string | null>(null)
   const [copiedBank, setCopiedBank] = useState(false)
 
   useEffect(() => {
     if (!item) return
+    const today = getVnTodayDateString()
     setFinalAmountInput(String(item.finalAmount))
     setPaymentMethod(item.paymentMethod)
-    setTransactionDate(getVnTodayDateString())
+    setTransactionDate(today)
+    const defaultFirst =
+      item.installmentFirstAmount && item.installmentFirstAmount > 0
+        ? item.installmentFirstAmount
+        : Math.round(item.finalAmount / Math.max(2, item.installmentCount ?? 2))
+    setFirstAmountInput(String(defaultFirst))
+    setNextDueDate(item.installmentNextDueDate || addMonthsToYmd(today, 1))
+    setFirstMethod(item.installmentFirstMethod ?? 'transfer')
     setNote(item.note ?? '')
     setError(null)
     setCopiedBank(false)
@@ -57,7 +70,10 @@ export function ConfirmPaymentModal({
   if (!item) return null
 
   const isExpense = item.direction === 'expense' || item.sourceAction === 'challenge_refund'
+  const isInstallment = !isExpense && paymentMethod === 'installment'
   const parsedAmount = Math.round(Number(finalAmountInput) || 0)
+  const parsedFirstAmount = Math.round(Number(firstAmountInput) || 0)
+  const remainingInstallment = Math.max(0, parsedAmount - parsedFirstAmount)
   const cashflowPreviewDesc = isExpense
     ? buildCashflowRefundDescription(item.memberName, item.packageName)
     : buildCashflowIncomeDescription(item.memberName, item.packageName, item.sourceAction)
@@ -79,10 +95,25 @@ export function ConfirmPaymentModal({
       setError(validation.error)
       return
     }
+
+    if (isInstallment) {
+      if (parsedFirstAmount <= 0 || parsedFirstAmount >= validation.amount) {
+        setError('Số tiền thực thu Đợt 1 phải lớn hơn 0 đ và nhỏ hơn tổng học phí.')
+        return
+      }
+      if (!/^\d{4}-\d{2}-\d{2}$/.test(nextDueDate)) {
+        setError('Vui lòng chọn ngày hẹn đóng tiền Đợt 2.')
+        return
+      }
+    }
+
     await onConfirm({
       requestId: item.id,
       finalAmount: validation.amount,
       paymentMethod,
+      installmentFirstAmount: isInstallment ? parsedFirstAmount : null,
+      installmentNextDueDate: isInstallment ? nextDueDate : null,
+      installmentFirstMethod: isInstallment ? firstMethod : null,
       transactionDate: transactionDate || getVnTodayDateString(),
       note: note.trim() || null
     })
@@ -260,7 +291,9 @@ export function ConfirmPaymentModal({
                   onClick={() => setPaymentMethod(opt.value)}
                   className={`rounded-lg border px-2 py-1.5 text-[11.5px] font-bold transition-colors ${
                     paymentMethod === opt.value
-                      ? 'border-[#1677FF] bg-[#EEF5FF] text-[#0D6EFD] dark:border-sky-400 dark:bg-sky-950/70 dark:text-sky-300'
+                      ? opt.value === 'installment'
+                        ? 'border-amber-500 bg-amber-50 text-amber-800 dark:border-amber-400 dark:bg-amber-950/70 dark:text-amber-300'
+                        : 'border-[#1677FF] bg-[#EEF5FF] text-[#0D6EFD] dark:border-sky-400 dark:bg-sky-950/70 dark:text-sky-300'
                       : 'border-[#DCE4F0] bg-white text-[#64748B] dark:border-slate-800 dark:bg-slate-950 dark:text-slate-400'
                   }`}
                 >
@@ -269,6 +302,62 @@ export function ConfirmPaymentModal({
               ))}
             </div>
           </div>
+
+          {isInstallment && (
+            <div className="space-y-2.5 rounded-xl border border-amber-300/70 bg-amber-50/70 p-3 dark:border-amber-700/60 dark:bg-amber-950/30">
+              <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2">
+                <div>
+                  <label className="mb-1 block text-[11.5px] font-semibold text-amber-900 dark:text-amber-200">
+                    Số tiền thực thu Đợt 1 (*)
+                  </label>
+                  <input
+                    type="number"
+                    min={0}
+                    step={1}
+                    required
+                    value={firstAmountInput}
+                    onChange={(e) => {
+                      setFirstAmountInput(e.target.value)
+                      if (error) setError(null)
+                    }}
+                    onFocus={(e) => e.target.select()}
+                    className="hw-input py-1.5 font-mono text-xs font-bold text-emerald-700 tabular-nums dark:text-emerald-300"
+                  />
+                </div>
+                <div>
+                  <label className="mb-1 block text-[11.5px] font-semibold text-amber-900 dark:text-amber-200">
+                    Ngày hẹn đóng Đợt 2 (*)
+                  </label>
+                  <input
+                    type="date"
+                    required
+                    value={nextDueDate}
+                    onChange={(e) => setNextDueDate(e.target.value)}
+                    className="hw-input py-1.5 text-xs"
+                  />
+                </div>
+              </div>
+              <div className="flex flex-wrap items-center gap-1.5">
+                <span className="mr-1 text-[11px] font-semibold text-[#475569] dark:text-slate-300">
+                  Hình thức thu Đợt 1:
+                </span>
+                {FIRST_INSTALLMENT_METHOD_OPTIONS.map((opt) => (
+                  <button
+                    key={opt.value}
+                    type="button"
+                    onClick={() => setFirstMethod(opt.value)}
+                    className={`rounded-md border px-2 py-0.5 text-[11px] font-bold transition-colors ${
+                      firstMethod === opt.value
+                        ? 'border-[#1677FF] bg-[#EEF5FF] text-[#0D6EFD] dark:border-sky-400 dark:bg-sky-950/70 dark:text-sky-300'
+                        : 'border-slate-300 bg-white text-[#64748B] dark:border-slate-700 dark:bg-slate-900 dark:text-slate-400'
+                    }`}
+                  >
+                    {opt.label}
+                  </button>
+                ))}
+              </div>
+            </div>
+          )}
 
           <div>
             <label className="mb-1 block font-semibold text-[#475569] dark:text-slate-300">
@@ -304,6 +393,30 @@ export function ConfirmPaymentModal({
                   <span className="font-mono font-bold text-rose-400">
                     -{formatRevenueVnd(parsedAmount)}
                   </span>
+                </p>
+              </>
+            ) : isInstallment ? (
+              <>
+                <p className="text-[#475569] dark:text-slate-400">
+                  1. <strong>Doanh thu:</strong> Ghi nhận toàn bộ{' '}
+                  <span className="font-mono font-bold text-emerald-500">
+                    {formatRevenueVnd(parsedAmount)}
+                  </span>{' '}
+                  vào kỳ <strong>{(transactionDate || getVnTodayDateString()).slice(0, 7)}</strong>{' '}
+                  (Trả theo đợt)
+                </p>
+                <p className="text-[#475569] dark:text-slate-400">
+                  2. <strong>Chi và thu:</strong> Ghi nhận thực thu Đợt 1:{' '}
+                  <span className="font-mono font-bold text-emerald-500">
+                    +{formatRevenueVnd(parsedFirstAmount)}
+                  </span>
+                </p>
+                <p className="text-[#475569] dark:text-slate-400">
+                  3. <strong>Mục Trả theo đợt:</strong> Tự động nhắc thu phần còn lại (
+                  <span className="font-mono font-bold text-amber-400">
+                    {formatRevenueVnd(remainingInstallment)}
+                  </span>
+                  ) vào ngày <strong>{nextDueDate ? formatYmdToDmy(nextDueDate) : 'chưa hẹn'}</strong>
                 </p>
               </>
             ) : (
