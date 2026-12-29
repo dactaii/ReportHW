@@ -9,6 +9,7 @@ import type {
   CheckinHistoryFilters,
   CheckinRealtimeEvent,
   ConfirmPaymentRequestPayload,
+  ConvertTrialToMemberPayload,
   CreateBatchInventoryTxInput,
   CreateBatchStocktakePayload,
   CreateCashDrawerEntryPayload,
@@ -203,6 +204,8 @@ const hwApi: HwDesktopApi & { getPathForFile: (file: File) => string } = {
   updateTrialCheckin: (id: string, patch: UpdateTrialCheckinPayload) =>
     ipcRenderer.invoke('hw:checkin-update-trial', id, patch),
   deleteTrialCheckin: (id: string) => ipcRenderer.invoke('hw:checkin-delete-trial', id),
+  convertTrialCheckinToMember: (payload: ConvertTrialToMemberPayload) =>
+    ipcRenderer.invoke('hw:checkin-convert-trial-to-member', payload),
   getWeeklySchedule: (weekStartDate: string, filters?: WeeklyScheduleFilters) =>
     ipcRenderer.invoke('hw:checkin-weekly-schedule', weekStartDate, filters),
   getMonthlyAttendanceMatrix: (year: number, month: number) =>

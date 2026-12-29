@@ -59,7 +59,7 @@ export function Sidebar({
             }`}
           >
             {!collapsed && (
-              <span className="hw-section-title text-[#1E293B] dark:text-slate-200">
+              <span className="hw-section-title">
                 CHỨC NĂNG
               </span>
             )}
@@ -67,7 +67,7 @@ export function Sidebar({
               type="button"
               onClick={onToggleCollapse}
               title={collapsed ? 'Mở rộng thanh bên' : 'Thu gọn thanh bên'}
-              className="rounded-lg p-1 text-slate-400 transition-colors duration-150 hover:bg-[#F3F6FA] hover:text-[#1677FF] dark:hover:bg-slate-800"
+              className="rounded-lg p-1 text-[#94A3B8] transition-colors duration-150 hover:bg-[#F5F7FB] hover:text-[#2580F5]"
             >
               {collapsed ? (
                 <ChevronRight className="h-3.5 w-3.5" />
@@ -125,11 +125,11 @@ export function Sidebar({
 
         {/* Section 2: Separate Admin Section (Admin only) */}
         {showAdminSection && (
-          <div className="border-t border-[#EEF2F7] pt-3.5 dark:border-slate-800">
+          <div className="border-t border-[#F1F5F9] pt-3.5">
             {!collapsed && (
               <div className="mb-2 flex items-center gap-1.5 px-1.5">
-                <ShieldCheck className="h-3.5 w-3.5 shrink-0 text-[#0D6EFD] dark:text-sky-400" />
-                <span className="hw-section-title text-[#1E293B] dark:text-slate-200">
+                <ShieldCheck className="h-3.5 w-3.5 shrink-0 text-[#2580F5]" />
+                <span className="hw-section-title">
                   QUẢN TRỊ (ADMIN)
                 </span>
               </div>
@@ -156,10 +156,10 @@ export function Sidebar({
         )}
 
         {/* Section 3: System */}
-        <div className="border-t border-[#EEF2F7] pt-3.5 dark:border-slate-800">
+        <div className="border-t border-[#F1F5F9] pt-3.5">
           {!collapsed && (
             <div className="mb-2 px-1.5">
-              <span className="hw-section-title text-[#1E293B] dark:text-slate-200">
+              <span className="hw-section-title">
                 HỆ THỐNG
               </span>
             </div>
@@ -178,12 +178,12 @@ export function Sidebar({
       </div>
 
       {/* Footer Brand & Version */}
-      <div className="border-t border-[#EEF2F7] px-3 py-2.5 dark:border-slate-800">
+      <div className="border-t border-[#F1F5F9] px-3 py-2.5">
         {collapsed ? (
           <div className="flex flex-col items-center gap-1">
             <div
               title={`Happy Warriors · v${appVersion}`}
-              className="text-center font-mono text-xs text-slate-400 dark:text-slate-500"
+              className="text-center font-mono text-xs text-[#94A3B8]"
             >
               v{appVersion}
             </div>
@@ -198,18 +198,18 @@ export function Sidebar({
                 }
                 className={`h-2.5 w-2.5 rounded-full transition-transform hover:scale-125 ${
                   updateStatus.phase === 'downloaded'
-                    ? 'bg-emerald-400'
+                    ? 'bg-emerald-500'
                     : updateStatus.phase === 'unsupported-portable'
-                      ? 'bg-amber-400'
-                      : 'animate-pulse bg-sky-400'
+                      ? 'bg-amber-500'
+                      : 'animate-pulse bg-[#2580F5]'
                 }`}
               />
             )}
           </div>
         ) : (
           <div className="space-y-1.5">
-            <div className="flex items-center justify-between text-xs text-slate-400 dark:text-slate-500">
-              <span className="truncate font-semibold text-slate-500 dark:text-slate-400">
+            <div className="flex items-center justify-between text-xs text-[#94A3B8]">
+              <span className="truncate font-semibold text-[#64748B]">
                 Happy Warriors
               </span>
               <span className="font-mono">v{appVersion}</span>
@@ -220,21 +220,21 @@ export function Sidebar({
                 onClick={onOpenUpdateBanner}
                 className={`flex w-full items-center justify-center gap-1.5 rounded-lg px-2 py-1 text-[11px] font-bold transition-colors ${
                   updateStatus.phase === 'downloaded'
-                    ? 'bg-emerald-500/15 text-emerald-400 hover:bg-emerald-500/25'
+                    ? 'bg-emerald-50 text-emerald-700 hover:bg-emerald-100'
                     : updateStatus.phase === 'downloading'
-                      ? 'bg-sky-500/15 text-sky-300 hover:bg-sky-500/25'
+                      ? 'bg-sky-50 text-[#2580F5] hover:bg-sky-100'
                       : updateStatus.phase === 'unsupported-portable'
-                        ? 'bg-amber-500/15 text-amber-300 hover:bg-amber-500/25'
-                        : 'bg-blue-500/15 text-sky-300 hover:bg-blue-500/25'
+                        ? 'bg-amber-50 text-amber-700 hover:bg-amber-100'
+                        : 'bg-[#F0F6FF] text-[#2580F5] hover:bg-[#E1EEFF]'
                 }`}
               >
                 <span
                   className={`h-1.5 w-1.5 rounded-full ${
                     updateStatus.phase === 'downloaded'
-                      ? 'bg-emerald-400'
+                      ? 'bg-emerald-500'
                       : updateStatus.phase === 'unsupported-portable'
-                        ? 'bg-amber-400'
-                        : 'animate-pulse bg-sky-400'
+                        ? 'bg-amber-500'
+                        : 'animate-pulse bg-[#2580F5]'
                   }`}
                 />
                 <span className="truncate">
@@ -279,20 +279,23 @@ function SidebarItem({
           ? `${label}${soon ? ' (Soon)' : ''}${badge ? ` (${badge} chờ xác nhận thu/chi)` : ''}`
           : undefined
       }
-      className={`group relative flex w-full items-center gap-2.5 px-3 py-2 text-left text-[13.5px] font-medium transition-all duration-150 ${
+      className={`group relative flex w-full items-center gap-2.5 rounded-xl px-3 py-2 text-left text-[13.5px] font-medium transition-all duration-150 ${
         active
-          ? 'hw-nav-pill-active rounded-full font-semibold'
-          : 'rounded-xl text-[#1E293B] hover:bg-[#F3F6FA] dark:text-slate-200 dark:hover:bg-slate-800/70'
+          ? 'hw-nav-pill-active'
+          : 'text-[#475569] hover:bg-[#F8FAFC] hover:text-[#0F172A]'
       } ${collapsed ? 'justify-center px-0' : ''}`}
     >
+      {active && !collapsed && (
+        <span className="absolute top-2 bottom-2 left-0 w-[3px] rounded-r-full bg-[#2580F5]" />
+      )}
       <div className="relative flex shrink-0 items-center justify-center">
         <Icon
-          className={`h-4 w-4 shrink-0 ${
+          className={`h-4 w-4 shrink-0 transition-colors ${
             active
-              ? 'text-white'
+              ? 'text-[#2580F5]'
               : soon
-                ? 'text-[#38BDF8] dark:text-sky-500/80'
-                : 'text-[#1677FF] dark:text-sky-400'
+                ? 'text-[#94A3B8]'
+                : 'text-[#94A3B8] group-hover:text-[#2580F5]'
           }`}
         />
         {collapsed && badge !== undefined && badge > 0 && (
@@ -306,20 +309,14 @@ function SidebarItem({
         <>
           <span
             className={`flex-1 truncate ${
-              !active && soon ? 'text-[#475569] dark:text-slate-400' : ''
+              !active && soon ? 'text-[#94A3B8]' : ''
             }`}
           >
             {label}
           </span>
 
           {badge !== undefined && badge > 0 && (
-            <span
-              className={`rounded-full px-1.5 py-0.5 text-[11px] font-extrabold tabular-nums ${
-                active
-                  ? 'bg-rose-500 text-white'
-                  : 'bg-rose-500/90 text-white dark:bg-rose-600'
-              }`}
-            >
+            <span className="rounded-full bg-rose-500 px-1.5 py-0.5 text-[11px] font-extrabold text-white tabular-nums">
               {badge > 99 ? '99+' : badge}
             </span>
           )}
@@ -328,8 +325,8 @@ function SidebarItem({
             <span
               className={`rounded-full px-1.5 py-0.5 text-[11px] font-semibold ${
                 active
-                  ? 'bg-white/20 text-white'
-                  : 'bg-slate-100 text-slate-500 dark:bg-slate-800 dark:text-slate-400'
+                  ? 'bg-[#2580F5]/10 text-[#2580F5]'
+                  : 'bg-[#F1F5F9] text-[#64748B]'
               }`}
             >
               Soon

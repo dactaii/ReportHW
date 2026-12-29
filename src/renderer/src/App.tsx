@@ -185,10 +185,10 @@ export function App(): JSX.Element {
     }
   }, [activeModule, currentUser])
 
-  // Lock application permanently to Dark Mode (ignoring any legacy light theme setting)
+  // Lock application permanently to Clean Light Mode (minimalist white tech theme)
   useEffect(() => {
-    document.documentElement.classList.add('dark')
-    document.documentElement.classList.remove('light')
+    document.documentElement.classList.remove('dark')
+    document.documentElement.classList.add('light')
   }, [])
 
   // Initial settings, auth session, logs, and IPC event subscriptions
@@ -519,9 +519,9 @@ export function App(): JSX.Element {
   // Initial Auth Session Loading Screen
   if (authLoading) {
     return (
-      <div className="flex h-screen w-screen flex-col items-center justify-center bg-slate-950 text-slate-100">
-        <Loader2 className="h-7 w-7 animate-spin text-[#1677FF]" />
-        <p className="mt-3 text-xs font-medium text-slate-400">
+      <div className="flex h-screen w-screen flex-col items-center justify-center bg-[#F5F7FB] text-[#0F172A]">
+        <Loader2 className="h-7 w-7 animate-spin text-[#2580F5]" />
+        <p className="mt-3 text-xs font-medium text-[#64748B]">
           Đang khởi động HW Manager &amp; kiểm tra phiên đăng nhập...
         </p>
       </div>
@@ -531,7 +531,7 @@ export function App(): JSX.Element {
   // Unauthenticated -> Show LoginView
   if (!authSession.authenticated || !currentUser) {
     return (
-      <div className="flex h-screen w-screen flex-col overflow-hidden bg-slate-950">
+      <div className="flex h-screen w-screen flex-col overflow-hidden bg-[#F5F7FB]">
         <UpdateBanner
           status={updateStatus}
           dismissedVersion={dismissedUpdateVersion}
@@ -576,7 +576,7 @@ export function App(): JSX.Element {
   const breadcrumbTrail = BREADCRUMB_SEGMENTS[activeModule]
 
   return (
-    <div className="flex h-screen w-screen flex-col overflow-hidden bg-[#F3F6FA] text-[#1E293B] dark:bg-slate-950 dark:text-slate-100">
+    <div className="flex h-screen w-screen flex-col overflow-hidden bg-[#F5F7FB] text-[#0F172A]">
       {/* Top Enterprise Header Bar */}
       <TopHeader
         activeModule={activeModule}
@@ -626,7 +626,7 @@ export function App(): JSX.Element {
       {/* Contextual Breadcrumb Bar on Canvas Background */}
       <div className="flex shrink-0 items-center justify-between px-4 pt-2.5 pb-1 text-xs">
         <nav
-          className="flex items-center gap-1.5 text-[#64748B] dark:text-slate-400"
+          className="flex items-center gap-1.5 text-[#64748B]"
           aria-label="Breadcrumb"
         >
           <button
@@ -634,8 +634,8 @@ export function App(): JSX.Element {
             onClick={() => navigateModule('home')}
             className={
               activeModule === 'home'
-                ? 'font-semibold text-[#1E293B] dark:text-slate-100'
-                : 'font-medium transition-colors duration-150 hover:text-[#0D6EFD] dark:hover:text-sky-400'
+                ? 'font-semibold text-[#0F172A]'
+                : 'font-medium transition-colors duration-150 hover:text-[#2580F5]'
             }
           >
             Trang chủ
@@ -644,12 +644,12 @@ export function App(): JSX.Element {
             const isLast = index === breadcrumbTrail.length - 1
             return (
               <span key={segment} className="inline-flex items-center gap-1.5">
-                <ChevronsRight className="h-3.5 w-3.5 text-slate-400" />
+                <ChevronsRight className="h-3.5 w-3.5 text-[#94A3B8]" />
                 <span
                   className={
                     isLast
-                      ? 'font-semibold text-[#1E293B] dark:text-slate-100'
-                      : 'font-medium text-[#64748B] dark:text-slate-400'
+                      ? 'font-semibold text-[#0F172A]'
+                      : 'font-medium text-[#64748B]'
                   }
                 >
                   {segment}
@@ -659,7 +659,7 @@ export function App(): JSX.Element {
           })}
         </nav>
 
-        <span className="hidden text-[12.5px] text-[#64748B] md:inline dark:text-slate-500">
+        <span className="hidden text-[12.5px] text-[#94A3B8] md:inline">
           Múi giờ chuẩn: Asia/Ho_Chi_Minh (UTC+7)
         </span>
       </div>

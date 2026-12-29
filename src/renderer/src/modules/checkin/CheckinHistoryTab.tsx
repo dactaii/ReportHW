@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from 'react'
-import { Download, Loader2, Search, Trash2, Upload } from 'lucide-react'
+import { ArrowRightLeft, Download, Loader2, Search, Trash2, Upload } from 'lucide-react'
 import {
   addDaysToYmd,
   formatYmdToDmy,
@@ -11,7 +11,12 @@ import {
   type TrialCheckinStatus
 } from '@shared/checkin-constants'
 import { canImportLegacyCsv } from '@shared/rbac'
-import type { CoachRecord, UnifiedCheckinHistoryItem, UserRole } from '@shared/types'
+import type {
+  CoachRecord,
+  TrialConversionSource,
+  UnifiedCheckinHistoryItem,
+  UserRole
+} from '@shared/types'
 import { ConfirmActionModal } from '@renderer/components/ConfirmActionModal'
 
 export function CheckinHistoryTab({
@@ -19,12 +24,14 @@ export function CheckinHistoryTab({
   userRole,
   refreshTrigger,
   onOpenCsvImport,
+  onConvertTrial,
   onNotify
 }: {
   coaches: CoachRecord[]
   userRole: UserRole
   refreshTrigger: number
   onOpenCsvImport: () => void
+  onConvertTrial?: (trial: TrialConversionSource) => void
   onNotify: (type: 'success' | 'error' | 'info', title: string, desc?: string) => void
 }): JSX.Element {
   const todayStr = getVnTodayDateString()
@@ -271,8 +278,8 @@ export function CheckinHistoryTab({
                 <th className="border-b border-[#E6ECF5] px-3 py-2.5 text-left dark:border-slate-800">
                   Người nhập
                 </th>
-                <th className="w-14 border-b border-[#E6ECF5] px-2 py-2.5 text-center dark:border-slate-800">
-                  Xóa
+                <th className="w-28 border-b border-[#E6ECF5] px-2 py-2.5 text-center dark:border-slate-800">
+                  Thao tác
                 </th>
               </tr>
             </thead>
@@ -304,7 +311,7 @@ export function CheckinHistoryTab({
                       {item.isExtraSession && (
                         <span
                           title={item.extraSessionReason || 'Check-in ngoài gói / Buổi dư'}
-                          className="rounded-full border border-amber-600/70 bg-amber-950/70 px-1.5 py-0 text-[10.5px] font-bold text-amber-300"
+                          className="rounded-full border border-amber-200 bg-amber-50 px-1.5 py-0 text-[10.5px] font-bold text-amber-800"
                         >
                           Buổi dư
                         </span>
@@ -357,14 +364,40 @@ export function CheckinHistoryTab({
                     {item.createdByName || '—'}
                   </td>
                   <td className="px-2 py-2 text-center">
-                    <button
-                      type="button"
-                      onClick={() => setConfirmDeleteItem(item)}
-                      title="Xóa bản ghi"
-                      className="rounded-lg p-1.5 text-slate-400 hover:bg-rose-50 hover:text-rose-600 dark:hover:bg-rose-950/40"
-                    >
-                      <Trash2 className="h-3.5 w-3.5" />
-                    </button>
+                    <div className="flex items-center justify-center gap-1">
+                      {item.kind === 'trial' && onConvertTrial && (
+                        <button
+                          type="button"
+                          onClick={() =>
+                            onConvertTrial({
+                              id: item.id,
+                              trialCode: item.code,
+                              customerName: item.customerName,
+                              phone: item.phone,
+                              checkinDate: item.checkinDate,
+                              timeSlot: item.timeSlot,
+                              arrivalTime: item.arrivalTime,
+                              coachName: item.coachName,
+                              status: item.status,
+                              notes: item.notes
+                            })
+                          }
+                          title="Chuyển khách Trial sang Gói tập / Thử thách"
+                          className="inline-flex items-center gap-1 rounded-lg border border-amber-300 bg-amber-50 px-2 py-1 text-[11.5px] font-bold text-amber-800 transition-colors hover:bg-amber-100 dark:border-amber-700/70 dark:bg-amber-950/50 dark:text-amber-300 dark:hover:bg-amber-900/60"
+                        >
+                          <ArrowRightLeft className="h-3 w-3" />
+                          <span>Lên gói</span>
+                        </button>
+                      )}
+                      <button
+                        type="button"
+                        onClick={() => setConfirmDeleteItem(item)}
+                        title="Xóa bản ghi"
+                        className="rounded-lg p-1.5 text-slate-400 hover:bg-rose-50 hover:text-rose-600 dark:hover:bg-rose-950/40"
+                      >
+                        <Trash2 className="h-3.5 w-3.5" />
+                      </button>
+                    </div>
                   </td>
                 </tr>
               ))}

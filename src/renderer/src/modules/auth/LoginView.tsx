@@ -92,11 +92,11 @@ export function LoginView({
   }
 
   return (
-    <div className="flex h-screen w-screen items-center justify-center bg-[#F3F6FA] p-4 text-[#1E293B] dark:bg-slate-950 dark:text-slate-100">
-      <div className="hw-card w-full max-w-[440px] overflow-hidden p-7">
+    <div className="flex h-screen w-screen items-center justify-center bg-[#F5F7FB] bg-[radial-gradient(ellipse_at_top,_rgba(37,128,245,0.08),_transparent_55%)] p-4 text-[#0F172A]">
+      <div className="hw-card w-full max-w-[440px] overflow-hidden p-7 shadow-[0_12px_36px_rgba(15,23,42,0.06)]">
         {/* Brand Header */}
         <div className="flex flex-col items-center text-center">
-          <div className="relative flex h-16 w-16 items-center justify-center overflow-hidden rounded-2xl border border-slate-200/90 bg-[#0B0F14] shadow-[0_8px_22px_rgba(15,23,42,0.22)] dark:border-slate-700/80 dark:shadow-[0_8px_24px_rgba(0,0,0,0.5)]">
+          <div className="relative flex h-16 w-16 items-center justify-center overflow-hidden rounded-2xl border border-[#DCEBFF] bg-[#0B0F14] shadow-[0_8px_22px_rgba(37,128,245,0.2)]">
             <img
               src={hwLogoIcon}
               alt="Happy Warriors"
@@ -105,12 +105,12 @@ export function LoginView({
             />
           </div>
           <div className="mt-3 flex items-baseline gap-1">
-            <span className="text-xl font-extrabold tracking-tight text-[#0D6EFD] dark:text-sky-400">
+            <span className="text-xl font-extrabold tracking-tight text-[#2580F5]">
               HW
             </span>
-            <span className="text-xl font-extrabold tracking-tight text-[#F59E0B]">Manager</span>
+            <span className="text-xl font-extrabold tracking-tight text-[#0F172A]">Manager</span>
           </div>
-          <p className="mt-1 text-xs text-[#64748B] dark:text-slate-400">
+          <p className="mt-1 text-xs text-[#64748B]">
             Hệ thống quản lý vận hành Happy Warriors · Kickboxing &amp; Operations
           </p>
         </div>

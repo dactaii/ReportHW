@@ -158,8 +158,8 @@ export function ConfirmPaymentModal({
           <div
             className={`rounded-xl border p-3 ${
               isExpense
-                ? 'border-rose-900/60 bg-rose-950/30'
-                : 'border-emerald-200 bg-emerald-50/70 dark:border-emerald-900/60 dark:bg-emerald-950/30'
+                ? 'border-rose-200 bg-rose-50/70'
+                : 'border-emerald-200 bg-emerald-50/70'
             }`}
           >
             <div className="flex flex-wrap items-center justify-between gap-2">
@@ -181,8 +181,8 @@ export function ConfirmPaymentModal({
               <span
                 className={`rounded-full px-2 py-0.5 text-[10.5px] font-bold ${
                   isExpense
-                    ? 'bg-rose-950/80 text-rose-300 border border-rose-700/60'
-                    : 'bg-sky-100 text-sky-700 dark:bg-sky-950/70 dark:text-sky-300'
+                    ? 'border border-rose-200 bg-rose-100 text-rose-700'
+                    : 'bg-sky-100 text-[#2580F5]'
                 }`}
               >
                 {getSourceActionLabel(item.sourceAction)}
@@ -201,9 +201,9 @@ export function ConfirmPaymentModal({
               )}
             </div>
             {isExpense && bankSummary && (
-              <div className="mt-2 flex flex-wrap items-center justify-between gap-2 rounded-lg border border-slate-700/70 bg-slate-950/70 px-2.5 py-1.5 text-[11.5px] text-slate-200">
+              <div className="mt-2 flex flex-wrap items-center justify-between gap-2 rounded-lg border border-[#E5EAF2] bg-[#F8FAFC] px-2.5 py-1.5 text-[11.5px] text-[#0F172A]">
                 <span className="inline-flex items-center gap-1.5">
-                  <Building2 className="h-3.5 w-3.5 text-sky-400" />
+                  <Building2 className="h-3.5 w-3.5 text-[#2580F5]" />
                   <span>{bankSummary}</span>
                 </span>
                 {item.bankAccount && (
@@ -214,7 +214,7 @@ export function ConfirmPaymentModal({
                       setCopiedBank(true)
                       setTimeout(() => setCopiedBank(false), 1800)
                     }}
-                    className="inline-flex items-center gap-1 rounded border border-slate-700 bg-slate-800 px-2 py-0.5 text-[11px] font-semibold text-sky-300 hover:bg-slate-700"
+                    className="inline-flex items-center gap-1 rounded border border-[#E5EAF2] bg-white px-2 py-0.5 text-[11px] font-semibold text-[#2580F5] hover:bg-[#F0F6FF]"
                   >
                     {copiedBank ? (
                       <>
@@ -259,8 +259,8 @@ export function ConfirmPaymentModal({
                 onFocus={(e) => e.target.select()}
                 className={`hw-input py-1.5 font-mono text-xs font-extrabold tabular-nums ${
                   isExpense
-                    ? 'border-rose-700 text-rose-300'
-                    : 'border-emerald-400 text-emerald-700 dark:border-emerald-700 dark:text-emerald-300'
+                    ? 'border-rose-300 text-rose-700'
+                    : 'border-emerald-400 text-emerald-700'
                 }`}
               />
             </div>
@@ -389,7 +389,7 @@ export function ConfirmPaymentModal({
                 </p>
                 <p className="text-[#475569] dark:text-slate-400">
                   2. <strong>Chi và thu:</strong> Phiếu chi{' '}
-                  <span className="text-slate-200">{cashflowPreviewDesc}</span> ·{' '}
+                  <span className="font-semibold text-[#0F172A]">{cashflowPreviewDesc}</span> ·{' '}
                   <span className="font-mono font-bold text-rose-400">
                     -{formatRevenueVnd(parsedAmount)}
                   </span>
@@ -429,7 +429,7 @@ export function ConfirmPaymentModal({
                 </p>
                 <p className="text-[#475569] dark:text-slate-400">
                   2. <strong>Chi và thu:</strong>{' '}
-                  <span className="text-slate-200">{cashflowPreviewDesc}</span> ·{' '}
+                  <span className="font-semibold text-[#0F172A]">{cashflowPreviewDesc}</span> ·{' '}
                   <span className="font-mono font-bold text-emerald-500">
                     +{formatRevenueVnd(parsedAmount)}
                   </span>

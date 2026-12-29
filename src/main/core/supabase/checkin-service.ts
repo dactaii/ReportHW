@@ -6,12 +6,14 @@ import {
   getMondayOfWeek,
   getVnTodayDateString,
   normalizeArrivalTime,
+  resolveConvertedTrialCheckinStatus,
   type MemberCheckinStatus,
   type PackageStatus,
   type ServiceType,
   type TimeSlot,
   type TrialCheckinStatus
 } from '@shared/checkin-constants'
+import { inferPackageCategory } from '@shared/package-catalog-helpers'
 import {
   buildChallengeValidDateCounts,
   CHALLENGE_DEFAULT_TARGET_SESSIONS,
@@ -31,6 +33,8 @@ import type {
   ChallengeNotificationItem,
   CheckinHistoryFilters,
   CoachRecord,
+  ConvertTrialToMemberPayload,
+  ConvertTrialToMemberResult,
   CreateMemberCheckinPayload,
   CreateTrialCheckinPayload,
   MemberCheckinRecord,
@@ -678,6 +682,305 @@ export class CheckinService {
         return { success: false, errorMessage: error.message }
       }
       return { success: true }
+    } catch (err) {
+      return {
+        success: false,
+        errorMessage: err instanceof Error ? err.message : String(err)
+      }
+    }
+  }
+
+  async convertTrialCheckinToMember(
+    payload: ConvertTrialToMemberPayload
+  ): Promise<ServiceActionResult<ConvertTrialToMemberResult>> {
+    const check = await this.ensureOnlineAndAuthed()
+    if (!check.ok) {
+      return { success: false, offline: check.offline, errorMessage: check.errorMessage }
+    }
+
+    const trialId = payload.trialCheckinId?.trim()
+    if (!trialId) {
+      return { success: false, errorMessage: 'Thiếu mã lịch Trial cần chuyển đổi.' }
+    }
+
+    const user = this.authService.getCurrentUser()!
+    try {
+      const client = this.clientManager.getClient()
+
+      // 1. Fetch existing trial_checkins row
+      const { data: trialData, error: trialErr } = await client
+        .from('trial_checkins')
+        .select('*')
+        .eq('id', trialId)
+        .maybeSingle()
+
+      if (trialErr) {
+        return { success: false, errorMessage: trialErr.message }
+      }
+      if (!trialData) {
+        return {
+          success: false,
+          errorMessage: 'Không tìm thấy lịch Trial này (có thể đã được chuyển đổi hoặc xóa trước đó).'
+        }
+      }
+
+      const trialRow = trialData as unknown as Record<string, unknown>
+      const trialCheckinDate = String(trialRow.checkin_date ?? getVnTodayDateString())
+      const trialTimeSlot = trialRow.time_slot as TimeSlot
+      const trialArrivalTime =
+        typeof trialRow.arrival_time === 'string'
+          ? normalizeArrivalTime(trialRow.arrival_time)
+          : null
+      const trialCustomerName = String(trialRow.customer_name ?? '').trim()
+      const trialPhone = typeof trialRow.phone === 'string' ? trialRow.phone.trim() || null : null
+      const trialCoachName = String(trialRow.coach_name ?? '').trim()
+      const trialStatus = String(trialRow.status ?? 'Chưa tới')
+      const trialNote =
+        typeof trialRow.evaluation_note === 'string'
+          ? trialRow.evaluation_note.trim() || null
+          : null
+
+      let targetMember: MemberWithActivePackage
+      let targetPackageId: string | null = null
+
+      if (payload.mode === 'new_member') {
+        const fullName = (payload.fullName ?? trialCustomerName).trim()
+        if (!fullName) {
+          return { success: false, errorMessage: 'Vui lòng nhập họ và tên hội viên.' }
+        }
+
+        const packageType = (payload.packageType ?? '').trim()
+        if (!packageType) {
+          return { success: false, errorMessage: 'Vui lòng chọn gói tập cần chuyển đổi.' }
+        }
+
+        const resolvedCategory = payload.packageCategory ?? inferPackageCategory(packageType)
+        if (resolvedCategory === 'trial') {
+          return {
+            success: false,
+            errorMessage: 'Vui lòng chọn gói Challenge hoặc gói tập chính thức (không chọn gói Trial).'
+          }
+        }
+
+        const memberCode = await this.generateNextCode('next_member_code', 'KH', 4)
+        const resolvedPhone =
+          payload.phone !== undefined ? payload.phone.trim() || null : trialPhone
+
+        const { data: memberRow, error: memberErr } = await client
+          .from('members')
+          .insert({
+            member_code: memberCode,
+            full_name: fullName,
+            phone: resolvedPhone,
+            dob: payload.dob?.trim() || null,
+            notes: payload.notes?.trim() || null
+          })
+          .select('id, member_code, full_name, phone, dob, notes')
+          .single()
+
+        if (memberErr || !memberRow) {
+          return {
+            success: false,
+            errorMessage: memberErr?.message ?? 'Không thể tạo hồ sơ hội viên mới.'
+          }
+        }
+
+        const startDate = payload.startDate?.trim() || trialCheckinDate
+        const isChallenge =
+          resolvedCategory === 'challenge' || isChallengePackageType(packageType)
+        const resolvedEndDate = isChallenge
+          ? resolveChallengeEndDate(startDate, payload.endDate)
+          : payload.endDate?.trim() || null
+        const isUnlimited = Boolean(payload.isUnlimited)
+        const resolvedTotalSessions = isUnlimited
+          ? null
+          : payload.totalSessions ?? (isChallenge ? CHALLENGE_DEFAULT_TARGET_SESSIONS : 12)
+        const pkgCoachName =
+          payload.coachName?.trim() || payload.checkinCoachName?.trim() || trialCoachName || null
+
+        const { data: pkgRow, error: pkgErr } = await client
+          .from('member_packages')
+          .insert({
+            member_id: memberRow.id,
+            service_type: 'MEMBER',
+            package_type: packageType,
+            is_unlimited: isUnlimited,
+            total_sessions: resolvedTotalSessions,
+            sessions_used: 0,
+            start_date: startDate,
+            end_date: resolvedEndDate,
+            pause_days: 0,
+            status: 'Đang hoạt động',
+            coach_name: pkgCoachName,
+            notes: payload.packageNotes?.trim() || null,
+            challenge_status: isChallenge ? 'in_progress' : null,
+            challenge_target_sessions: isChallenge
+              ? (resolvedTotalSessions ?? CHALLENGE_DEFAULT_TARGET_SESSIONS)
+              : CHALLENGE_DEFAULT_TARGET_SESSIONS
+          })
+          .select(PKG_SELECT_WITH_CHALLENGE)
+          .single()
+
+        if (pkgErr || !pkgRow) {
+          this.logger.warn(
+            'Checkin',
+            `Chuyển đổi Trial ${trialId}: đã tạo HV ${memberCode} nhưng lỗi tạo gói: ${pkgErr?.message ?? 'unknown'}`
+          )
+        } else {
+          targetPackageId = String(pkgRow.id)
+        }
+
+        // Ensure funnel denominator captures this guest if original trial status was 'Không tới'
+        if (trialStatus === 'Không tới') {
+          await recordLifecycleEvent(client, this.logger, {
+            memberName: trialCustomerName || fullName,
+            memberPhone: trialPhone ?? resolvedPhone,
+            packageName: 'Trial',
+            packageCategory: 'trial',
+            sourceAction: 'checkin',
+            eventDate: trialCheckinDate
+          })
+        }
+
+        await recordLifecycleEvent(client, this.logger, {
+          memberId: memberRow.id,
+          memberName: memberRow.full_name,
+          memberPhone: memberRow.phone,
+          packageName: packageType,
+          packageCategory: resolvedCategory,
+          sourceAction: 'register',
+          eventDate: startDate,
+          excludePackageId: targetPackageId,
+          forcedFromStage: 'trial'
+        })
+
+        targetMember = {
+          id: memberRow.id,
+          memberCode: memberRow.member_code,
+          fullName: memberRow.full_name,
+          phone: memberRow.phone,
+          dob: memberRow.dob,
+          notes: memberRow.notes,
+          activePackage: pkgRow ? selectActivePackage([pkgRow as unknown as RawPackageRow]) : null
+        }
+      } else {
+        const existingMemberId = payload.existingMemberId?.trim()
+        if (!existingMemberId) {
+          return { success: false, errorMessage: 'Vui lòng chọn hội viên cần gán lịch.' }
+        }
+
+        const { data: existingData, error: existingErr } = await client
+          .from('members')
+          .select(
+            `id, member_code, full_name, phone, dob, notes, member_packages(${PKG_SELECT_WITH_CHALLENGE})`
+          )
+          .eq('id', existingMemberId)
+          .maybeSingle()
+
+        if (existingErr) {
+          return { success: false, errorMessage: existingErr.message }
+        }
+        if (!existingData) {
+          return { success: false, errorMessage: 'Không tìm thấy hội viên đã chọn.' }
+        }
+
+        const m = existingData as unknown as RawMemberRow
+        const allPkgs = m.member_packages ?? []
+        const preferredPkg = payload.existingPackageId
+          ? allPkgs.find((p) => String(p.id) === payload.existingPackageId)
+          : undefined
+        const resolvedActivePkg = preferredPkg
+          ? selectActivePackage([preferredPkg])
+          : selectActivePackage(allPkgs)
+
+        targetPackageId = resolvedActivePkg?.id ?? null
+        targetMember = {
+          id: m.id,
+          memberCode: m.member_code,
+          fullName: m.full_name,
+          phone: m.phone,
+          dob: m.dob,
+          notes: m.notes,
+          activePackage: resolvedActivePkg
+        }
+      }
+
+      // 2. Create replacement member_checkins row on the exact same date & slot
+      const checkinCode = await this.generateNextCode('next_checkin_code', 'CI', 3)
+      const finalCoach =
+        payload.checkinCoachName?.trim() || payload.coachName?.trim() || trialCoachName
+      const finalStatus =
+        payload.checkinStatus ?? resolveConvertedTrialCheckinStatus(trialStatus)
+      const finalCheckinNotes =
+        payload.checkinNotes !== undefined ? payload.checkinNotes.trim() || null : trialNote
+
+      const { data: ciData, error: ciErr } = await client
+        .from('member_checkins')
+        .insert({
+          checkin_code: checkinCode,
+          member_id: targetMember.id,
+          package_id: targetPackageId,
+          checkin_date: trialCheckinDate,
+          time_slot: trialTimeSlot,
+          arrival_time: trialArrivalTime,
+          service_content: 'Tập luyện hội viên',
+          coach_name: finalCoach,
+          status: finalStatus,
+          notes: finalCheckinNotes,
+          is_extra_session: false,
+          extra_session_reason: null,
+          created_by: user.id,
+          created_by_name: user.fullName
+        })
+        .select(MEMBER_CHECKIN_SELECT)
+        .single()
+
+      if (ciErr || !ciData) {
+        return {
+          success: false,
+          errorMessage:
+            ciErr?.message ?? 'Không thể tạo lượt check-in hội viên thay thế cho lịch Trial.'
+        }
+      }
+
+      const mappedCheckin = this.mapMemberCheckinRow(ciData as unknown as Record<string, unknown>)
+      if (mappedCheckin.packageId) {
+        await recalculateChallengePackageStatus(client, this.logger, mappedCheckin.packageId)
+        const { data: refreshedPkg } = await client
+          .from('member_packages')
+          .select(PKG_SELECT_WITH_CHALLENGE)
+          .eq('id', mappedCheckin.packageId)
+          .maybeSingle()
+        if (refreshedPkg) {
+          targetMember = {
+            ...targetMember,
+            activePackage: selectActivePackage([refreshedPkg as unknown as RawPackageRow])
+          }
+        }
+      }
+
+      // 3. Delete original trial_checkins row so schedule transforms cleanly in place
+      let warningMessage: string | undefined
+      const { error: deleteErr } = await client.from('trial_checkins').delete().eq('id', trialId)
+      if (deleteErr) {
+        warningMessage = `Đã tạo check-in hội viên ${mappedCheckin.checkinCode} nhưng chưa xóa được lịch Trial cũ: ${deleteErr.message}. Vui lòng xóa thủ công lịch Trial cũ.`
+        this.logger.warn('Checkin', warningMessage)
+      }
+
+      this.logger.info(
+        'Checkin',
+        `Đã chuyển Trial ${String(trialRow.trial_code ?? trialId)} (${trialCustomerName}) → ${targetMember.memberCode} — ${targetMember.fullName} (${mappedCheckin.checkinCode} · ${trialCheckinDate} · ${trialTimeSlot}).`
+      )
+
+      return {
+        success: true,
+        data: {
+          member: targetMember,
+          memberCheckin: mappedCheckin,
+          deletedTrialId: trialId,
+          warningMessage
+        }
+      }
     } catch (err) {
       return {
         success: false,

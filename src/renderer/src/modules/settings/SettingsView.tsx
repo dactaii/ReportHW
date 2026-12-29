@@ -687,7 +687,7 @@ export function SettingsView({
               )}
 
               {updateStatus?.phase === 'not-available' && (
-                <p className="flex items-center gap-2 font-medium text-emerald-400">
+                <p className="flex items-center gap-2 font-medium text-emerald-700">
                   <CheckCircle2 className="h-3.5 w-3.5" />
                   <span>
                     Bạn đang sử dụng phiên bản mới nhất (<strong>v{settings.appVersion}</strong>).
@@ -697,12 +697,12 @@ export function SettingsView({
 
               {updateStatus?.phase === 'available' && (
                 <div className="space-y-1.5">
-                  <p className="font-semibold text-sky-300">
+                  <p className="font-semibold text-[#2580F5]">
                     Phát hiện phiên bản mới <strong>v{updateStatus.availableVersion}</strong>! Bấm{' '}
                     <strong>Tải bản v{updateStatus.availableVersion}</strong> để bắt đầu cập nhật.
                   </p>
                   {updateStatus.releaseNotes && (
-                    <pre className="max-h-24 overflow-y-auto whitespace-pre-wrap rounded-lg border border-slate-800 bg-slate-900/70 px-2.5 py-1.5 font-sans text-[11px] text-slate-300">
+                    <pre className="max-h-24 overflow-y-auto whitespace-pre-wrap rounded-lg border border-[#E5EAF2] bg-white px-2.5 py-1.5 font-sans text-[11px] text-[#334155]">
                       {updateStatus.releaseNotes}
                     </pre>
                   )}
@@ -711,7 +711,7 @@ export function SettingsView({
 
               {updateStatus?.phase === 'downloading' && (
                 <div className="space-y-1.5">
-                  <div className="flex flex-wrap items-center justify-between gap-2 text-sky-300">
+                  <div className="flex flex-wrap items-center justify-between gap-2 text-[#2580F5]">
                     <span className="font-semibold">
                       Đang tải bản cập nhật v{updateStatus.availableVersion}…
                     </span>
@@ -722,9 +722,9 @@ export function SettingsView({
                       {formatDownloadSpeed(updateStatus.bytesPerSecond ?? 0)}
                     </span>
                   </div>
-                  <div className="h-1.5 w-full overflow-hidden rounded-full bg-slate-800">
+                  <div className="h-1.5 w-full overflow-hidden rounded-full bg-slate-200">
                     <div
-                      className="h-full rounded-full bg-gradient-to-r from-sky-400 to-blue-500 transition-[width] duration-200"
+                      className="h-full rounded-full bg-[#2580F5] transition-[width] duration-200"
                       style={{
                         width: `${Math.max(0, Math.min(100, updateStatus.downloadPercent ?? 0))}%`
                       }}
@@ -734,7 +734,7 @@ export function SettingsView({
               )}
 
               {updateStatus?.phase === 'downloaded' && (
-                <p className="flex items-center gap-2 font-semibold text-emerald-400">
+                <p className="flex items-center gap-2 font-semibold text-emerald-700">
                   <CheckCircle2 className="h-3.5 w-3.5" />
                   <span>
                     Đã tải xong <strong>v{updateStatus.availableVersion}</strong>. Bấm{' '}
@@ -745,7 +745,7 @@ export function SettingsView({
               )}
 
               {updateStatus?.phase === 'unsupported-portable' && (
-                <p className="text-amber-300">
+                <p className="text-amber-700">
                   Có bản mới <strong>v{updateStatus.availableVersion}</strong>. Bạn đang chạy bản{' '}
                   <strong>Portable</strong> nên không thể tự ghi đè — vui lòng bấm{' '}
                   <strong>Trang phát hành</strong> để tải bản <strong>Setup</strong> 1 lần duy nhất
@@ -754,11 +754,11 @@ export function SettingsView({
               )}
 
               {updateStatus?.phase === 'dev-mode' && (
-                <p className="text-slate-400">{updateStatus.errorMessage}</p>
+                <p className="text-[#64748B]">{updateStatus.errorMessage}</p>
               )}
 
               {updateStatus?.phase === 'error' && (
-                <p className="text-rose-400">{updateStatus.errorMessage}</p>
+                <p className="text-rose-600">{updateStatus.errorMessage}</p>
               )}
 
               {updateStatus?.checkedAt && (

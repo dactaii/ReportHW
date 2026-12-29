@@ -438,7 +438,7 @@ export function RevenueDashboardTab({
                     <h3 className="text-sm font-bold text-[#1E293B] dark:text-slate-100">
                       Phễu chuyển đổi ({stat.monthLabel})
                     </h3>
-                    <span className="rounded-full border border-emerald-500/40 bg-emerald-950/50 px-2 py-0.5 text-[10px] font-bold text-emerald-300">
+                    <span className="rounded-full border border-emerald-200 bg-emerald-50 px-2 py-0.5 text-[10px] font-bold text-emerald-700">
                       Tự động theo trạng thái thực tế
                     </span>
                   </div>
@@ -526,16 +526,16 @@ export function RevenueDashboardTab({
               />
 
               {/* Step 3: Split Conversion Paths from Trial */}
-              <div className="rounded-xl border border-slate-700/80 bg-slate-950/60 p-2.5">
-                <div className="mb-2 flex items-center gap-1.5 text-[11px] font-bold uppercase tracking-wider text-slate-400">
-                  <GitBranch className="h-3.5 w-3.5 text-sky-400" />
+              <div className="rounded-xl border border-[#ECEFF5] bg-[#F8FAFC] p-2.5">
+                <div className="mb-2 flex items-center gap-1.5 text-[11px] font-bold uppercase tracking-wider text-[#64748B]">
+                  <GitBranch className="h-3.5 w-3.5 text-[#2580F5]" />
                   <span>3. Hai lộ trình chuyển đổi từ Trial</span>
                 </div>
 
                 {/* Path A: Trial -> Challenge -> Official */}
-                <div className="rounded-lg border border-amber-800/50 bg-amber-950/20 p-2">
+                <div className="rounded-lg border border-amber-200/80 bg-amber-50/70 p-2">
                   <div className="mb-1.5 flex items-center justify-between text-[11px]">
-                    <span className="font-bold text-amber-300">
+                    <span className="font-bold text-amber-800">
                       Nhánh A: Trial → Challenge → Gói chính thức
                     </span>
                   </div>
@@ -544,15 +544,15 @@ export function RevenueDashboardTab({
                     <button
                       type="button"
                       onClick={() => setDrilldownStage('challenge_from_trial')}
-                      className="flex w-full items-center justify-between rounded-lg px-2 py-1 text-left text-xs transition-colors hover:bg-amber-900/30"
+                      className="flex w-full items-center justify-between rounded-lg px-2 py-1 text-left text-xs transition-colors hover:bg-amber-100/70"
                     >
-                      <span className="text-slate-200">Trial → Tham gia Challenge</span>
-                      <span className="inline-flex items-center gap-1.5 font-bold tabular-nums text-amber-300">
+                      <span className="text-[#334155]">Trial → Tham gia Challenge</span>
+                      <span className="inline-flex items-center gap-1.5 font-bold tabular-nums text-amber-800">
                         <span>{detailed.challengeFromTrialCount}</span>
-                        <span className="rounded bg-amber-900/60 px-1.5 py-0.5 text-[10.5px]">
+                        <span className="rounded bg-amber-200/70 px-1.5 py-0.5 text-[10.5px]">
                           {detailed.trialToChallengePct.toFixed(1)}%
                         </span>
-                        <ChevronRight className="h-3.5 w-3.5 text-amber-400/70" />
+                        <ChevronRight className="h-3.5 w-3.5 text-amber-600" />
                       </span>
                     </button>
 
@@ -560,11 +560,11 @@ export function RevenueDashboardTab({
                       <button
                         type="button"
                         onClick={() => setDrilldownStage('challenge_all')}
-                        className="flex w-full items-center justify-between rounded-md px-2 py-0.5 text-left text-[11px] text-slate-400 hover:bg-slate-800/60 hover:text-slate-200"
+                        className="flex w-full items-center justify-between rounded-md px-2 py-0.5 text-left text-[11px] text-[#64748B] hover:bg-white hover:text-[#0F172A]"
                       >
                         <span>
                           + {detailed.directChallengeCount} HV Challenge trực tiếp (Tổng:{' '}
-                          <strong className="text-slate-200">{detailed.totalChallengeCount}</strong>)
+                          <strong className="text-[#0F172A]">{detailed.totalChallengeCount}</strong>)
                         </span>
                         <ChevronRight className="h-3 w-3" />
                       </button>
@@ -573,39 +573,39 @@ export function RevenueDashboardTab({
                     <button
                       type="button"
                       onClick={() => setDrilldownStage('challenge_to_official')}
-                      className="flex w-full items-center justify-between rounded-lg px-2 py-1 text-left text-xs transition-colors hover:bg-emerald-900/30"
+                      className="flex w-full items-center justify-between rounded-lg px-2 py-1 text-left text-xs transition-colors hover:bg-emerald-100/60"
                     >
-                      <span className="text-slate-200">Challenge → Lên gói chính thức</span>
-                      <span className="inline-flex items-center gap-1.5 font-bold tabular-nums text-emerald-300">
+                      <span className="text-[#334155]">Challenge → Lên gói chính thức</span>
+                      <span className="inline-flex items-center gap-1.5 font-bold tabular-nums text-emerald-700">
                         <span>{detailed.challengeToOfficialCount}</span>
-                        <span className="rounded bg-emerald-900/60 px-1.5 py-0.5 text-[10.5px]">
+                        <span className="rounded bg-emerald-100 px-1.5 py-0.5 text-[10.5px]">
                           {detailed.challengeToOfficialPct.toFixed(1)}%
                         </span>
-                        <ChevronRight className="h-3.5 w-3.5 text-emerald-400/70" />
+                        <ChevronRight className="h-3.5 w-3.5 text-emerald-600" />
                       </span>
                     </button>
                   </div>
                 </div>
 
                 {/* Path B: Trial -> Official directly */}
-                <div className="mt-2 rounded-lg border border-sky-800/50 bg-sky-950/20 p-2">
+                <div className="mt-2 rounded-lg border border-sky-200/80 bg-sky-50/70 p-2">
                   <div className="mb-1 flex items-center justify-between text-[11px]">
-                    <span className="font-bold text-sky-300">
+                    <span className="font-bold text-[#2580F5]">
                       Nhánh B: Trial → Lên thẳng gói chính thức
                     </span>
                   </div>
                   <button
                     type="button"
                     onClick={() => setDrilldownStage('trial_to_official_direct')}
-                    className="flex w-full items-center justify-between rounded-lg px-2 py-1 text-left text-xs transition-colors hover:bg-sky-900/30"
+                    className="flex w-full items-center justify-between rounded-lg px-2 py-1 text-left text-xs transition-colors hover:bg-sky-100/70"
                   >
-                    <span className="text-slate-200">Lên thẳng gói tháng / gói buổi</span>
-                    <span className="inline-flex items-center gap-1.5 font-bold tabular-nums text-sky-300">
+                    <span className="text-[#334155]">Lên thẳng gói tháng / gói buổi</span>
+                    <span className="inline-flex items-center gap-1.5 font-bold tabular-nums text-[#2580F5]">
                       <span>{detailed.trialDirectToOfficialCount}</span>
-                      <span className="rounded bg-sky-900/60 px-1.5 py-0.5 text-[10.5px]">
+                      <span className="rounded bg-sky-200/60 px-1.5 py-0.5 text-[10.5px]">
                         {detailed.trialDirectToOfficialPct.toFixed(1)}%
                       </span>
-                      <ChevronRight className="h-3.5 w-3.5 text-sky-400/70" />
+                      <ChevronRight className="h-3.5 w-3.5 text-[#2580F5]" />
                     </span>
                   </button>
                 </div>
@@ -620,40 +620,40 @@ export function RevenueDashboardTab({
                 onClick={() => setDrilldownStage('official_total')}
               />
 
-              <div className="space-y-1.5 rounded-xl border border-emerald-900/50 bg-emerald-950/20 px-2.5 py-2 text-[11px]">
+              <div className="space-y-1.5 rounded-xl border border-emerald-200/80 bg-emerald-50/70 px-2.5 py-2 text-[11px]">
                 <div className="flex flex-wrap items-center gap-1.5">
                   <button
                     type="button"
                     onClick={() => setDrilldownStage('challenge_to_official')}
-                    className="rounded-md bg-emerald-900/50 px-2 py-0.5 font-semibold text-emerald-300 hover:bg-emerald-900/80"
+                    className="rounded-md bg-emerald-100 px-2 py-0.5 font-semibold text-emerald-800 hover:bg-emerald-200/80"
                   >
                     Từ Challenge: {detailed.fromChallengeCount}
                   </button>
                   <button
                     type="button"
                     onClick={() => setDrilldownStage('trial_to_official_direct')}
-                    className="rounded-md bg-sky-900/50 px-2 py-0.5 font-semibold text-sky-300 hover:bg-sky-900/80"
+                    className="rounded-md bg-sky-100 px-2 py-0.5 font-semibold text-[#2580F5] hover:bg-sky-200/80"
                   >
                     Trực tiếp từ Trial: {detailed.directFromTrialCount}
                   </button>
                   {detailed.directNoTrialCount > 0 && (
-                    <span className="rounded-md bg-slate-800 px-2 py-0.5 font-medium text-slate-300">
+                    <span className="rounded-md bg-white px-2 py-0.5 font-medium text-[#475569] ring-1 ring-[#E5EAF2]">
                       Đăng ký thẳng không qua Trial: {detailed.directNoTrialCount}
                     </span>
                   )}
                 </div>
 
                 <div className="flex items-center justify-between pt-0.5 text-xs">
-                  <span className="font-semibold text-slate-300">
+                  <span className="font-semibold text-[#334155]">
                     Tỷ lệ chuyển đổi Trial → Gói chính thức
                   </span>
-                  <span className="font-extrabold tabular-nums text-emerald-400">
+                  <span className="font-extrabold tabular-nums text-emerald-700">
                     {detailed.trialToOfficialOverallPct.toFixed(1)}%
                   </span>
                 </div>
 
                 {detailed.renewalExcludedCount > 0 && (
-                  <p className="text-[10.5px] text-slate-400">
+                  <p className="text-[10.5px] text-[#64748B]">
                     Đã loại trừ {detailed.renewalExcludedCount} lượt gia hạn HV cũ khỏi tỷ lệ chuyển đổi mới.
                   </p>
                 )}
@@ -815,23 +815,23 @@ export function RevenueDashboardTab({
       {/* Funnel Member Drill-Down Modal */}
       {drilldownStage && (
         <div
-          className="fixed inset-0 z-[60] flex items-center justify-center bg-slate-950/75 p-4 backdrop-blur-sm"
+          className="fixed inset-0 z-[60] flex items-center justify-center bg-slate-900/35 p-4 backdrop-blur-[2px]"
           onMouseDown={(e) => {
             if (e.target === e.currentTarget) setDrilldownStage(null)
           }}
         >
-          <div className="w-full max-w-3xl overflow-hidden rounded-2xl border border-slate-700/80 bg-[#0F172A] shadow-2xl">
-            <div className="flex items-start justify-between gap-3 border-b border-slate-800 px-5 py-4">
+          <div className="w-full max-w-3xl overflow-hidden rounded-2xl border border-[#ECEFF5] bg-white shadow-[0_24px_60px_rgba(15,23,42,0.16)]">
+            <div className="flex items-start justify-between gap-3 border-b border-[#F1F5F9] px-5 py-4">
               <div>
                 <div className="flex flex-wrap items-center gap-2">
-                  <h3 className="text-base font-bold text-slate-100">
+                  <h3 className="text-base font-bold text-[#0F172A]">
                     {drilldownTitles[drilldownStage].title}
                   </h3>
-                  <span className="rounded-full bg-sky-500/15 px-2.5 py-0.5 text-xs font-bold tabular-nums text-sky-300 ring-1 ring-sky-500/30">
+                  <span className="rounded-full bg-[#EFF6FF] px-2.5 py-0.5 text-xs font-bold tabular-nums text-[#2580F5] ring-1 ring-[#DCEBFF]">
                     {drilldownMembers.length} học viên
                   </span>
                 </div>
-                <p className="mt-1 text-xs text-slate-400">
+                <p className="mt-1 text-xs text-[#64748B]">
                   {drilldownTitles[drilldownStage].subtitle}
                 </p>
               </div>
@@ -839,7 +839,7 @@ export function RevenueDashboardTab({
                 type="button"
                 onClick={() => setDrilldownStage(null)}
                 aria-label="Đóng danh sách học viên"
-                className="rounded-lg p-1.5 text-slate-400 transition-colors hover:bg-slate-800 hover:text-slate-100"
+                className="rounded-lg p-1.5 text-[#94A3B8] transition-colors hover:bg-[#F5F7FB] hover:text-[#334155]"
               >
                 <X className="h-4 w-4" />
               </button>
@@ -847,14 +847,14 @@ export function RevenueDashboardTab({
 
             <div className="max-h-[62vh] overflow-y-auto px-5 py-4">
               {drilldownMembers.length === 0 ? (
-                <div className="rounded-xl border border-dashed border-slate-700/80 bg-slate-900/50 py-10 text-center text-xs text-slate-400">
+                <div className="rounded-xl border border-dashed border-[#CBD5E1] bg-[#F8FAFC] py-10 text-center text-xs text-[#64748B]">
                   Chưa có học viên nào được ghi nhận ở bước này trong tháng {stat.monthLabel}.
                 </div>
               ) : (
-                <div className="overflow-x-auto rounded-xl border border-slate-800">
+                <div className="overflow-x-auto rounded-xl border border-[#ECEFF5]">
                   <table className="w-full border-collapse text-left text-xs">
-                    <thead className="bg-slate-900/90 text-[11px] font-bold uppercase tracking-wider text-slate-400">
-                      <tr className="border-b border-slate-800">
+                    <thead className="bg-[#F8FAFC] text-[11px] font-bold uppercase tracking-wider text-[#64748B]">
+                      <tr className="border-b border-[#ECEFF5]">
                         <th className="px-3 py-2.5">#</th>
                         <th className="px-3 py-2.5">Họ và Tên</th>
                         <th className="px-3 py-2.5">SĐT</th>
@@ -862,14 +862,14 @@ export function RevenueDashboardTab({
                         <th className="px-3 py-2.5 text-right">Ngày chuyển đổi</th>
                       </tr>
                     </thead>
-                    <tbody className="divide-y divide-slate-800/70">
+                    <tbody className="divide-y divide-[#F1F5F9]">
                       {drilldownMembers.map((m, idx) => (
-                        <tr key={m.key} className="hover:bg-slate-900/50">
-                          <td className="px-3 py-2.5 tabular-nums text-slate-500">{idx + 1}</td>
+                        <tr key={m.key} className="hover:bg-[#F8FAFC]">
+                          <td className="px-3 py-2.5 tabular-nums text-[#94A3B8]">{idx + 1}</td>
                           <td className="px-3 py-2.5">
-                            <div className="font-semibold text-slate-100">{m.memberName}</div>
-                            <div className="mt-0.5 text-[11px] text-slate-400">
-                              Gói: <span className="font-medium text-sky-300">{m.packageName}</span>
+                            <div className="font-semibold text-[#0F172A]">{m.memberName}</div>
+                            <div className="mt-0.5 text-[11px] text-[#64748B]">
+                              Gói: <span className="font-medium text-[#2580F5]">{m.packageName}</span>
                             </div>
                           </td>
                           <td className="whitespace-nowrap px-3 py-2.5">
@@ -878,25 +878,25 @@ export function RevenueDashboardTab({
                                 type="button"
                                 onClick={() => handleCopyPhone(m.memberPhone!)}
                                 title="Bấm để sao chép SĐT"
-                                className="inline-flex items-center gap-1.5 rounded-lg border border-slate-700/80 bg-slate-900 px-2 py-1 font-mono text-[11.5px] text-slate-200 transition-colors hover:border-sky-500/50 hover:text-sky-300"
+                                className="inline-flex items-center gap-1.5 rounded-lg border border-[#E5EAF2] bg-white px-2 py-1 font-mono text-[11.5px] text-[#334155] transition-colors hover:border-[#2580F5] hover:text-[#2580F5]"
                               >
                                 <span>{m.memberPhone}</span>
                                 {copiedPhone === m.memberPhone ? (
-                                  <Check className="h-3 w-3 text-emerald-400" />
+                                  <Check className="h-3 w-3 text-emerald-600" />
                                 ) : (
-                                  <Copy className="h-3 w-3 text-slate-400" />
+                                  <Copy className="h-3 w-3 text-[#94A3B8]" />
                                 )}
                               </button>
                             ) : (
-                              <span className="text-slate-500">—</span>
+                              <span className="text-[#94A3B8]">—</span>
                             )}
                           </td>
                           <td className="px-3 py-2.5">
-                            <span className="inline-flex rounded-full bg-slate-800 px-2.5 py-0.5 text-[11px] font-semibold text-slate-200 ring-1 ring-slate-700">
+                            <span className="inline-flex rounded-full bg-[#F5F7FB] px-2.5 py-0.5 text-[11px] font-semibold text-[#334155] ring-1 ring-[#E5EAF2]">
                               {m.journeyLabel}
                             </span>
                           </td>
-                          <td className="whitespace-nowrap px-3 py-2.5 text-right tabular-nums text-slate-300">
+                          <td className="whitespace-nowrap px-3 py-2.5 text-right tabular-nums text-[#475569]">
                             {m.transitionDate ? formatYmdToDmy(m.transitionDate) : '—'}
                           </td>
                         </tr>
@@ -907,8 +907,8 @@ export function RevenueDashboardTab({
               )}
             </div>
 
-            <div className="flex items-center justify-between border-t border-slate-800 bg-slate-900/50 px-5 py-3">
-              <span className="text-[11px] text-slate-400">
+            <div className="flex items-center justify-between border-t border-[#F1F5F9] bg-[#F8FAFC] px-5 py-3">
+              <span className="text-[11px] text-[#64748B]">
                 Bấm vào số điện thoại để sao chép nhanh • Nhấn Esc để đóng
               </span>
               <button
@@ -1020,7 +1020,7 @@ function FunnelStepBar({
         type="button"
         onClick={onClick}
         title="Bấm để xem danh sách học viên chi tiết"
-        className="w-full rounded-lg p-1.5 -mx-1.5 text-left transition-colors hover:bg-slate-800/70"
+        className="w-full rounded-lg p-1.5 -mx-1.5 text-left transition-colors hover:bg-[#F5F7FB]"
       >
         {content}
       </button>

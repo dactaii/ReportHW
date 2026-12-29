@@ -93,14 +93,14 @@ export function TopHeader({
         : 'Chưa kết nối Realtime'
 
   return (
-    <header className="z-20 flex h-14 shrink-0 items-center justify-between border-b border-[#E6ECF5] bg-white px-4 shadow-[0_1px_6px_rgba(15,23,42,0.03)] dark:border-slate-800 dark:bg-slate-900">
+    <header className="z-20 flex h-14 shrink-0 items-center justify-between border-b border-[#ECEFF5] bg-white px-4 shadow-[0_1px_4px_rgba(15,23,42,0.02)]">
       {/* Left: 9-dot App Launcher + HW Manager Brand */}
       <div className="flex items-center gap-3">
         <button
           type="button"
           onClick={onToggleSidebar}
           title="Thu gọn / Mở rộng danh mục bên trái"
-          className="flex h-9 w-9 items-center justify-center rounded-xl text-slate-500 transition-colors duration-150 hover:bg-[#F3F6FA] hover:text-[#1677FF] dark:text-slate-400 dark:hover:bg-slate-800"
+          className="flex h-9 w-9 items-center justify-center rounded-xl text-[#64748B] transition-colors duration-150 hover:bg-[#F5F7FB] hover:text-[#2580F5]"
           aria-label="Mở rộng hoặc thu gọn thanh bên"
         >
           <svg viewBox="0 0 20 20" fill="currentColor" className="h-5 w-5">
@@ -121,7 +121,7 @@ export function TopHeader({
           onClick={() => onSelectModule('home')}
           className="flex items-center gap-2.5 text-left focus:outline-none"
         >
-          <div className="relative flex h-9 w-9 shrink-0 items-center justify-center overflow-hidden rounded-xl border border-slate-200/90 bg-[#0B0F14] shadow-[0_3px_10px_rgba(15,23,42,0.16)] dark:border-slate-700/80 dark:shadow-[0_3px_12px_rgba(0,0,0,0.45)]">
+          <div className="relative flex h-9 w-9 shrink-0 items-center justify-center overflow-hidden rounded-xl border border-[#DCEBFF] bg-[#0B0F14] shadow-[0_3px_10px_rgba(37,128,245,0.16)]">
             <img
               src={hwLogoIcon}
               alt="Happy Warriors"
@@ -131,14 +131,14 @@ export function TopHeader({
           </div>
           <div className="leading-tight">
             <div className="flex items-baseline gap-1">
-              <span className="text-[16px] font-extrabold tracking-tight text-[#0D6EFD] dark:text-sky-400">
+              <span className="text-[16px] font-extrabold tracking-tight text-[#2580F5]">
                 HW
               </span>
-              <span className="text-[16px] font-extrabold tracking-tight text-[#F59E0B]">
+              <span className="text-[16px] font-extrabold tracking-tight text-[#0F172A]">
                 Manager
               </span>
             </div>
-            <p className="text-[10px] font-medium tracking-wide text-[#64748B] dark:text-slate-400">
+            <p className="text-[10px] font-medium tracking-wide text-[#94A3B8]">
               Kickboxing &amp; Operations
             </p>
           </div>
@@ -153,8 +153,8 @@ export function TopHeader({
           title="Trang chủ — Trung tâm vận hành"
           className={`flex h-9 w-9 items-center justify-center rounded-xl transition-colors duration-150 ${
             activeModule === 'home'
-              ? 'bg-[#EEF5FF] text-[#1677FF] dark:bg-sky-950/60 dark:text-sky-400'
-              : 'text-slate-400 hover:bg-[#F3F6FA] hover:text-slate-700 dark:hover:bg-slate-800 dark:hover:text-slate-200'
+              ? 'bg-[#F0F6FF] text-[#2580F5]'
+              : 'text-[#64748B] hover:bg-[#F5F7FB] hover:text-[#0F172A]'
           }`}
         >
           <Home className="h-4 w-4" />
@@ -199,11 +199,11 @@ export function TopHeader({
               aria-expanded={adminMenuOpen}
               className={`group relative inline-flex items-center gap-1 rounded-xl px-3 py-2 text-[12px] font-bold tracking-wide transition-colors duration-150 ${
                 isAdminRoute || adminMenuOpen
-                  ? 'text-[#0D6EFD] dark:text-sky-400'
-                  : 'text-[#1E293B] hover:bg-[#F3F6FA] hover:text-[#0D6EFD] dark:text-slate-300 dark:hover:bg-slate-800 dark:hover:text-sky-400'
+                  ? 'text-[#2580F5]'
+                  : 'text-[#475569] hover:bg-[#F5F7FB] hover:text-[#2580F5]'
               }`}
             >
-              <ShieldCheck className="h-3.5 w-3.5 text-[#0D6EFD] dark:text-sky-400" />
+              <ShieldCheck className="h-3.5 w-3.5 text-[#2580F5]" />
               <span>ADMIN</span>
               {pendingRevenueCount > 0 && (
                 <span className="rounded-full bg-rose-500 px-1.5 py-0 text-[10px] font-extrabold text-white tabular-nums">
@@ -212,17 +212,17 @@ export function TopHeader({
               )}
               <ChevronDown
                 className={`h-3.5 w-3.5 transition-transform duration-150 ${
-                  adminMenuOpen ? 'rotate-180 text-[#0D6EFD]' : 'text-slate-400'
+                  adminMenuOpen ? 'rotate-180 text-[#2580F5]' : 'text-[#94A3B8]'
                 }`}
               />
               {isAdminRoute && (
-                <span className="absolute right-3 bottom-0.5 left-3 h-0.5 rounded-full bg-[#0D6EFD] dark:bg-sky-400" />
+                <span className="absolute right-3 bottom-0.5 left-3 h-0.5 rounded-full bg-[#2580F5]" />
               )}
             </button>
 
             {adminMenuOpen && (
-              <div className="absolute top-full left-0 z-30 mt-1.5 w-52 rounded-xl border border-[#E6ECF5] bg-white py-1.5 text-xs shadow-[0_8px_24px_rgba(15,23,42,0.12)] dark:border-slate-700 dark:bg-slate-900">
-                <div className="border-b border-[#EEF2F7] px-3 py-1.5 text-[10px] font-bold uppercase tracking-wider text-[#64748B] dark:border-slate-800 dark:text-slate-400">
+              <div className="absolute top-full left-0 z-30 mt-1.5 w-52 rounded-xl border border-[#ECEFF5] bg-white py-1.5 text-xs shadow-[0_10px_28px_rgba(15,23,42,0.08)]">
+                <div className="border-b border-[#F1F5F9] px-3 py-1.5 text-[10px] font-bold uppercase tracking-wider text-[#94A3B8]">
                   Quản trị (Admin)
                 </div>
                 <button
@@ -233,12 +233,12 @@ export function TopHeader({
                   }}
                   className={`flex w-full items-center justify-between gap-2 px-3 py-2 text-left font-medium transition-colors duration-100 ${
                     activeModule === 'admin-attendance'
-                      ? 'bg-[#EEF5FF] text-[#0D6EFD] dark:bg-sky-950/60 dark:text-sky-300'
-                      : 'text-[#1E293B] hover:bg-[#F3F6FA] hover:text-[#0D6EFD] dark:text-slate-200 dark:hover:bg-slate-800'
+                      ? 'bg-[#F0F6FF] text-[#2580F5]'
+                      : 'text-[#334155] hover:bg-[#F5F7FB] hover:text-[#2580F5]'
                   }`}
                 >
                   <span className="flex items-center gap-2">
-                    <ClipboardCheck className="h-3.5 w-3.5 text-[#1677FF] dark:text-sky-400" />
+                    <ClipboardCheck className="h-3.5 w-3.5 text-[#2580F5]" />
                     <span>Bảng chấm công</span>
                   </span>
                 </button>
@@ -251,12 +251,12 @@ export function TopHeader({
                   }}
                   className={`flex w-full items-center justify-between gap-2 px-3 py-2 text-left font-medium transition-colors duration-100 ${
                     activeModule === 'admin-revenue'
-                      ? 'bg-[#EEF5FF] text-[#0D6EFD] dark:bg-sky-950/60 dark:text-sky-300'
-                      : 'text-[#1E293B] hover:bg-[#F3F6FA] hover:text-[#0D6EFD] dark:text-slate-200 dark:hover:bg-slate-800'
+                      ? 'bg-[#F0F6FF] text-[#2580F5]'
+                      : 'text-[#334155] hover:bg-[#F5F7FB] hover:text-[#2580F5]'
                   }`}
                 >
                   <span className="flex items-center gap-2">
-                    <TrendingUp className="h-3.5 w-3.5 text-[#1677FF] dark:text-sky-400" />
+                    <TrendingUp className="h-3.5 w-3.5 text-[#2580F5]" />
                     <span>Doanh thu</span>
                   </span>
                   {pendingRevenueCount > 0 && (
@@ -309,29 +309,29 @@ export function TopHeader({
           <button
             type="button"
             onClick={() => setAccountMenuOpen((o) => !o)}
-            className="flex items-center gap-2 rounded-full border border-[#DCE8FF] bg-[#F8FAFF] py-1 pr-2.5 pl-1 transition-colors duration-150 hover:border-[#B6D0FF] hover:bg-[#EEF5FF] dark:border-slate-700 dark:bg-slate-800/80 dark:hover:bg-slate-800"
+            className="flex items-center gap-2 rounded-full border border-[#E5EAF2] bg-[#F8FAFC] py-1 pr-2.5 pl-1 transition-colors duration-150 hover:border-[#BFD8FF] hover:bg-[#F0F6FF]"
           >
-            <div className="relative flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-gradient-to-br from-slate-800 to-slate-900 text-[11px] font-bold text-white">
+            <div className="relative flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-[#2580F5] text-[11px] font-bold text-white shadow-sm">
               {getInitials(currentUser.fullName)}
               <span
-                className={`absolute -right-0.5 -bottom-0.5 h-2.5 w-2.5 rounded-full border-2 border-white dark:border-slate-900 ${syncDotClass}`}
+                className={`absolute -right-0.5 -bottom-0.5 h-2.5 w-2.5 rounded-full border-2 border-white ${syncDotClass}`}
               />
             </div>
             <div className="hidden text-left leading-tight sm:block">
-              <div className="max-w-[120px] truncate text-xs font-bold text-[#1E293B] dark:text-slate-100">
+              <div className="max-w-[120px] truncate text-xs font-bold text-[#0F172A]">
                 {currentUser.fullName}
               </div>
               <span
-                className={`inline-block rounded px-1.5 py-0 text-[11px] font-bold ${
+                className={`inline-block rounded px-1.5 py-0 text-[10.5px] font-bold ${
                   isAdmin
-                    ? 'bg-blue-100 text-blue-700 dark:bg-blue-950/70 dark:text-blue-300'
-                    : 'bg-teal-100 text-teal-700 dark:bg-teal-950/70 dark:text-teal-300'
+                    ? 'bg-[#EFF6FF] text-[#2580F5]'
+                    : 'bg-emerald-50 text-emerald-700'
                 }`}
               >
                 {getRoleDisplayName(currentUser.role)}
               </span>
             </div>
-            <ChevronDown className="h-3.5 w-3.5 text-slate-400" />
+            <ChevronDown className="h-3.5 w-3.5 text-[#94A3B8]" />
           </button>
 
           {accountMenuOpen && (
@@ -422,18 +422,18 @@ function TopNavButton({
       onClick={onClick}
       className={`group relative inline-flex items-center gap-1 rounded-xl px-3 py-2 text-[12px] font-bold tracking-wide transition-colors duration-150 ${
         active
-          ? 'text-[#0D6EFD] dark:text-sky-400'
-          : 'text-[#1E293B] hover:bg-[#F3F6FA] hover:text-[#0D6EFD] dark:text-slate-300 dark:hover:bg-slate-800 dark:hover:text-sky-400'
+          ? 'text-[#2580F5]'
+          : 'text-[#475569] hover:bg-[#F5F7FB] hover:text-[#2580F5]'
       }`}
     >
       <span>{label}</span>
       {soon && (
-        <span className="rounded bg-slate-100 px-1 py-0.5 text-[9px] font-semibold uppercase text-slate-400 dark:bg-slate-800 dark:text-slate-500">
+        <span className="rounded bg-[#F1F5F9] px-1 py-0.5 text-[9px] font-semibold uppercase text-[#94A3B8]">
           Soon
         </span>
       )}
       {active && (
-        <span className="absolute right-3 bottom-0.5 left-3 h-0.5 rounded-full bg-[#0D6EFD] dark:bg-sky-400" />
+        <span className="absolute right-3 bottom-0.5 left-3 h-0.5 rounded-full bg-[#2580F5]" />
       )}
     </button>
   )

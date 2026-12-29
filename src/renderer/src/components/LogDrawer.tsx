@@ -108,26 +108,26 @@ export function LogViewerModal({
         </div>
 
         {/* Log Stream */}
-        <div className="flex-1 overflow-y-auto bg-[#0F172A] px-4 py-3 font-mono text-xs leading-relaxed text-slate-300 select-text">
+        <div className="flex-1 overflow-y-auto bg-[#F8FAFC] px-4 py-3 font-mono text-xs leading-relaxed text-[#334155] select-text">
           {filteredLogs.length === 0 ? (
-            <p className="text-slate-500">Không có bản ghi nào khớp bộ lọc trong phiên làm việc này.</p>
+            <p className="text-[#94A3B8]">Không có bản ghi nào khớp bộ lọc trong phiên làm việc này.</p>
           ) : (
             filteredLogs.map((entry) => {
               const badgeColor =
                 entry.level === 'error'
-                  ? 'text-rose-400'
+                  ? 'text-rose-600'
                   : entry.level === 'warn'
-                    ? 'text-amber-400'
-                    : 'text-sky-400'
+                    ? 'text-amber-600'
+                    : 'text-[#2580F5]'
               const timeStr = entry.timestamp.slice(11, 19)
               return (
-                <div key={entry.id} className="flex gap-2.5 py-0.5">
-                  <span className="shrink-0 text-slate-500">{timeStr}</span>
+                <div key={entry.id} className="flex gap-2.5 border-b border-[#F1F5F9] py-1 last:border-b-0">
+                  <span className="shrink-0 text-[#94A3B8]">{timeStr}</span>
                   <span className={`w-12 shrink-0 font-bold uppercase ${badgeColor}`}>
                     {entry.level}
                   </span>
-                  <span className="shrink-0 text-slate-400">[{entry.scope}]</span>
-                  <span className="break-all text-slate-200">{entry.message}</span>
+                  <span className="shrink-0 text-[#64748B]">[{entry.scope}]</span>
+                  <span className="break-all text-[#0F172A]">{entry.message}</span>
                 </div>
               )
             })

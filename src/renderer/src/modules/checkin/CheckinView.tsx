@@ -8,11 +8,13 @@ import type {
   CoachRecord,
   MemberSummaryItem,
   SupabaseConnectionStatus,
+  TrialConversionSource,
   UserRole
 } from '@shared/types'
 import { RenewPackageModal } from '../members/RenewPackageModal'
 import { ChallengeNotificationsPanel } from './ChallengeNotificationsPanel'
 import { CheckinHistoryTab } from './CheckinHistoryTab'
+import { ConvertTrialToMemberModal } from './ConvertTrialToMemberModal'
 import { MonthlyMatrixTab } from './MonthlyMatrixTab'
 import { QuickCheckinTab } from './QuickCheckinTab'
 import { RequestChallengeRefundModal } from './RequestChallengeRefundModal'
@@ -42,6 +44,7 @@ export function CheckinView({
   const [challengeNotifications, setChallengeNotifications] = useState<ChallengeNotificationItem[]>([])
   const [loadingChallengeNotifs, setLoadingChallengeNotifs] = useState(false)
   const [refundModalItem, setRefundModalItem] = useState<ChallengeNotificationItem | null>(null)
+  const [convertTrialItem, setConvertTrialItem] = useState<TrialConversionSource | null>(null)
   const [renewModalState, setRenewModalState] = useState<{
     member: MemberSummaryItem
     autoApplyChallengeDeposit: boolean
@@ -221,6 +224,7 @@ export function CheckinView({
             onRequestMemberRenewal={(memberId, autoDeposit, sourceChallengePkgId) =>
               void handleOpenMemberRenewal(memberId, autoDeposit, sourceChallengePkgId)
             }
+            onConvertTrial={setConvertTrialItem}
             onNotify={onNotify}
           />
         )}
@@ -233,6 +237,7 @@ export function CheckinView({
               setPrefillSlot({ date, slot })
               setActiveTab('quick')
             }}
+            onConvertTrial={setConvertTrialItem}
             onNotify={onNotify}
           />
         )}
@@ -247,6 +252,7 @@ export function CheckinView({
             userRole={userRole}
             refreshTrigger={combinedRefresh}
             onOpenCsvImport={onOpenCsvImport}
+            onConvertTrial={setConvertTrialItem}
             onNotify={onNotify}
           />
         )}
@@ -260,6 +266,44 @@ export function CheckinView({
           setRefundModalItem(null)
           onNotify('success', message)
           onPaymentSubmitted?.()
+          triggerCheckinRefresh()
+        }}
+      />
+
+      <ConvertTrialToMemberModal
+        open={Boolean(convertTrialItem)}
+        trialItem={convertTrialItem}
+        coaches={coaches}
+        refreshTrigger={combinedRefresh}
+        onClose={() => setConvertTrialItem(null)}
+        onConverted={(result, paymentInfo) => {
+          const pkgLabel = result.member.activePackage?.packageType
+          if (paymentInfo?.paymentError) {
+            onNotify(
+              'info',
+              `Đã chuyển Trial sang ${result.member.memberCode} — ${result.member.fullName}`,
+              `Chưa gửi được yêu cầu thu tiền: ${paymentInfo.paymentError}`
+            )
+          } else if (paymentInfo && paymentInfo.submittedAmount > 0) {
+            onNotify(
+              'success',
+              buildPaymentSubmittedToastTitle(paymentInfo.submittedAmount),
+              `${result.member.memberCode} — ${result.member.fullName}${pkgLabel ? ` · ${pkgLabel}` : ''}`
+            )
+            onPaymentSubmitted?.()
+          } else {
+            onNotify(
+              'success',
+              `Đã chuyển Trial sang ${result.member.memberCode} — ${result.member.fullName}`,
+              pkgLabel
+                ? `Gói ${pkgLabel} · ${result.memberCheckin.timeSlot}`
+                : result.memberCheckin.timeSlot
+            )
+          }
+          if (result.warningMessage) {
+            onNotify('info', 'Lưu ý dọn lịch Trial cũ', result.warningMessage)
+          }
+          setConvertTrialItem(null)
           triggerCheckinRefresh()
         }}
       />

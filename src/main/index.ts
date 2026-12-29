@@ -228,7 +228,7 @@ function createMainWindow(): void {
     autoHideMenuBar: process.platform !== 'darwin',
     title: 'HW Manager — Quản lý vận hành Happy Warriors',
     icon: windowIcon,
-    backgroundColor: '#060B14',
+    backgroundColor: '#F5F7FB',
     webPreferences: {
       preload: join(__dirname, '../preload/index.js'),
       contextIsolation: true,

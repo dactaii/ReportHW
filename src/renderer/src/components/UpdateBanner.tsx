@@ -57,25 +57,25 @@ export function UpdateBanner({
     const speed = formatDownloadSpeed(status.bytesPerSecond ?? 0)
 
     return (
-      <div className="shrink-0 border-b border-sky-500/30 bg-sky-950/80 px-5 py-2.5 text-xs text-sky-100">
+      <div className="shrink-0 border-b border-sky-200 bg-sky-50 px-5 py-2.5 text-xs text-sky-900">
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div className="flex min-w-0 items-center gap-2.5">
-            <Loader2 className="h-4 w-4 shrink-0 animate-spin text-sky-400" />
+            <Loader2 className="h-4 w-4 shrink-0 animate-spin text-[#2580F5]" />
             <span className="truncate font-semibold">
               Đang tải bản cập nhật <strong>v{availableVersion}</strong>…{' '}
-              <span className="font-mono text-sky-300 tabular-nums">{percent.toFixed(1)}%</span>
+              <span className="font-mono text-[#2580F5] tabular-nums">{percent.toFixed(1)}%</span>
             </span>
-            <span className="hidden font-mono text-[11px] text-sky-300/90 tabular-nums sm:inline">
+            <span className="hidden font-mono text-[11px] text-sky-700/90 tabular-nums sm:inline">
               ({transferred} / {total} · {speed})
             </span>
           </div>
-          <span className="text-[11px] text-sky-300/80">
+          <span className="text-[11px] text-sky-700/80">
             Bạn vẫn có thể tiếp tục làm việc trong khi tải.
           </span>
         </div>
-        <div className="mt-2 h-1.5 w-full overflow-hidden rounded-full bg-sky-900/90">
+        <div className="mt-2 h-1.5 w-full overflow-hidden rounded-full bg-sky-200/80">
           <div
-            className="h-full rounded-full bg-gradient-to-r from-sky-400 to-blue-500 transition-[width] duration-200"
+            className="h-full rounded-full bg-[#2580F5] transition-[width] duration-200"
             style={{ width: `${percent}%` }}
           />
         </div>
@@ -85,12 +85,12 @@ export function UpdateBanner({
 
   if (phase === 'downloaded') {
     return (
-      <div className="flex shrink-0 flex-wrap items-center justify-between gap-3 border-b border-emerald-500/35 bg-emerald-950/85 px-5 py-2.5 text-xs text-emerald-100">
+      <div className="flex shrink-0 flex-wrap items-center justify-between gap-3 border-b border-emerald-200 bg-emerald-50 px-5 py-2.5 text-xs text-emerald-900">
         <div className="flex min-w-0 items-center gap-2.5">
-          <CheckCircle2 className="h-4 w-4 shrink-0 text-emerald-400" />
+          <CheckCircle2 className="h-4 w-4 shrink-0 text-emerald-600" />
           <span>
             Đã tải xong phiên bản <strong>v{availableVersion}</strong> — sẵn sàng cài đặt!{' '}
-            <span className="text-emerald-200/80">
+            <span className="text-emerald-700/85">
               (Nếu chọn để sau, ứng dụng sẽ tự cài khi bạn thoát.)
             </span>
           </span>
@@ -99,7 +99,7 @@ export function UpdateBanner({
           <button
             type="button"
             onClick={onQuitAndInstall}
-            className="inline-flex items-center gap-1.5 rounded-lg bg-emerald-500 px-3 py-1.5 text-xs font-bold text-slate-950 transition-colors hover:bg-emerald-400"
+            className="inline-flex items-center gap-1.5 rounded-lg bg-emerald-600 px-3 py-1.5 text-xs font-bold text-white transition-colors hover:bg-emerald-700"
           >
             <RotateCw className="h-3.5 w-3.5" />
             Khởi động lại &amp; Cài đặt ngay
@@ -108,7 +108,7 @@ export function UpdateBanner({
             <button
               type="button"
               onClick={() => onDismiss(availableVersion)}
-              className="inline-flex items-center gap-1 rounded-lg border border-emerald-700/80 px-2.5 py-1.5 text-xs font-semibold text-emerald-200 transition-colors hover:bg-emerald-900/70"
+              className="inline-flex items-center gap-1 rounded-lg border border-emerald-200 bg-white px-2.5 py-1.5 text-xs font-semibold text-emerald-800 transition-colors hover:bg-emerald-100/70"
             >
               Để sau
             </button>
@@ -120,10 +120,10 @@ export function UpdateBanner({
 
   if (phase === 'unsupported-portable') {
     return (
-      <div className="shrink-0 border-b border-amber-500/35 bg-amber-950/80 px-5 py-2.5 text-xs text-amber-100">
+      <div className="shrink-0 border-b border-amber-200 bg-amber-50 px-5 py-2.5 text-xs text-amber-900">
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div className="flex min-w-0 items-center gap-2.5">
-            <AlertTriangle className="h-4 w-4 shrink-0 text-amber-400" />
+            <AlertTriangle className="h-4 w-4 shrink-0 text-amber-600" />
             <span>
               Có bản mới <strong>v{availableVersion}</strong> (hiện tại v{currentVersion}). Bạn
               đang chạy bản <strong>Portable</strong> nên chưa thể tự cài đè — hãy tải bản{' '}
@@ -144,7 +144,7 @@ export function UpdateBanner({
                 type="button"
                 onClick={() => onDismiss(availableVersion)}
                 title="Để sau"
-                className="rounded-lg p-1 text-amber-200/80 transition-colors hover:bg-amber-900/60 hover:text-amber-100"
+                className="rounded-lg p-1 text-amber-700 transition-colors hover:bg-amber-100 hover:text-amber-900"
               >
                 <X className="h-4 w-4" />
               </button>
@@ -156,19 +156,19 @@ export function UpdateBanner({
   }
 
   return (
-    <div className="shrink-0 border-b border-blue-500/35 bg-slate-900/95 px-5 py-2.5 text-xs text-slate-100">
+    <div className="shrink-0 border-b border-[#DCEBFF] bg-white px-5 py-2.5 text-xs text-[#0F172A]">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div className="flex min-w-0 items-center gap-2.5">
-          <Sparkles className="h-4 w-4 shrink-0 text-sky-400" />
+          <Sparkles className="h-4 w-4 shrink-0 text-[#2580F5]" />
           <span>
-            Có phiên bản mới <strong className="text-sky-300">v{availableVersion}</strong> (hiện
+            Có phiên bản mới <strong className="text-[#2580F5]">v{availableVersion}</strong> (hiện
             tại v{currentVersion}).
           </span>
           {releaseNotes && (
             <button
               type="button"
               onClick={() => setNotesExpanded((v) => !v)}
-              className="text-[11px] font-semibold text-sky-400 underline-offset-2 hover:underline"
+              className="text-[11px] font-semibold text-[#2580F5] underline-offset-2 hover:underline"
             >
               {notesExpanded ? 'Ẩn thay đổi' : 'Xem thay đổi'}
             </button>
@@ -179,7 +179,7 @@ export function UpdateBanner({
           <button
             type="button"
             onClick={onDownload}
-            className="inline-flex items-center gap-1.5 rounded-lg bg-[#0D6EFD] px-3 py-1.5 text-xs font-bold text-white transition-colors hover:bg-[#1677FF]"
+            className="inline-flex items-center gap-1.5 rounded-lg bg-[#2580F5] px-3 py-1.5 text-xs font-bold text-white transition-colors hover:bg-[#1A6EE8]"
           >
             <ArrowDownToLine className="h-3.5 w-3.5" />
             Tải &amp; Cập nhật
@@ -187,7 +187,7 @@ export function UpdateBanner({
           <button
             type="button"
             onClick={() => onOpenReleasePage(releaseUrl)}
-            className="inline-flex items-center gap-1 rounded-lg border border-slate-700 bg-slate-800 px-2.5 py-1.5 text-xs font-semibold text-slate-200 transition-colors hover:bg-slate-700"
+            className="inline-flex items-center gap-1 rounded-lg border border-[#E5EAF2] bg-white px-2.5 py-1.5 text-xs font-semibold text-[#334155] transition-colors hover:bg-[#F8FAFC]"
           >
             <ExternalLink className="h-3 w-3" />
             Xem chi tiết
@@ -196,7 +196,7 @@ export function UpdateBanner({
             <button
               type="button"
               onClick={() => onDismiss(availableVersion)}
-              className="rounded-lg border border-slate-700/80 px-2.5 py-1.5 text-xs font-semibold text-slate-300 transition-colors hover:bg-slate-800"
+              className="rounded-lg border border-[#E5EAF2] bg-white px-2.5 py-1.5 text-xs font-semibold text-[#64748B] transition-colors hover:bg-[#F8FAFC]"
             >
               Để sau
             </button>
@@ -205,7 +205,7 @@ export function UpdateBanner({
       </div>
 
       {notesExpanded && releaseNotes && (
-        <pre className="mt-2 max-h-28 overflow-y-auto whitespace-pre-wrap rounded-lg border border-slate-800 bg-slate-950/80 px-3 py-2 font-sans text-[11.5px] leading-relaxed text-slate-300">
+        <pre className="mt-2 max-h-28 overflow-y-auto whitespace-pre-wrap rounded-lg border border-[#ECEFF5] bg-[#F8FAFC] px-3 py-2 font-sans text-[11.5px] leading-relaxed text-[#334155]">
           {releaseNotes}
         </pre>
       )}

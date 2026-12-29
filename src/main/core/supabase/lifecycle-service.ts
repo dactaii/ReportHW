@@ -25,6 +25,7 @@ export interface RecordLifecycleEventInput {
   sourceAction: LifecycleSourceAction
   eventDate: string
   excludePackageId?: string | null
+  forcedFromStage?: LifecycleFromStage
 }
 
 function matchesIdentity(
@@ -68,6 +69,14 @@ export async function recordLifecycleEvent(
 
   try {
     let priorStages = new Set<LifecycleStage>()
+    if (
+      toStage !== 'trial' &&
+      (input.forcedFromStage === 'trial' ||
+        input.forcedFromStage === 'challenge' ||
+        input.forcedFromStage === 'official')
+    ) {
+      priorStages.add(input.forcedFromStage)
+    }
 
     if (toStage !== 'trial') {
       const [eventsRes, trialsRes, packagesRes] = await Promise.all([

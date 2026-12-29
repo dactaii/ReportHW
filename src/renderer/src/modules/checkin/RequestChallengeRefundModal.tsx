@@ -113,24 +113,24 @@ export function RequestChallengeRefundModal({
 
   return (
     <div
-      className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/75 p-4 backdrop-blur-sm"
+      className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/35 p-4 backdrop-blur-[2px]"
       role="dialog"
       aria-modal="true"
     >
-      <div className="w-full max-w-lg rounded-2xl border border-slate-700/80 bg-slate-900 text-slate-100 shadow-2xl">
-        <div className="flex items-start justify-between gap-3 border-b border-slate-800 px-5 py-4">
+      <div className="w-full max-w-lg rounded-2xl border border-[#ECEFF5] bg-white text-[#0F172A] shadow-[0_20px_50px_rgba(15,23,42,0.14)]">
+        <div className="flex items-start justify-between gap-3 border-b border-[#F1F5F9] px-5 py-4">
           <div className="flex items-start gap-3">
-            <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border border-emerald-700/60 bg-emerald-950/60 text-emerald-300">
+            <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border border-emerald-200 bg-emerald-50 text-emerald-600">
               <Banknote className="h-5 w-5" />
             </div>
             <div>
-              <h3 className="text-base font-bold text-slate-100">
+              <h3 className="text-base font-bold text-[#0F172A]">
                 Yêu cầu hoàn cọc Challenge
               </h3>
-              <p className="mt-0.5 text-xs text-slate-400">
-                <span className="font-semibold text-slate-200">{item.memberName}</span>
+              <p className="mt-0.5 text-xs text-[#64748B]">
+                <span className="font-semibold text-[#0F172A]">{item.memberName}</span>
                 {item.memberPhone ? ` · ${item.memberPhone}` : ''} ·{' '}
-                <span className="text-emerald-300">
+                <span className="font-semibold text-emerald-700">
                   {item.validSessions}/{item.targetSessions} buổi
                 </span>
               </p>
@@ -140,24 +140,24 @@ export function RequestChallengeRefundModal({
             type="button"
             disabled={busy}
             onClick={onClose}
-            className="rounded-lg p-1.5 text-slate-400 transition-colors hover:bg-slate-800 hover:text-slate-200 disabled:opacity-50"
+            className="rounded-lg p-1.5 text-[#94A3B8] transition-colors hover:bg-[#F5F7FB] hover:text-[#334155] disabled:opacity-50"
           >
             <X className="h-4 w-4" />
           </button>
         </div>
 
         <form onSubmit={handleSubmit} className="space-y-4 px-5 py-4">
-          <div className="rounded-xl border border-slate-800 bg-slate-950/70 px-3.5 py-2.5 text-xs text-slate-300">
+          <div className="rounded-xl border border-[#ECEFF5] bg-[#F8FAFC] px-3.5 py-2.5 text-xs text-[#475569]">
             <div className="flex flex-wrap items-center justify-between gap-2">
-              <span className="font-semibold text-slate-200">{item.packageType}</span>
-              <span className="text-slate-400">
+              <span className="font-semibold text-[#0F172A]">{item.packageType}</span>
+              <span className="text-[#64748B]">
                 {formatYmdToDmy(item.startDate)} →{' '}
                 {item.endDate ? formatYmdToDmy(item.endDate) : '14 ngày'}
               </span>
             </div>
-            <p className="mt-1 text-[11.5px] text-slate-400">
+            <p className="mt-1 text-[11.5px] text-[#64748B]">
               Yêu cầu sẽ được gửi sang{' '}
-              <span className="font-semibold text-amber-300">
+              <span className="font-semibold text-amber-700">
                 Doanh thu → Chờ xác nhận thu/chi tiền
               </span>{' '}
               để Admin duyệt chi và tự động tạo Phiếu chi trong Chi và thu.
@@ -166,7 +166,7 @@ export function RequestChallengeRefundModal({
 
           <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
             <div>
-              <label className="mb-1 block text-xs font-semibold text-slate-300">
+              <label className="mb-1 block text-xs font-semibold text-[#334155]">
                 Số tiền hoàn cọc (VNĐ)
               </label>
               <input
@@ -176,16 +176,16 @@ export function RequestChallengeRefundModal({
                 value={refundAmountText}
                 onChange={(e) => setRefundAmountText(e.target.value)}
                 disabled={busy}
-                className="w-full rounded-xl border border-slate-700 bg-slate-950 px-3 py-2 text-sm font-bold text-emerald-300 focus:border-emerald-500 focus:outline-none"
+                className="hw-input py-2 text-sm font-bold text-emerald-700"
                 required
               />
-              <p className="mt-1 text-[11px] text-slate-400">
-                Hiển thị: <span className="font-semibold text-slate-200">{formatRevenueVnd(numericAmount)}</span>
+              <p className="mt-1 text-[11px] text-[#64748B]">
+                Hiển thị: <span className="font-semibold text-[#0F172A]">{formatRevenueVnd(numericAmount)}</span>
               </p>
             </div>
 
             <div>
-              <label className="mb-1 block text-xs font-semibold text-slate-300">
+              <label className="mb-1 block text-xs font-semibold text-[#334155]">
                 Hình thức hoàn tiền
               </label>
               <div className="grid grid-cols-2 gap-1.5">
@@ -199,8 +199,8 @@ export function RequestChallengeRefundModal({
                       onClick={() => setPaymentMethod(opt.value as 'transfer' | 'cash')}
                       className={`rounded-xl border px-2.5 py-2 text-xs font-semibold transition-colors ${
                         selected
-                          ? 'border-emerald-500 bg-emerald-950/70 text-emerald-200'
-                          : 'border-slate-700 bg-slate-950 text-slate-300 hover:bg-slate-800'
+                          ? 'border-emerald-500 bg-emerald-50 text-emerald-700'
+                          : 'border-[#E4E9F2] bg-white text-[#475569] hover:bg-[#F8FAFC]'
                       }`}
                     >
                       {opt.label}
@@ -212,9 +212,9 @@ export function RequestChallengeRefundModal({
           </div>
 
           {paymentMethod === 'transfer' && (
-            <div className="space-y-2.5 rounded-xl border border-slate-800 bg-slate-950/60 p-3">
-              <div className="flex items-center gap-1.5 text-xs font-semibold text-slate-300">
-                <Building2 className="h-3.5 w-3.5 text-sky-400" />
+            <div className="space-y-2.5 rounded-xl border border-[#ECEFF5] bg-[#F8FAFC] p-3">
+              <div className="flex items-center gap-1.5 text-xs font-semibold text-[#334155]">
+                <Building2 className="h-3.5 w-3.5 text-[#2580F5]" />
                 <span>Thông tin tài khoản nhận hoàn cọc (tùy chọn)</span>
               </div>
               <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
@@ -224,7 +224,7 @@ export function RequestChallengeRefundModal({
                   onChange={(e) => setBankName(e.target.value)}
                   disabled={busy}
                   placeholder="Ngân hàng (VD: Vietcombank, MB...)"
-                  className="rounded-lg border border-slate-700 bg-slate-950 px-2.5 py-1.5 text-xs text-slate-100 placeholder-slate-500 focus:border-sky-500 focus:outline-none"
+                  className="hw-input py-1.5 text-xs"
                 />
                 <input
                   type="text"
@@ -232,7 +232,7 @@ export function RequestChallengeRefundModal({
                   onChange={(e) => setBankAccount(e.target.value)}
                   disabled={busy}
                   placeholder="Số tài khoản"
-                  className="rounded-lg border border-slate-700 bg-slate-950 px-2.5 py-1.5 font-mono text-xs text-slate-100 placeholder-slate-500 focus:border-sky-500 focus:outline-none"
+                  className="hw-input py-1.5 font-mono text-xs"
                 />
               </div>
               <input
@@ -241,14 +241,14 @@ export function RequestChallengeRefundModal({
                 onChange={(e) => setBankAccountHolder(e.target.value)}
                 disabled={busy}
                 placeholder="Tên chủ tài khoản (VD: NGUYEN VAN A)"
-                className="w-full rounded-lg border border-slate-700 bg-slate-950 px-2.5 py-1.5 text-xs uppercase text-slate-100 placeholder:normal-case placeholder-slate-500 focus:border-sky-500 focus:outline-none"
+                className="hw-input py-1.5 text-xs uppercase placeholder:normal-case"
               />
             </div>
           )}
 
           <div>
-            <label className="mb-1 block text-xs font-semibold text-slate-300">
-              Ghi chú <span className="font-normal text-slate-500">(tùy chọn)</span>
+            <label className="mb-1 block text-xs font-semibold text-[#334155]">
+              Ghi chú <span className="font-normal text-[#94A3B8]">(tùy chọn)</span>
             </label>
             <textarea
               rows={2}
@@ -256,29 +256,29 @@ export function RequestChallengeRefundModal({
               onChange={(e) => setNote(e.target.value)}
               disabled={busy}
               placeholder="VD: Khách đủ 7/7 buổi, chọn nhận lại 1.000.000đ..."
-              className="w-full resize-none rounded-xl border border-slate-700 bg-slate-950 px-3 py-2 text-xs text-slate-100 placeholder-slate-500 focus:border-emerald-500 focus:outline-none"
+              className="hw-input resize-none py-2 text-xs"
             />
           </div>
 
           {errorMessage && (
-            <div className="rounded-xl border border-rose-800/80 bg-rose-950/60 px-3 py-2 text-xs font-medium text-rose-300">
+            <div className="rounded-xl border border-rose-200 bg-rose-50 px-3 py-2 text-xs font-medium text-rose-700">
               {errorMessage}
             </div>
           )}
 
-          <div className="flex items-center justify-end gap-2 border-t border-slate-800 pt-3">
+          <div className="flex items-center justify-end gap-2 border-t border-[#F1F5F9] pt-3">
             <button
               type="button"
               disabled={busy}
               onClick={onClose}
-              className="rounded-xl border border-slate-700 bg-slate-800 px-3.5 py-2 text-xs font-semibold text-slate-200 transition-colors hover:bg-slate-700 disabled:opacity-50"
+              className="hw-btn-secondary px-3.5 py-2 text-xs font-semibold"
             >
               Hủy
             </button>
             <button
               type="submit"
               disabled={busy}
-              className="inline-flex items-center gap-1.5 rounded-xl bg-emerald-600 px-4 py-2 text-xs font-bold text-white transition-colors hover:bg-emerald-500 disabled:opacity-60"
+              className="inline-flex items-center gap-1.5 rounded-xl bg-emerald-600 px-4 py-2 text-xs font-bold text-white transition-colors hover:bg-emerald-700 disabled:opacity-60"
             >
               {busy ? (
                 <Loader2 className="h-3.5 w-3.5 animate-spin" />

@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useState } from 'react'
 import {
+  ArrowRightLeft,
   ChevronLeft,
   ChevronRight,
   Loader2,
@@ -13,6 +14,7 @@ import {
   FIXED_TIME_SLOTS,
   formatYmdToDmy,
   getMondayOfWeek,
+  getPackageCategory,
   getVnTodayDateString,
   QUICK_CHECKIN_STATUSES,
   TRIAL_CHECKIN_STATUSES,
@@ -20,7 +22,12 @@ import {
   type TimeSlot,
   type TrialCheckinStatus
 } from '@shared/checkin-constants'
-import type { CoachRecord, WeeklyScheduleData, WeeklyScheduleItem } from '@shared/types'
+import type {
+  CoachRecord,
+  TrialConversionSource,
+  WeeklyScheduleData,
+  WeeklyScheduleItem
+} from '@shared/types'
 import { ConfirmActionModal } from '@renderer/components/ConfirmActionModal'
 
 function getStatusDotClass(status: string): string {
@@ -30,15 +37,28 @@ function getStatusDotClass(status: string): string {
   return 'bg-rose-500'
 }
 
+function getSchedulePkgBadgeClass(packageType?: string | null): string {
+  const cat = getPackageCategory(packageType)
+  if (cat === 'challenge') {
+    return 'bg-emerald-100 text-emerald-800 dark:bg-emerald-950/70 dark:text-emerald-300'
+  }
+  if (cat === 'time') {
+    return 'bg-sky-100 text-sky-800 dark:bg-sky-950/70 dark:text-sky-300'
+  }
+  return 'bg-blue-100 text-blue-800 dark:bg-blue-950/70 dark:text-blue-300'
+}
+
 export function WeeklyScheduleTab({
   coaches,
   refreshTrigger,
   onQuickAddForSlot,
+  onConvertTrial,
   onNotify
 }: {
   coaches: CoachRecord[]
   refreshTrigger: number
   onQuickAddForSlot: (date: string, slot: TimeSlot) => void
+  onConvertTrial?: (trial: TrialConversionSource) => void
   onNotify: (type: 'success' | 'error' | 'info', title: string, desc?: string) => void
 }): JSX.Element {
   const [weekStart, setWeekStart] = useState(() => getMondayOfWeek(getVnTodayDateString()))
@@ -305,10 +325,10 @@ export function WeeklyScheduleTab({
                                 type="button"
                                 onClick={() => openEditModal(item)}
                                 title={`${item.displayName}${item.phone ? ` (${item.phone})` : ''} · ${item.coachName} · ${item.status}${item.notes ? ` · ${item.notes}` : ''}`}
-                                className={`flex w-full flex-col rounded-lg border px-2 py-1 text-left transition-all hover:shadow-sm ${
+                                className={`flex w-full flex-col rounded-xl border px-2 py-1.5 text-left transition-all hover:shadow-sm ${
                                   isTrial
-                                    ? 'border-amber-200 bg-amber-50/90 text-amber-950 hover:border-amber-300 dark:border-amber-900/60 dark:bg-amber-950/40 dark:text-amber-100'
-                                    : 'border-blue-200/80 bg-blue-50/75 text-slate-900 hover:border-blue-300 dark:border-sky-900/60 dark:bg-sky-950/35 dark:text-slate-100'
+                                    ? 'border-amber-200/90 bg-amber-50/85 text-amber-950 hover:border-amber-300'
+                                    : 'border-sky-200/80 bg-[#F0F7FF] text-[#0F172A] hover:border-sky-300'
                                 }`}
                               >
                                 <div className="flex items-center gap-1">
@@ -323,8 +343,15 @@ export function WeeklyScheduleTab({
                                   <span className="truncate">{item.coachName}</span>
                                   <span className="flex shrink-0 items-center gap-1">
                                     {item.isExtraSession && (
-                                      <span className="rounded bg-amber-950/80 px-1 font-bold text-amber-300 border border-amber-700/60">
+                                      <span className="rounded border border-amber-200 bg-amber-50 px-1 font-bold text-amber-800">
                                         Buổi dư
+                                      </span>
+                                    )}
+                                    {!isTrial && item.packageType && (
+                                      <span
+                                        className={`max-w-[78px] truncate rounded px-1 font-bold ${getSchedulePkgBadgeClass(item.packageType)}`}
+                                      >
+                                        {item.packageType}
                                       </span>
                                     )}
                                     {isTrial && (
@@ -443,6 +470,42 @@ export function WeeklyScheduleTab({
                   className="hw-input text-xs"
                 />
               </div>
+
+              {editingItem.kind === 'trial' && onConvertTrial && (
+                <div className="rounded-xl border border-amber-300/80 bg-amber-50/90 p-3 dark:border-amber-700/70 dark:bg-amber-950/35">
+                  <p className="text-[12px] font-semibold text-amber-900 dark:text-amber-200">
+                    Khách chốt gói ngay trong ngày?
+                  </p>
+                  <p className="mt-0.5 text-[11.5px] text-amber-800/90 dark:text-amber-300/85">
+                    Chuyển trực tiếp lịch Trial này thành hội viên &amp; gói tập (Challenge / gói
+                    chính thức), giữ nguyên ngày &amp; khung giờ và gửi phiếu thu sang Doanh thu.
+                  </p>
+                  <button
+                    type="button"
+                    disabled={savingEdit}
+                    onClick={() => {
+                      const trialSource: TrialConversionSource = {
+                        id: editingItem.id,
+                        trialCode: editingItem.code,
+                        customerName: editingItem.displayName,
+                        phone: editingItem.phone,
+                        checkinDate: editingItem.checkinDate,
+                        timeSlot: editingItem.timeSlot,
+                        arrivalTime: editingItem.arrivalTime,
+                        coachName: editCoach || editingItem.coachName,
+                        status: editStatus || editingItem.status,
+                        notes: editNotes
+                      }
+                      setEditingItem(null)
+                      onConvertTrial(trialSource)
+                    }}
+                    className="mt-2.5 flex w-full items-center justify-center gap-1.5 rounded-lg bg-amber-500 px-3 py-2 text-xs font-bold text-slate-950 transition-colors hover:bg-amber-400 disabled:opacity-60"
+                  >
+                    <ArrowRightLeft className="h-3.5 w-3.5" />
+                    <span>Chuyển sang Gói tập / Thử thách</span>
+                  </button>
+                </div>
+              )}
             </div>
 
             <div className="mt-5 flex items-center justify-between border-t border-[#EEF2F7] pt-3 dark:border-slate-800">

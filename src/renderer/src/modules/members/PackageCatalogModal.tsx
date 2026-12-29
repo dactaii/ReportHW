@@ -39,34 +39,34 @@ const ACTION_BADGE_MAP: Record<
 > = {
   create: {
     label: 'Tạo gói mới',
-    className: 'bg-emerald-950/70 text-emerald-300 ring-1 ring-emerald-700/50'
+    className: 'bg-emerald-50 text-emerald-700 ring-1 ring-emerald-200'
   },
   update_price: {
     label: 'Điều chỉnh giá',
-    className: 'bg-sky-950/70 text-sky-300 ring-1 ring-sky-700/50'
+    className: 'bg-sky-50 text-[#2580F5] ring-1 ring-sky-200'
   },
   update_info: {
     label: 'Cập nhật thông tin',
-    className: 'bg-indigo-950/70 text-indigo-300 ring-1 ring-indigo-700/50'
+    className: 'bg-indigo-50 text-indigo-700 ring-1 ring-indigo-200'
   },
   archive: {
     label: 'Ẩn gói (Ngừng bán)',
-    className: 'bg-amber-950/70 text-amber-300 ring-1 ring-amber-700/50'
+    className: 'bg-amber-50 text-amber-700 ring-1 ring-amber-200'
   },
   restore: {
     label: 'Mở bán lại',
-    className: 'bg-teal-950/70 text-teal-300 ring-1 ring-teal-700/50'
+    className: 'bg-teal-50 text-teal-700 ring-1 ring-teal-200'
   }
 }
 
 function getCategoryBadgeClass(category: PackageCatalogCategory): string {
   switch (category) {
     case 'trial':
-      return 'bg-cyan-950/70 text-cyan-300 ring-1 ring-cyan-700/50'
+      return 'bg-cyan-50 text-cyan-700 ring-1 ring-cyan-200'
     case 'challenge':
-      return 'bg-amber-950/70 text-amber-300 ring-1 ring-amber-700/50'
+      return 'bg-amber-50 text-amber-700 ring-1 ring-amber-200'
     case 'official':
-      return 'bg-blue-950/70 text-blue-300 ring-1 ring-blue-700/50'
+      return 'bg-[#EFF6FF] text-[#2580F5] ring-1 ring-[#DCEBFF]'
   }
 }
 
@@ -391,25 +391,25 @@ export function PackageCatalogModal({
 
   return (
     <div
-      className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/75 p-4 backdrop-blur-[2px]"
+      className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/35 p-4 backdrop-blur-[2px]"
       onMouseDown={(e) => {
         if (e.target === e.currentTarget && !creating && !savingEdit && !toggling) {
           onClose()
         }
       }}
     >
-      <div className="flex max-h-[90vh] w-full max-w-4xl flex-col overflow-hidden rounded-2xl border border-slate-700/80 bg-[#0F172A] shadow-2xl">
+      <div className="flex max-h-[90vh] w-full max-w-4xl flex-col overflow-hidden rounded-2xl border border-[#ECEFF5] bg-white shadow-[0_24px_60px_rgba(15,23,42,0.16)]">
         {/* Header */}
-        <div className="flex items-start justify-between gap-3 border-b border-slate-800 px-5 py-4">
+        <div className="flex items-start justify-between gap-3 border-b border-[#F1F5F9] px-5 py-4">
           <div className="flex items-start gap-2.5">
-            <div className="mt-0.5 flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-sky-950/80 text-sky-400 ring-1 ring-sky-700/50">
+            <div className="mt-0.5 flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-[#EFF6FF] text-[#2580F5] ring-1 ring-[#DCEBFF]">
               <Tag className="h-4.5 w-4.5" />
             </div>
             <div>
-              <h2 className="text-base font-bold text-slate-100">
+              <h2 className="text-base font-bold text-[#0F172A]">
                 Quản lý Bảng giá &amp; Danh mục Gói tập (Admin)
               </h2>
-              <p className="mt-0.5 text-xs text-slate-400">
+              <p className="mt-0.5 text-xs text-[#64748B]">
                 Đồng bộ trực tiếp qua Realtime cho Đăng ký, Gia hạn, Check-in nhanh và Doanh thu
               </p>
             </div>
@@ -418,15 +418,15 @@ export function PackageCatalogModal({
             type="button"
             onClick={onClose}
             aria-label="Đóng quản lý gói tập"
-            className="rounded-lg p-1.5 text-slate-400 transition-colors hover:bg-slate-800 hover:text-slate-100"
+            className="rounded-lg p-1.5 text-[#94A3B8] transition-colors hover:bg-[#F5F7FB] hover:text-[#334155]"
           >
             <X className="h-4 w-4" />
           </button>
         </div>
 
         {/* Snapshot Safety Callout Banner */}
-        <div className="mx-5 mt-3.5 flex items-start gap-2.5 rounded-xl border border-sky-700/50 bg-sky-950/35 px-3.5 py-2.5 text-xs text-sky-200">
-          <ShieldCheck className="mt-0.5 h-4 w-4 shrink-0 text-sky-400" />
+        <div className="mx-5 mt-3.5 flex items-start gap-2.5 rounded-xl border border-[#DCEBFF] bg-[#F0F6FF] px-3.5 py-2.5 text-xs text-[#1E40AF]">
+          <ShieldCheck className="mt-0.5 h-4 w-4 shrink-0 text-[#2580F5]" />
           <span>
             Thay đổi giá hoặc ẩn gói chỉ áp dụng cho đăng ký/gia hạn mới từ thời điểm này. Toàn bộ
             học viên hiện tại và báo cáo doanh thu cũ giữ nguyên không bị ảnh hưởng.
@@ -434,15 +434,15 @@ export function PackageCatalogModal({
         </div>
 
         {/* Sub-tabs & Action bar */}
-        <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-800 px-5 py-3">
+        <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[#F1F5F9] px-5 py-3">
           <div className="flex items-center gap-1.5">
             <button
               type="button"
               onClick={() => setSubTab('catalog')}
               className={`inline-flex items-center gap-1.5 rounded-xl px-3 py-1.5 text-xs font-bold transition-colors ${
                 subTab === 'catalog'
-                  ? 'bg-sky-950/80 text-sky-300 ring-1 ring-sky-600/60'
-                  : 'text-slate-400 hover:bg-slate-800 hover:text-slate-200'
+                  ? 'bg-[#F0F6FF] text-[#2580F5] ring-1 ring-[#DCEBFF]'
+                  : 'text-[#64748B] hover:bg-[#F5F7FB] hover:text-[#0F172A]'
               }`}
             >
               <Tag className="h-3.5 w-3.5" />
@@ -453,8 +453,8 @@ export function PackageCatalogModal({
               onClick={() => setSubTab('history')}
               className={`inline-flex items-center gap-1.5 rounded-xl px-3 py-1.5 text-xs font-bold transition-colors ${
                 subTab === 'history'
-                  ? 'bg-sky-950/80 text-sky-300 ring-1 ring-sky-600/60'
-                  : 'text-slate-400 hover:bg-slate-800 hover:text-slate-200'
+                  ? 'bg-[#F0F6FF] text-[#2580F5] ring-1 ring-[#DCEBFF]'
+                  : 'text-[#64748B] hover:bg-[#F5F7FB] hover:text-[#0F172A]'
               }`}
             >
               <History className="h-3.5 w-3.5" />
@@ -464,12 +464,12 @@ export function PackageCatalogModal({
 
           {subTab === 'catalog' && (
             <div className="flex items-center gap-2.5">
-              <label className="inline-flex cursor-pointer items-center gap-1.5 text-xs text-slate-300">
+              <label className="inline-flex cursor-pointer items-center gap-1.5 text-xs text-[#475569]">
                 <input
                   type="checkbox"
                   checked={showArchived}
                   onChange={(e) => setShowArchived(e.target.checked)}
-                  className="h-3.5 w-3.5 rounded border-slate-600 bg-slate-800 text-sky-500"
+                  className="h-3.5 w-3.5 rounded border-slate-300 bg-white text-[#2580F5]"
                 />
                 <span>Hiện cả gói đã ẩn</span>
               </label>
@@ -492,8 +492,8 @@ export function PackageCatalogModal({
         {/* Body */}
         <div className="flex-1 overflow-y-auto px-5 py-4">
           {loading ? (
-            <div className="flex items-center justify-center py-12 text-xs text-slate-400">
-              <Loader2 className="mr-2 h-4 w-4 animate-spin text-sky-400" />
+            <div className="flex items-center justify-center py-12 text-xs text-[#64748B]">
+              <Loader2 className="mr-2 h-4 w-4 animate-spin text-[#2580F5]" />
               Đang tải bảng giá &amp; lịch sử điều chỉnh...
             </div>
           ) : subTab === 'catalog' ? (
@@ -502,30 +502,30 @@ export function PackageCatalogModal({
               {createOpen && (
                 <form
                   onSubmit={(e) => void handleCreateSubmit(e)}
-                  className="rounded-xl border border-sky-700/60 bg-slate-900/90 p-4"
+                  className="rounded-xl border border-[#DCEBFF] bg-[#F8FAFC] p-4"
                 >
                   <div className="mb-3 flex items-center justify-between">
-                    <h3 className="text-xs font-bold uppercase tracking-wider text-sky-300">
+                    <h3 className="text-xs font-bold uppercase tracking-wider text-[#2580F5]">
                       Thêm gói tập / chiến dịch mới
                     </h3>
                     <button
                       type="button"
                       onClick={() => setCreateOpen(false)}
-                      className="text-xs text-slate-400 hover:text-slate-200"
+                      className="text-xs text-[#64748B] hover:text-[#0F172A]"
                     >
                       Thu gọn
                     </button>
                   </div>
 
                   {createError && (
-                    <div className="mb-3 rounded-lg border border-rose-700/60 bg-rose-950/50 px-3 py-2 text-xs text-rose-200">
+                    <div className="mb-3 rounded-lg border border-rose-200 bg-rose-50 px-3 py-2 text-xs text-rose-700">
                       {createError}
                     </div>
                   )}
 
                   <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
                     <div>
-                      <label className="mb-1 block text-[11.5px] font-semibold text-slate-300">
+                      <label className="mb-1 block text-[11.5px] font-semibold text-[#334155]">
                         Tên gói tập (*)
                       </label>
                       <input
@@ -537,7 +537,7 @@ export function PackageCatalogModal({
                       />
                     </div>
                     <div>
-                      <label className="mb-1 block text-[11.5px] font-semibold text-slate-300">
+                      <label className="mb-1 block text-[11.5px] font-semibold text-[#334155]">
                         Phân nhóm Phễu (*)
                       </label>
                       <select
@@ -560,7 +560,7 @@ export function PackageCatalogModal({
                       </select>
                     </div>
                     <div>
-                      <label className="mb-1 block text-[11.5px] font-semibold text-slate-300">
+                      <label className="mb-1 block text-[11.5px] font-semibold text-[#334155]">
                         Giá niêm yết (VND)
                       </label>
                       <input
@@ -571,7 +571,7 @@ export function PackageCatalogModal({
                         onChange={(e) => setNewPrice(e.target.value)}
                         className="hw-input text-xs tabular-nums"
                       />
-                      <span className="mt-0.5 block text-[11px] font-semibold text-sky-400">
+                      <span className="mt-0.5 block text-[11px] font-semibold text-[#2580F5]">
                         {formatRevenueVnd(Math.max(0, Math.round(Number(newPrice) || 0)))}
                       </span>
                     </div>
@@ -579,7 +579,7 @@ export function PackageCatalogModal({
 
                   <div className="mt-3 grid grid-cols-1 gap-3 sm:grid-cols-3">
                     <div>
-                      <label className="mb-1 block text-[11.5px] font-semibold text-slate-300">
+                      <label className="mb-1 block text-[11.5px] font-semibold text-[#334155]">
                         Số buổi tập
                       </label>
                       <div className="flex items-center gap-2">
@@ -593,19 +593,19 @@ export function PackageCatalogModal({
                           placeholder={newUnlimited ? 'Không giới hạn' : 'Ví dụ: 24'}
                           className="hw-input text-xs tabular-nums disabled:opacity-50"
                         />
-                        <label className="inline-flex shrink-0 cursor-pointer items-center gap-1 text-[11px] text-slate-300">
+                        <label className="inline-flex shrink-0 cursor-pointer items-center gap-1 text-[11px] text-[#475569]">
                           <input
                             type="checkbox"
                             checked={newUnlimited}
                             onChange={(e) => setNewUnlimited(e.target.checked)}
-                            className="h-3.5 w-3.5 rounded border-slate-600 bg-slate-800 text-sky-500"
+                            className="h-3.5 w-3.5 rounded border-slate-300 bg-white text-[#2580F5]"
                           />
                           Không GH
                         </label>
                       </div>
                     </div>
                     <div>
-                      <label className="mb-1 block text-[11.5px] font-semibold text-slate-300">
+                      <label className="mb-1 block text-[11.5px] font-semibold text-[#334155]">
                         Thời hạn mặc định (ngày)
                       </label>
                       <input
@@ -619,7 +619,7 @@ export function PackageCatalogModal({
                       />
                     </div>
                     <div>
-                      <label className="mb-1 block text-[11.5px] font-semibold text-slate-300">
+                      <label className="mb-1 block text-[11.5px] font-semibold text-[#334155]">
                         Ghi chú chiến dịch (tuỳ chọn)
                       </label>
                       <input
@@ -667,7 +667,7 @@ export function PackageCatalogModal({
 
               {/* Package Catalog List grouped by category */}
               {groupedItems.every((g) => g.rows.length === 0) ? (
-                <div className="rounded-xl border border-dashed border-slate-700 py-10 text-center text-xs text-slate-400">
+                <div className="rounded-xl border border-dashed border-[#CBD5E1] bg-[#F8FAFC] py-10 text-center text-xs text-[#64748B]">
                   Chưa có gói tập nào trong danh mục.
                 </div>
               ) : (
@@ -681,7 +681,7 @@ export function PackageCatalogModal({
                           >
                             {group.title}
                           </span>
-                          <span className="text-[11px] text-slate-500">
+                          <span className="text-[11px] text-[#94A3B8]">
                             {group.rows.length} gói
                           </span>
                         </div>
@@ -702,14 +702,14 @@ export function PackageCatalogModal({
                                 key={item.id}
                                 className={`rounded-xl border p-3.5 transition-colors ${
                                   item.isActive
-                                    ? 'border-slate-800 bg-slate-900/75'
-                                    : 'border-slate-800/60 bg-slate-950/60 opacity-75'
+                                    ? 'border-[#ECEFF5] bg-white hover:border-[#DCEBFF]'
+                                    : 'border-[#E5EAF2] bg-[#F8FAFC] opacity-80'
                                 }`}
                               >
                                 {isEditing ? (
                                   <div className="space-y-3">
                                     <div className="flex items-center justify-between">
-                                      <span className="text-xs font-bold text-sky-300">
+                                      <span className="text-xs font-bold text-[#2580F5]">
                                         Đang chỉnh sửa: {item.packageType}
                                       </span>
                                       <button
@@ -718,21 +718,21 @@ export function PackageCatalogModal({
                                           setEditingId(null)
                                           setEditError(null)
                                         }}
-                                        className="text-xs text-slate-400 hover:text-slate-200"
+                                        className="text-xs text-[#64748B] hover:text-[#0F172A]"
                                       >
                                         Hủy sửa
                                       </button>
                                     </div>
 
                                     {editError && (
-                                      <div className="rounded-lg border border-rose-700/60 bg-rose-950/50 px-3 py-2 text-xs text-rose-200">
+                                      <div className="rounded-lg border border-rose-200 bg-rose-50 px-3 py-2 text-xs text-rose-700">
                                         {editError}
                                       </div>
                                     )}
 
                                     <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-3">
                                       <div>
-                                        <label className="mb-1 block text-[11px] font-semibold text-slate-400">
+                                        <label className="mb-1 block text-[11px] font-semibold text-[#475569]">
                                           Tên gói (*)
                                         </label>
                                         <input
@@ -743,7 +743,7 @@ export function PackageCatalogModal({
                                         />
                                       </div>
                                       <div>
-                                        <label className="mb-1 block text-[11px] font-semibold text-slate-400">
+                                        <label className="mb-1 block text-[11px] font-semibold text-[#475569]">
                                           Phân nhóm Phễu
                                         </label>
                                         <select
@@ -759,7 +759,7 @@ export function PackageCatalogModal({
                                         </select>
                                       </div>
                                       <div>
-                                        <label className="mb-1 block text-[11px] font-semibold text-slate-400">
+                                        <label className="mb-1 block text-[11px] font-semibold text-[#475569]">
                                           Giá niêm yết (VND)
                                         </label>
                                         <input
@@ -770,7 +770,7 @@ export function PackageCatalogModal({
                                           onChange={(e) => setEditPrice(e.target.value)}
                                           className="hw-input text-xs tabular-nums"
                                         />
-                                        <span className="mt-0.5 block text-[11px] font-semibold text-sky-400">
+                                        <span className="mt-0.5 block text-[11px] font-semibold text-[#2580F5]">
                                           {formatRevenueVnd(
                                             Math.max(0, Math.round(Number(editPrice) || 0))
                                           )}
@@ -780,7 +780,7 @@ export function PackageCatalogModal({
 
                                     <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-3">
                                       <div>
-                                        <label className="mb-1 block text-[11px] font-semibold text-slate-400">
+                                        <label className="mb-1 block text-[11px] font-semibold text-[#475569]">
                                           Số buổi
                                         </label>
                                         <div className="flex items-center gap-2">
@@ -794,19 +794,19 @@ export function PackageCatalogModal({
                                             placeholder={editUnlimited ? 'Không giới hạn' : 'VD: 12'}
                                             className="hw-input text-xs tabular-nums disabled:opacity-50"
                                           />
-                                          <label className="inline-flex shrink-0 cursor-pointer items-center gap-1 text-[11px] text-slate-300">
+                                          <label className="inline-flex shrink-0 cursor-pointer items-center gap-1 text-[11px] text-[#475569]">
                                             <input
                                               type="checkbox"
                                               checked={editUnlimited}
                                               onChange={(e) => setEditUnlimited(e.target.checked)}
-                                              className="h-3.5 w-3.5 rounded border-slate-600 bg-slate-800 text-sky-500"
+                                              className="h-3.5 w-3.5 rounded border-slate-300 bg-white text-[#2580F5]"
                                             />
                                             Không GH
                                           </label>
                                         </div>
                                       </div>
                                       <div>
-                                        <label className="mb-1 block text-[11px] font-semibold text-slate-400">
+                                        <label className="mb-1 block text-[11px] font-semibold text-[#475569]">
                                           Thời hạn mặc định (ngày)
                                         </label>
                                         <input
@@ -820,7 +820,7 @@ export function PackageCatalogModal({
                                         />
                                       </div>
                                       <div>
-                                        <label className="mb-1 block text-[11px] font-semibold text-slate-400">
+                                        <label className="mb-1 block text-[11px] font-semibold text-[#475569]">
                                           Ghi chú gói
                                         </label>
                                         <input
@@ -872,7 +872,7 @@ export function PackageCatalogModal({
                                   <div className="flex flex-wrap items-center justify-between gap-3">
                                     <div className="min-w-0 flex-1">
                                       <div className="flex flex-wrap items-center gap-2">
-                                        <span className="text-sm font-bold text-slate-100">
+                                        <span className="text-sm font-bold text-[#0F172A]">
                                           {item.packageType}
                                         </span>
                                         <span
@@ -883,17 +883,17 @@ export function PackageCatalogModal({
                                         <span
                                           className={`rounded-full px-2 py-0.5 text-[10.5px] font-bold ${
                                             item.isActive
-                                              ? 'bg-emerald-950/70 text-emerald-300 ring-1 ring-emerald-700/50'
-                                              : 'bg-slate-800 text-slate-400 ring-1 ring-slate-700'
+                                              ? 'bg-emerald-50 text-emerald-700 ring-1 ring-emerald-200'
+                                              : 'bg-[#F1F5F9] text-[#64748B] ring-1 ring-[#E5EAF2]'
                                           }`}
                                         >
                                           {item.isActive ? 'Đang bán' : 'Đã ẩn'}
                                         </span>
                                       </div>
-                                      <div className="mt-1 flex flex-wrap items-center gap-x-3 gap-y-1 text-[11.5px] text-slate-400">
+                                      <div className="mt-1 flex flex-wrap items-center gap-x-3 gap-y-1 text-[11.5px] text-[#64748B]">
                                         <span>
                                           Số buổi:{' '}
-                                          <strong className="text-slate-200">
+                                          <strong className="text-[#0F172A]">
                                             {unlimited
                                               ? 'Không giới hạn'
                                               : item.totalSessions !== null
@@ -903,14 +903,14 @@ export function PackageCatalogModal({
                                         </span>
                                         <span>
                                           Thời hạn:{' '}
-                                          <strong className="text-slate-200">
+                                          <strong className="text-[#0F172A]">
                                             {item.defaultDurationDays !== null
                                               ? `${item.defaultDurationDays} ngày`
                                               : 'Linh hoạt'}
                                           </strong>
                                         </span>
                                         {item.notes && (
-                                          <span className="inline-flex items-center gap-1 text-sky-300/90">
+                                          <span className="inline-flex items-center gap-1 text-[#2580F5]">
                                             <Info className="h-3 w-3 shrink-0" />
                                             {item.notes}
                                           </span>
@@ -920,10 +920,10 @@ export function PackageCatalogModal({
 
                                     <div className="flex items-center gap-3">
                                       <div className="text-right">
-                                        <div className="text-[10.5px] uppercase tracking-wider text-slate-500">
+                                        <div className="text-[10.5px] uppercase tracking-wider text-[#94A3B8]">
                                           Giá niêm yết
                                         </div>
-                                        <div className="text-sm font-extrabold tabular-nums text-sky-300">
+                                        <div className="text-sm font-extrabold tabular-nums text-[#2580F5]">
                                           {formatRevenueVnd(item.listedPrice)}
                                         </div>
                                       </div>
@@ -934,7 +934,7 @@ export function PackageCatalogModal({
                                           onClick={() => startEditRow(item)}
                                           className="hw-btn-secondary px-2.5 py-1.5 text-xs"
                                         >
-                                          <Pencil className="h-3 w-3 text-sky-400" />
+                                          <Pencil className="h-3 w-3 text-[#2580F5]" />
                                           <span>Sửa giá</span>
                                         </button>
 
@@ -943,8 +943,8 @@ export function PackageCatalogModal({
                                           onClick={() => setToggleTarget(item)}
                                           className={`inline-flex items-center gap-1 rounded-xl border px-2.5 py-1.5 text-xs font-semibold transition-colors ${
                                             item.isActive
-                                              ? 'border-amber-700/60 bg-amber-950/30 text-amber-300 hover:bg-amber-950/60'
-                                              : 'border-emerald-700/60 bg-emerald-950/30 text-emerald-300 hover:bg-emerald-950/60'
+                                              ? 'border-amber-200 bg-amber-50 text-amber-700 hover:bg-amber-100'
+                                              : 'border-emerald-200 bg-emerald-50 text-emerald-700 hover:bg-emerald-100'
                                           }`}
                                         >
                                           {item.isActive ? (
@@ -973,14 +973,14 @@ export function PackageCatalogModal({
               )}
             </div>
           ) : history.length === 0 ? (
-            <div className="rounded-xl border border-dashed border-slate-700 py-12 text-center text-xs text-slate-400">
+            <div className="rounded-xl border border-dashed border-[#CBD5E1] bg-[#F8FAFC] py-12 text-center text-xs text-[#64748B]">
               Chưa có lịch sử điều chỉnh giá nào được ghi nhận.
             </div>
           ) : (
-            <div className="overflow-x-auto rounded-xl border border-slate-800">
+            <div className="overflow-x-auto rounded-xl border border-[#ECEFF5]">
               <table className="w-full border-collapse text-left text-xs">
-                <thead className="bg-slate-900/90 text-[11px] font-bold uppercase tracking-wider text-slate-400">
-                  <tr className="border-b border-slate-800">
+                <thead className="bg-[#F8FAFC] text-[11px] font-bold uppercase tracking-wider text-[#64748B]">
+                  <tr className="border-b border-[#ECEFF5]">
                     <th className="px-3 py-2.5">Thời gian</th>
                     <th className="px-3 py-2.5">Gói tập</th>
                     <th className="px-3 py-2.5">Thao tác</th>
@@ -989,22 +989,22 @@ export function PackageCatalogModal({
                     <th className="px-3 py-2.5">Người thực hiện</th>
                   </tr>
                 </thead>
-                <tbody className="divide-y divide-slate-800/70">
+                <tbody className="divide-y divide-[#F1F5F9]">
                   {history.map((h) => {
                     const badge = ACTION_BADGE_MAP[h.action] ?? {
                       label: h.action,
-                      className: 'bg-slate-800 text-slate-300'
+                      className: 'bg-[#F1F5F9] text-[#475569]'
                     }
                     const hasPriceChange =
                       h.oldPrice !== null &&
                       h.newPrice !== null &&
                       h.oldPrice !== h.newPrice
                     return (
-                      <tr key={h.id} className="hover:bg-slate-900/50">
-                        <td className="whitespace-nowrap px-3 py-2.5 tabular-nums text-slate-400">
+                      <tr key={h.id} className="hover:bg-[#F8FAFC]">
+                        <td className="whitespace-nowrap px-3 py-2.5 tabular-nums text-[#64748B]">
                           {formatHistoryTimestamp(h.changedAt)}
                         </td>
-                        <td className="px-3 py-2.5 font-semibold text-slate-100">
+                        <td className="px-3 py-2.5 font-semibold text-[#0F172A]">
                           {h.packageName}
                         </td>
                         <td className="whitespace-nowrap px-3 py-2.5">
@@ -1017,24 +1017,24 @@ export function PackageCatalogModal({
                         <td className="whitespace-nowrap px-3 py-2.5 tabular-nums">
                           {hasPriceChange ? (
                             <span>
-                              <span className="text-slate-400 line-through">
+                              <span className="text-[#94A3B8] line-through">
                                 {formatRevenueVnd(h.oldPrice!)}
                               </span>{' '}
-                              <span className="text-slate-500">→</span>{' '}
-                              <span className="font-bold text-sky-300">
+                              <span className="text-[#94A3B8]">→</span>{' '}
+                              <span className="font-bold text-[#2580F5]">
                                 {formatRevenueVnd(h.newPrice!)}
                               </span>
                             </span>
                           ) : h.newPrice !== null ? (
-                            <span className="font-semibold text-slate-200">
+                            <span className="font-semibold text-[#0F172A]">
                               {formatRevenueVnd(h.newPrice)}
                             </span>
                           ) : (
-                            <span className="text-slate-500">—</span>
+                            <span className="text-[#94A3B8]">—</span>
                           )}
                         </td>
-                        <td className="px-3 py-2.5 text-slate-300">{h.reason || '—'}</td>
-                        <td className="whitespace-nowrap px-3 py-2.5 text-slate-300">
+                        <td className="px-3 py-2.5 text-[#475569]">{h.reason || '—'}</td>
+                        <td className="whitespace-nowrap px-3 py-2.5 text-[#475569]">
                           {h.changedByName || 'Admin'}
                         </td>
                       </tr>
@@ -1047,8 +1047,8 @@ export function PackageCatalogModal({
         </div>
 
         {/* Footer */}
-        <div className="flex items-center justify-between border-t border-slate-800 bg-slate-900/60 px-5 py-3">
-          <span className="text-[11px] text-slate-400">
+        <div className="flex items-center justify-between border-t border-[#F1F5F9] bg-[#F8FAFC] px-5 py-3">
+          <span className="text-[11px] text-[#64748B]">
             Không hỗ trợ xóa cứng gói tập để bảo toàn toàn vẹn lịch sử hội viên và doanh thu.
           </span>
           <button type="button" onClick={onClose} className="hw-btn-secondary px-3.5 py-1.5 text-xs">

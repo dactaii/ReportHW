@@ -108,8 +108,8 @@ export function RejectPaymentModal({
                   onClick={() => setReason(preset)}
                   className={`rounded-lg border px-2 py-1 text-[11px] font-medium transition-colors ${
                     reason === preset
-                      ? 'border-rose-400 bg-rose-500/15 text-rose-300'
-                      : 'border-slate-700 bg-slate-950 text-slate-400 hover:text-slate-200'
+                      ? 'border-rose-300 bg-rose-50 text-rose-700'
+                      : 'border-[#E5EAF2] bg-white text-[#475569] hover:bg-[#F8FAFC]'
                   }`}
                 >
                   {preset}

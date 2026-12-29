@@ -998,7 +998,7 @@ export function MemberDetailDrawer({
                                   disabled={promotingCheckinId === c.id}
                                   onClick={() => void handlePromoteExtraCheckin(c.id)}
                                   title="Chuyển buổi dư này thành buổi hợp lệ trong hạn Challenge"
-                                  className="inline-flex items-center gap-1 rounded-full border border-emerald-500/70 bg-emerald-950/60 px-2 py-0.5 text-[11px] font-bold text-emerald-300 transition-colors hover:bg-emerald-900/70 disabled:opacity-50"
+                                  className="inline-flex items-center gap-1 rounded-full border border-emerald-200 bg-emerald-50 px-2 py-0.5 text-[11px] font-bold text-emerald-700 transition-colors hover:bg-emerald-100 disabled:opacity-50"
                                 >
                                   {promotingCheckinId === c.id ? (
                                     <Loader2 className="h-3 w-3 animate-spin" />
@@ -1010,7 +1010,7 @@ export function MemberDetailDrawer({
                               )
                             })()}
                           {c.isExtraSession && (
-                            <span className="rounded-full border border-amber-600/70 bg-amber-950/70 px-2 py-0.5 text-[11px] font-bold text-amber-300">
+                            <span className="rounded-full border border-amber-200 bg-amber-50 px-2 py-0.5 text-[11px] font-bold text-amber-800">
                               Buổi dư
                             </span>
                           )}

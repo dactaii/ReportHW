@@ -625,11 +625,11 @@ export function RevenueView({
 
       {/* High-visibility Pending Payment Alert Banner */}
       {pendingPaymentsCount > 0 && activeTab !== 'pending' && (
-        <div className="flex flex-wrap items-center justify-between gap-2 rounded-2xl border border-rose-500/40 bg-rose-950/35 px-4 py-2.5 text-xs">
-          <div className="flex items-center gap-2 text-rose-200">
-            <AlertTriangle className="h-4 w-4 shrink-0 text-amber-400" />
+        <div className="flex flex-wrap items-center justify-between gap-2 rounded-2xl border border-rose-200 bg-rose-50 px-4 py-2.5 text-xs">
+          <div className="flex items-center gap-2 text-rose-800">
+            <AlertTriangle className="h-4 w-4 shrink-0 text-amber-500" />
             <span>
-              Đang có <strong className="text-white">{pendingPaymentsCount} yêu cầu chờ xác nhận thu/chi tiền</strong>{' '}
+              Đang có <strong className="text-rose-950">{pendingPaymentsCount} yêu cầu chờ xác nhận thu/chi tiền</strong>{' '}
               từ Check-in / Học viên chờ Quản lý xác nhận để ghi nhận Doanh thu &amp; Chi và thu.
             </span>
           </div>

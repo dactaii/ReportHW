@@ -9,6 +9,7 @@ import type {
   CashflowEntryRecord,
   CheckinHistoryFilters,
   ConfirmPaymentRequestPayload,
+  ConvertTrialToMemberPayload,
   CreateBatchInventoryTxInput,
   CreateBatchStocktakePayload,
   CreateCashDrawerEntryPayload,
@@ -606,6 +607,13 @@ export function registerIpcHandlers(options: RegisterIpcOptions): () => void {
   ipcMain.handle('hw:checkin-delete-trial', async (_event, id: string) => {
     return checkinService.deleteTrialCheckin(id)
   })
+
+  ipcMain.handle(
+    'hw:checkin-convert-trial-to-member',
+    async (_event, payload: ConvertTrialToMemberPayload) => {
+      return checkinService.convertTrialCheckinToMember(payload)
+    }
+  )
 
   ipcMain.handle(
     'hw:checkin-weekly-schedule',

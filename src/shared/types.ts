@@ -66,6 +66,7 @@ import type {
 import type {
   MemberCheckinStatus,
   PackageStatus,
+  QuickCheckinStatus,
   ServiceType,
   TimeSlot,
   TrialCheckinStatus
@@ -383,6 +384,51 @@ export interface UpdateTrialCheckinPayload {
   coachName?: string
   status?: TrialCheckinStatus
   evaluationNote?: string | null
+}
+
+export interface TrialConversionSource {
+  id: string
+  trialCode: string
+  customerName: string
+  phone?: string | null
+  checkinDate: string
+  timeSlot: TimeSlot
+  arrivalTime?: string | null
+  coachName: string
+  status: string
+  notes?: string | null
+}
+
+export interface ConvertTrialToMemberPayload {
+  trialCheckinId: string
+  mode: 'new_member' | 'existing_member'
+  // Fields for mode === 'new_member'
+  fullName?: string
+  phone?: string
+  dob?: string
+  notes?: string
+  packageType?: string
+  packageCategory?: PackageCatalogCategory
+  isUnlimited?: boolean
+  totalSessions?: number | null
+  startDate?: string
+  endDate?: string | null
+  coachName?: string
+  packageNotes?: string
+  // Fields for mode === 'existing_member'
+  existingMemberId?: string
+  existingPackageId?: string | null
+  // Shared check-in override fields
+  checkinCoachName?: string
+  checkinStatus?: QuickCheckinStatus
+  checkinNotes?: string
+}
+
+export interface ConvertTrialToMemberResult {
+  member: MemberWithActivePackage
+  memberCheckin: MemberCheckinRecord
+  deletedTrialId: string
+  warningMessage?: string
 }
 
 export interface WeeklyScheduleFilters {
@@ -1900,6 +1946,9 @@ export interface HwDesktopApi {
   createTrialCheckin(payload: CreateTrialCheckinPayload): Promise<ServiceActionResult<TrialCheckinRecord>>
   updateTrialCheckin(id: string, patch: UpdateTrialCheckinPayload): Promise<ServiceActionResult<TrialCheckinRecord>>
   deleteTrialCheckin(id: string): Promise<ServiceActionResult>
+  convertTrialCheckinToMember(
+    payload: ConvertTrialToMemberPayload
+  ): Promise<ServiceActionResult<ConvertTrialToMemberResult>>
   getWeeklySchedule(weekStartDate: string, filters?: WeeklyScheduleFilters): Promise<ServiceActionResult<WeeklyScheduleData>>
   getMonthlyAttendanceMatrix(year: number, month: number): Promise<ServiceActionResult<MonthlyAttendanceMatrix>>
   listCheckinHistory(filters?: CheckinHistoryFilters): Promise<ServiceActionResult<UnifiedCheckinHistoryItem[]>>

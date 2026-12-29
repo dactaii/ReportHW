@@ -19,27 +19,27 @@ interface ChallengeStatusBadgeProps {
 function getStatusPillStyles(status: ChallengeStatus): string {
   switch (status) {
     case 'passed':
-      return 'border-emerald-700/70 bg-emerald-950/70 text-emerald-300'
+      return 'border-emerald-200 bg-emerald-50 text-emerald-700'
     case 'failed':
-      return 'border-rose-700/70 bg-rose-950/70 text-rose-300'
+      return 'border-rose-200 bg-rose-50 text-rose-700'
     case 'in_progress':
-      return 'border-amber-700/70 bg-amber-950/70 text-amber-300'
+      return 'border-amber-200 bg-amber-50 text-amber-700'
   }
 }
 
 function getResolutionPillStyles(resolution: ChallengeResolution | null): string {
   switch (resolution) {
     case 'pending_refund':
-      return 'border-amber-700/70 bg-amber-950/60 text-amber-300'
+      return 'border-amber-200 bg-amber-50 text-amber-700'
     case 'pending_renewal':
-      return 'border-sky-700/70 bg-sky-950/60 text-sky-300'
+      return 'border-sky-200 bg-sky-50 text-[#2580F5]'
     case 'renewed':
-      return 'border-emerald-800/70 bg-emerald-950/50 text-emerald-400'
+      return 'border-emerald-200 bg-emerald-50 text-emerald-700'
     case 'refunded':
-      return 'border-purple-700/70 bg-purple-950/60 text-purple-300'
+      return 'border-purple-200 bg-purple-50 text-purple-700'
     case 'pending':
     default:
-      return 'border-emerald-600/70 bg-emerald-900/40 text-emerald-200'
+      return 'border-emerald-200 bg-emerald-50 text-emerald-700'
   }
 }
 

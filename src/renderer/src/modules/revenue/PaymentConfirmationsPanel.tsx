@@ -41,15 +41,15 @@ function formatVnTimestamp(iso: string | null | undefined): string {
 function getSourceBadgeClass(source: PaymentConfirmationRecord['sourceAction']): string {
   switch (source) {
     case 'quick_add':
-      return 'bg-sky-500/15 text-sky-300 border-sky-500/30'
+      return 'bg-sky-50 text-[#2580F5] border-sky-200'
     case 'register':
-      return 'bg-indigo-500/15 text-indigo-300 border-indigo-500/30'
+      return 'bg-indigo-50 text-indigo-700 border-indigo-200'
     case 'renew':
-      return 'bg-emerald-500/15 text-emerald-300 border-emerald-500/30'
+      return 'bg-emerald-50 text-emerald-700 border-emerald-200'
     case 'upgrade':
-      return 'bg-amber-500/15 text-amber-300 border-amber-500/30'
+      return 'bg-amber-50 text-amber-700 border-amber-200'
     case 'challenge_refund':
-      return 'bg-rose-500/15 text-rose-300 border-rose-500/30'
+      return 'bg-rose-50 text-rose-700 border-rose-200'
   }
 }
 
@@ -122,10 +122,10 @@ export function PaymentConfirmationsPanel({
     <div className="space-y-3 pb-6">
       <div className="flex flex-wrap items-center justify-between gap-2 px-0.5">
         <div>
-          <h2 className="text-sm font-extrabold text-slate-100">
+          <h2 className="text-sm font-extrabold text-[#0F172A]">
             Chờ xác nhận thu/chi tiền
           </h2>
-          <p className="text-[11.5px] text-slate-400">
+          <p className="text-[11.5px] text-[#64748B]">
             Quản lý duyệt phiếu thu học phí và yêu cầu hoàn cọc Challenge từ Check-in / Học viên
           </p>
         </div>
@@ -162,22 +162,22 @@ export function PaymentConfirmationsPanel({
 
         <div className="flex flex-wrap items-center gap-3">
           {counts.pending > 0 && (
-            <div className="flex flex-wrap items-center gap-2 rounded-xl border border-amber-500/30 bg-amber-500/10 px-3 py-1.5 text-xs">
+            <div className="flex flex-wrap items-center gap-2 rounded-xl border border-amber-200 bg-amber-50 px-3 py-1.5 text-xs">
               {pendingTotals.incomeTotal > 0 && (
                 <span>
-                  <span className="text-emerald-300/90">Chờ thu: </span>
-                  <strong className="font-mono text-emerald-300">
+                  <span className="text-emerald-700">Chờ thu: </span>
+                  <strong className="font-mono text-emerald-700">
                     +{formatRevenueVnd(pendingTotals.incomeTotal)}
                   </strong>
                 </span>
               )}
               {pendingTotals.incomeTotal > 0 && pendingTotals.expenseTotal > 0 && (
-                <span className="text-slate-500">·</span>
+                <span className="text-[#94A3B8]">·</span>
               )}
               {pendingTotals.expenseTotal > 0 && (
                 <span>
-                  <span className="text-rose-300/90">Chờ chi: </span>
-                  <strong className="font-mono text-rose-300">
+                  <span className="text-rose-700">Chờ chi: </span>
+                  <strong className="font-mono text-rose-700">
                     -{formatRevenueVnd(pendingTotals.expenseTotal)}
                   </strong>
                 </span>
@@ -200,19 +200,19 @@ export function PaymentConfirmationsPanel({
 
       {/* Queue List */}
       {loading && items.length === 0 ? (
-        <div className="hw-card flex h-44 items-center justify-center gap-2 text-xs text-slate-400">
-          <Loader2 className="h-4 w-4 animate-spin text-sky-400" />
+        <div className="hw-card flex h-44 items-center justify-center gap-2 text-xs text-[#64748B]">
+          <Loader2 className="h-4 w-4 animate-spin text-[#2580F5]" />
           <span>Đang tải danh sách chờ xác nhận thu/chi...</span>
         </div>
       ) : filtered.length === 0 ? (
-        <div className="hw-card flex h-44 flex-col items-center justify-center gap-1.5 text-center text-xs text-slate-400">
-          <Clock className="h-7 w-7 text-slate-600" />
-          <p className="font-semibold text-slate-300">
+        <div className="hw-card flex h-44 flex-col items-center justify-center gap-1.5 text-center text-xs text-[#64748B]">
+          <Clock className="h-7 w-7 text-[#CBD5E1]" />
+          <p className="font-semibold text-[#334155]">
             {statusFilter === 'pending'
               ? 'Không có khoản thu/chi nào đang chờ xác nhận.'
               : 'Không có khoản thu/chi phù hợp bộ lọc.'}
           </p>
-          <p className="text-[11.5px] text-slate-500">
+          <p className="text-[11.5px] text-[#94A3B8]">
             Khi nhân viên thu tiền gói tập hoặc gửi yêu cầu hoàn cọc Challenge, yêu cầu sẽ hiển thị
             tại đây theo thời gian thực.
           </p>
@@ -242,11 +242,11 @@ export function PaymentConfirmationsPanel({
                 className={`hw-card flex flex-col justify-between gap-3 p-4 transition-colors lg:flex-row lg:items-center ${
                   isPending
                     ? isExpense
-                      ? 'border-rose-500/40 bg-slate-900/95'
-                      : 'border-amber-500/35 bg-slate-900/95'
+                      ? 'border-rose-200 bg-white'
+                      : 'border-amber-200 bg-white'
                     : isConfirmed
-                      ? 'border-emerald-500/20 bg-slate-900/70'
-                      : 'border-slate-800 bg-slate-900/50 opacity-85'
+                      ? 'border-emerald-200/80 bg-white'
+                      : 'border-[#ECEFF5] bg-[#F8FAFC] opacity-85'
                 }`}
               >
                 {/* Left Details */}
@@ -255,23 +255,23 @@ export function PaymentConfirmationsPanel({
                     <span
                       className={`rounded-full border px-2 py-0.5 text-[10.5px] font-extrabold tracking-wide uppercase ${
                         isExpense
-                          ? 'border-rose-500/50 bg-rose-500/20 text-rose-200'
-                          : 'border-emerald-500/40 bg-emerald-500/15 text-emerald-300'
+                          ? 'border-rose-200 bg-rose-50 text-rose-700'
+                          : 'border-emerald-200 bg-emerald-50 text-emerald-700'
                       }`}
                     >
                       {isExpense ? 'PHIẾU CHI · Hoàn cọc Challenge' : 'PHIẾU THU'}
                     </span>
 
-                    <span className="text-sm font-extrabold text-slate-100">
+                    <span className="text-sm font-extrabold text-[#0F172A]">
                       {item.memberName}
                     </span>
                     {item.memberCode && (
-                      <span className="rounded bg-slate-800 px-1.5 py-0.5 font-mono text-[11px] font-bold text-sky-400">
+                      <span className="rounded bg-[#F0F6FF] px-1.5 py-0.5 font-mono text-[11px] font-bold text-[#2580F5]">
                         {item.memberCode}
                       </span>
                     )}
                     {item.memberPhone && (
-                      <span className="text-xs text-slate-400">{item.memberPhone}</span>
+                      <span className="text-xs text-[#64748B]">{item.memberPhone}</span>
                     )}
 
                     {!isExpense && (
@@ -285,17 +285,17 @@ export function PaymentConfirmationsPanel({
                     )}
 
                     {item.status === 'pending' ? (
-                      <span className="inline-flex items-center gap-1 rounded-full bg-rose-500/20 px-2 py-0.5 text-[11px] font-bold text-rose-300">
-                        <span className="h-1.5 w-1.5 animate-pulse rounded-full bg-rose-400" />
+                      <span className="inline-flex items-center gap-1 rounded-full bg-rose-50 px-2 py-0.5 text-[11px] font-bold text-rose-600 ring-1 ring-rose-200/80">
+                        <span className="h-1.5 w-1.5 animate-pulse rounded-full bg-rose-500" />
                         {isExpense ? 'Chờ duyệt chi' : 'Chờ xác nhận'}
                       </span>
                     ) : item.status === 'confirmed' ? (
-                      <span className="inline-flex items-center gap-1 rounded-full bg-emerald-500/15 px-2 py-0.5 text-[11px] font-bold text-emerald-300">
+                      <span className="inline-flex items-center gap-1 rounded-full bg-emerald-50 px-2 py-0.5 text-[11px] font-bold text-emerald-700 ring-1 ring-emerald-200/80">
                         <CheckCircle2 className="h-3 w-3" />
                         {isExpense ? 'Đã chi hoàn cọc' : 'Đã xác nhận'}
                       </span>
                     ) : (
-                      <span className="inline-flex items-center gap-1 rounded-full bg-slate-800 px-2 py-0.5 text-[11px] font-bold text-slate-400">
+                      <span className="inline-flex items-center gap-1 rounded-full bg-[#F1F5F9] px-2 py-0.5 text-[11px] font-bold text-[#64748B]">
                         <XCircle className="h-3 w-3" />
                         Đã từ chối
                       </span>
@@ -303,14 +303,14 @@ export function PaymentConfirmationsPanel({
                   </div>
 
                   {/* Package & Pricing Breakdown */}
-                  <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-slate-300">
+                  <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-[#475569]">
                     <span>
-                      Gói tập: <strong className="text-white">{item.packageName}</strong>
+                      Gói tập: <strong className="text-[#0F172A]">{item.packageName}</strong>
                     </span>
                     {!isExpense && (
                       <span>
                         Giá gốc:{' '}
-                        <span className="font-mono text-slate-400">
+                        <span className="font-mono text-[#64748B]">
                           {formatRevenueVnd(item.originalPrice)}
                         </span>
                       </span>
@@ -319,8 +319,8 @@ export function PaymentConfirmationsPanel({
                       <span
                         className={`inline-flex items-center gap-1 rounded-md px-2 py-0.5 text-[11.5px] font-bold ${
                           isChallengeDeduction
-                            ? 'bg-amber-500/20 text-amber-300'
-                            : 'bg-violet-500/15 text-violet-300'
+                            ? 'bg-amber-50 text-amber-700 ring-1 ring-amber-200/70'
+                            : 'bg-violet-50 text-violet-700 ring-1 ring-violet-200/70'
                         }`}
                       >
                         <Tag className="h-3 w-3" />
@@ -328,12 +328,12 @@ export function PaymentConfirmationsPanel({
                         {item.discountReason ? ` (${item.discountReason})` : ''}
                       </span>
                     )}
-                    <span className="inline-flex items-center gap-1 text-slate-300">
-                      <Wallet className="h-3.5 w-3.5 text-sky-400" />
+                    <span className="inline-flex items-center gap-1 text-[#475569]">
+                      <Wallet className="h-3.5 w-3.5 text-[#2580F5]" />
                       {getPaymentMethodLabel(item.paymentMethod)}
                     </span>
                     {item.paymentMethod === 'installment' && (
-                      <span className="inline-flex items-center gap-1 rounded-md border border-amber-500/40 bg-amber-500/15 px-2 py-0.5 text-[11px] font-bold text-amber-300">
+                      <span className="inline-flex items-center gap-1 rounded-md border border-amber-200 bg-amber-50 px-2 py-0.5 text-[11px] font-bold text-amber-800">
                         {item.installmentCount ?? 2} đợt
                         {item.installmentFirstAmount
                           ? ` · Đợt 1: ${formatRevenueVnd(item.installmentFirstAmount)}`
@@ -347,10 +347,10 @@ export function PaymentConfirmationsPanel({
 
                   {/* Customer Bank Account Info for Expense Transfer */}
                   {isExpense && bankSummary && (
-                    <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-slate-700/70 bg-slate-950/70 px-3 py-1.5 text-xs">
-                      <div className="flex flex-wrap items-center gap-2 text-slate-200">
-                        <Building2 className="h-3.5 w-3.5 shrink-0 text-sky-400" />
-                        <span className="text-slate-400">TK nhận hoàn:</span>
+                    <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-[#E5EAF2] bg-[#F8FAFC] px-3 py-1.5 text-xs">
+                      <div className="flex flex-wrap items-center gap-2 text-[#0F172A]">
+                        <Building2 className="h-3.5 w-3.5 shrink-0 text-[#2580F5]" />
+                        <span className="text-[#64748B]">TK nhận hoàn:</span>
                         <span className="font-semibold">{bankSummary}</span>
                       </div>
                       {item.bankAccount && (
@@ -359,11 +359,11 @@ export function PaymentConfirmationsPanel({
                           onClick={() =>
                             handleCopyBankAccount(item.id, item.bankAccount!.trim())
                           }
-                          className="inline-flex items-center gap-1 rounded-lg border border-slate-700 bg-slate-800 px-2 py-0.5 text-[11px] font-semibold text-sky-300 transition-colors hover:bg-slate-700"
+                          className="inline-flex items-center gap-1 rounded-lg border border-[#E5EAF2] bg-white px-2 py-0.5 text-[11px] font-semibold text-[#2580F5] transition-colors hover:bg-[#F0F6FF]"
                         >
                           {copiedId === item.id ? (
                             <>
-                              <Check className="h-3 w-3 text-emerald-400" />
+                              <Check className="h-3 w-3 text-emerald-600" />
                               <span>Đã chép STK</span>
                             </>
                           ) : (
@@ -378,19 +378,19 @@ export function PaymentConfirmationsPanel({
                   )}
 
                   {/* Note + Creator Audit */}
-                  <div className="flex flex-wrap items-center gap-x-3 gap-y-0.5 text-[11.5px] text-slate-400">
+                  <div className="flex flex-wrap items-center gap-x-3 gap-y-0.5 text-[11.5px] text-[#64748B]">
                     <span className="inline-flex items-center gap-1">
-                      <User className="h-3 w-3 text-slate-500" />
-                      Tạo bởi: <strong className="text-slate-300">{item.createdByName || 'Nhân sự'}</strong>
+                      <User className="h-3 w-3 text-[#94A3B8]" />
+                      Tạo bởi: <strong className="text-[#334155]">{item.createdByName || 'Nhân sự'}</strong>
                     </span>
                     <span>· {formatVnTimestamp(item.createdAt)}</span>
                     {item.note && (
-                      <span className="text-slate-300 italic">· &ldquo;{item.note}&rdquo;</span>
+                      <span className="text-[#334155] italic">· &ldquo;{item.note}&rdquo;</span>
                     )}
                   </div>
 
                   {isConfirmed && (
-                    <div className="text-[11px] text-emerald-400/90">
+                    <div className="text-[11px] text-emerald-700">
                       ✓ Đã xác nhận bởi <strong>{item.confirmedByName || 'Quản lý'}</strong> lúc{' '}
                       {formatVnTimestamp(item.confirmedAt)} —{' '}
                       {isExpense
@@ -400,7 +400,7 @@ export function PaymentConfirmationsPanel({
                   )}
 
                   {item.status === 'rejected' && (
-                    <div className="text-[11px] text-rose-400/90">
+                    <div className="text-[11px] text-rose-600">
                       ✕ Từ chối bởi <strong>{item.confirmedByName || 'Quản lý'}</strong> lúc{' '}
                       {formatVnTimestamp(item.confirmedAt)}
                       {item.rejectionReason ? ` · Lý do: ${item.rejectionReason}` : ''}
@@ -409,14 +409,14 @@ export function PaymentConfirmationsPanel({
                 </div>
 
                 {/* Right Amount & Action Buttons */}
-                <div className="flex shrink-0 flex-wrap items-center justify-between gap-3 border-t border-slate-800 pt-2.5 lg:border-t-0 lg:pt-0">
+                <div className="flex shrink-0 flex-wrap items-center justify-between gap-3 border-t border-[#F1F5F9] pt-2.5 lg:border-t-0 lg:pt-0">
                   <div className="text-left lg:text-right">
-                    <p className="text-[10.5px] font-semibold uppercase tracking-wider text-slate-400">
+                    <p className="text-[10.5px] font-semibold uppercase tracking-wider text-[#94A3B8]">
                       {isExpense ? 'Số tiền hoàn chi' : 'Số tiền thực thu'}
                     </p>
                     <p
                       className={`font-mono text-lg font-extrabold tabular-nums ${
-                        isExpense ? 'text-rose-400' : 'text-emerald-400'
+                        isExpense ? 'text-rose-600' : 'text-emerald-600'
                       }`}
                     >
                       {isExpense ? '-' : '+'}
@@ -471,12 +471,12 @@ function FilterPill({
 }): JSX.Element {
   const activeStyle =
     tone === 'rose'
-      ? 'border-rose-500/60 bg-rose-500/20 text-rose-200'
+      ? 'border-rose-200 bg-rose-50 text-rose-700'
       : tone === 'emerald'
-        ? 'border-emerald-500/60 bg-emerald-500/20 text-emerald-200'
+        ? 'border-emerald-200 bg-emerald-50 text-emerald-700'
         : tone === 'blue'
-          ? 'border-sky-500/60 bg-sky-500/20 text-sky-200'
-          : 'border-slate-500/60 bg-slate-700/60 text-slate-100'
+          ? 'border-[#DCEBFF] bg-[#F0F6FF] text-[#2580F5]'
+          : 'border-[#CBD5E1] bg-[#F1F5F9] text-[#0F172A]'
 
   return (
     <button
@@ -485,7 +485,7 @@ function FilterPill({
       className={`rounded-xl border px-3 py-1.5 font-bold transition-colors ${
         active
           ? activeStyle
-          : 'border-slate-800 bg-slate-950 text-slate-400 hover:border-slate-700 hover:text-slate-200'
+          : 'border-[#E5EAF2] bg-white text-[#64748B] hover:border-[#CBD5E1] hover:text-[#0F172A]'
       }`}
     >
       {label}

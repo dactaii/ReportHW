@@ -33,11 +33,10 @@ export const OPERATIONAL_HOME_CARDS: readonly HomeCardSpec[] = [
       'Điểm danh hội viên, khách Trial, thời khóa biểu tuần & bảng chuyên cần tháng.',
     category: 'Vận hành',
     hintTag: 'Check-in nhanh · Lịch tuần',
-    gradientClass: 'bg-gradient-to-br from-cyan-500 via-sky-500 to-blue-600',
-    badgeGradientClass: 'bg-gradient-to-br from-cyan-500 to-blue-600',
-    hoverBorderClass:
-      'hover:border-sky-300 dark:hover:border-sky-500/60 hover:shadow-[0_14px_30px_rgba(14,165,233,0.16)] dark:hover:shadow-[0_14px_32px_rgba(14,165,233,0.2)]',
-    actionTextClass: 'text-sky-600 dark:text-sky-400',
+    gradientClass: 'bg-[#EFF6FF]',
+    badgeGradientClass: 'bg-[#EFF6FF] text-[#2580F5]',
+    hoverBorderClass: 'hover:border-[#BFDBFE] hover:shadow-[0_12px_28px_rgba(37,128,245,0.09)]',
+    actionTextClass: 'text-[#2580F5]',
     patternVariant: 'waves'
   },
   {
@@ -48,11 +47,10 @@ export const OPERATIONAL_HOME_CARDS: readonly HomeCardSpec[] = [
       'Quản lý hồ sơ, gia hạn gói, chuyển đổi Challenge, bảo lưu & theo dõi sắp hết hạn.',
     category: 'Hội viên',
     hintTag: 'Hồ sơ · Theo dõi hết hạn',
-    gradientClass: 'bg-gradient-to-br from-emerald-500 via-teal-500 to-cyan-600',
-    badgeGradientClass: 'bg-gradient-to-br from-emerald-500 to-teal-600',
-    hoverBorderClass:
-      'hover:border-emerald-300 dark:hover:border-emerald-500/60 hover:shadow-[0_14px_30px_rgba(16,185,129,0.16)] dark:hover:shadow-[0_14px_32px_rgba(16,185,129,0.2)]',
-    actionTextClass: 'text-emerald-600 dark:text-emerald-400',
+    gradientClass: 'bg-emerald-50',
+    badgeGradientClass: 'bg-emerald-50 text-emerald-600',
+    hoverBorderClass: 'hover:border-emerald-200 hover:shadow-[0_12px_28px_rgba(16,185,129,0.09)]',
+    actionTextClass: 'text-emerald-600',
     patternVariant: 'rings'
   },
   {
@@ -63,11 +61,10 @@ export const OPERATIONAL_HOME_CARDS: readonly HomeCardSpec[] = [
       'Sổ quỹ thu chi hàng tháng, doanh thu theo ngày & cơ cấu chi phí vận hành.',
     category: 'Tài chính',
     hintTag: 'Sổ quỹ · Realtime',
-    gradientClass: 'bg-gradient-to-br from-amber-500 via-orange-500 to-rose-500',
-    badgeGradientClass: 'bg-gradient-to-br from-amber-500 to-orange-600',
-    hoverBorderClass:
-      'hover:border-amber-300 dark:hover:border-amber-500/60 hover:shadow-[0_14px_30px_rgba(245,158,11,0.16)] dark:hover:shadow-[0_14px_32px_rgba(245,158,11,0.2)]',
-    actionTextClass: 'text-amber-600 dark:text-amber-400',
+    gradientClass: 'bg-amber-50',
+    badgeGradientClass: 'bg-amber-50 text-amber-600',
+    hoverBorderClass: 'hover:border-amber-200 hover:shadow-[0_12px_28px_rgba(245,158,11,0.09)]',
+    actionTextClass: 'text-amber-600',
     patternVariant: 'bars'
   },
   {
@@ -78,11 +75,10 @@ export const OPERATIONAL_HOME_CARDS: readonly HomeCardSpec[] = [
       'Bán hàng POS đa sản phẩm, tổng kho nước, găng tay/băng đa & kiểm quỹ tiền mặt.',
     category: 'POS Kho',
     hintTag: 'POS Đa món · Kiểm kho',
-    gradientClass: 'bg-gradient-to-br from-violet-500 via-purple-600 to-indigo-600',
-    badgeGradientClass: 'bg-gradient-to-br from-violet-500 to-indigo-600',
-    hoverBorderClass:
-      'hover:border-violet-300 dark:hover:border-violet-500/60 hover:shadow-[0_14px_30px_rgba(139,92,246,0.16)] dark:hover:shadow-[0_14px_32px_rgba(139,92,246,0.22)]',
-    actionTextClass: 'text-violet-600 dark:text-violet-400',
+    gradientClass: 'bg-violet-50',
+    badgeGradientClass: 'bg-violet-50 text-violet-600',
+    hoverBorderClass: 'hover:border-violet-200 hover:shadow-[0_12px_28px_rgba(139,92,246,0.09)]',
+    actionTextClass: 'text-violet-600',
     patternVariant: 'grid'
   },
   {
@@ -93,11 +89,10 @@ export const OPERATIONAL_HOME_CARDS: readonly HomeCardSpec[] = [
       'Quét báo cáo quảng cáo Facebook, Icon Ads & biểu đồ hiệu suất chiến dịch.',
     category: 'Marketing',
     hintTag: 'Facebook Ads · Biểu đồ',
-    gradientClass: 'bg-gradient-to-br from-fuchsia-500 via-pink-600 to-purple-600',
-    badgeGradientClass: 'bg-gradient-to-br from-fuchsia-500 to-rose-600',
-    hoverBorderClass:
-      'hover:border-fuchsia-300 dark:hover:border-fuchsia-500/60 hover:shadow-[0_14px_30px_rgba(217,70,239,0.16)] dark:hover:shadow-[0_14px_32px_rgba(217,70,239,0.22)]',
-    actionTextClass: 'text-fuchsia-600 dark:text-fuchsia-400',
+    gradientClass: 'bg-rose-50',
+    badgeGradientClass: 'bg-rose-50 text-rose-600',
+    hoverBorderClass: 'hover:border-rose-200 hover:shadow-[0_12px_28px_rgba(244,63,94,0.09)]',
+    actionTextClass: 'text-rose-600',
     patternVariant: 'spark'
   }
 ] as const
@@ -111,11 +106,10 @@ export const ADMIN_HOME_CARDS: readonly HomeCardSpec[] = [
       'Chấm công theo ngày, tự động tính lương, tăng ca/OT Lễ, phiếu lương & hồ sơ nhân sự.',
     category: 'Quản trị · Nhân sự',
     hintTag: 'Chấm công · Phiếu lương',
-    gradientClass: 'bg-gradient-to-br from-indigo-600 via-blue-600 to-violet-700',
-    badgeGradientClass: 'bg-gradient-to-br from-indigo-600 to-violet-700',
-    hoverBorderClass:
-      'hover:border-indigo-300 dark:hover:border-indigo-500/60 hover:shadow-[0_14px_30px_rgba(79,70,229,0.18)] dark:hover:shadow-[0_14px_32px_rgba(99,102,241,0.24)]',
-    actionTextClass: 'text-indigo-600 dark:text-indigo-400',
+    gradientClass: 'bg-indigo-50',
+    badgeGradientClass: 'bg-indigo-50 text-indigo-600',
+    hoverBorderClass: 'hover:border-indigo-200 hover:shadow-[0_12px_28px_rgba(79,70,229,0.09)]',
+    actionTextClass: 'text-indigo-600',
     patternVariant: 'diagonal'
   },
   {
@@ -126,11 +120,10 @@ export const ADMIN_HOME_CARDS: readonly HomeCardSpec[] = [
       'Báo cáo doanh thu thực nhận, sổ đơn công nợ 2 đợt, phiếu hoàn tiền Challenge & phễu chuyển đổi.',
     category: 'Quản trị · Tài chính',
     hintTag: 'Báo cáo · Hoàn tiền',
-    gradientClass: 'bg-gradient-to-br from-teal-600 via-emerald-600 to-amber-500',
-    badgeGradientClass: 'bg-gradient-to-br from-teal-600 to-emerald-600',
-    hoverBorderClass:
-      'hover:border-teal-300 dark:hover:border-teal-500/60 hover:shadow-[0_14px_30px_rgba(13,148,136,0.18)] dark:hover:shadow-[0_14px_32px_rgba(20,184,166,0.22)]',
-    actionTextClass: 'text-teal-600 dark:text-teal-400',
+    gradientClass: 'bg-teal-50',
+    badgeGradientClass: 'bg-teal-50 text-teal-600',
+    hoverBorderClass: 'hover:border-teal-200 hover:shadow-[0_12px_28px_rgba(20,184,166,0.09)]',
+    actionTextClass: 'text-teal-600',
     patternVariant: 'orbs'
   }
 ] as const

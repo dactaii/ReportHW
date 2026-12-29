@@ -2,6 +2,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import {
   AlertCircle,
   AlertTriangle,
+  ArrowRightLeft,
   Calendar,
   Clock,
   History,
@@ -37,6 +38,7 @@ import { getModifierKeyLabel } from '@shared/platform'
 import type {
   CoachRecord,
   MemberWithActivePackage,
+  TrialConversionSource,
   UnifiedCheckinHistoryItem
 } from '@shared/types'
 import { ConfirmActionModal } from '@renderer/components/ConfirmActionModal'
@@ -123,6 +125,7 @@ export function QuickCheckinTab({
   onPaymentSubmitted,
   onChallengeDataChanged,
   onRequestMemberRenewal,
+  onConvertTrial,
   onNotify
 }: {
   coaches: CoachRecord[]
@@ -137,6 +140,7 @@ export function QuickCheckinTab({
     autoApplyChallengeDeposit: boolean,
     sourceChallengePackageId: string | null
   ) => void
+  onConvertTrial?: (trial: TrialConversionSource) => void
   onNotify: (type: 'success' | 'error' | 'info', title: string, desc?: string) => void
 }): JSX.Element {
   const todayStr = getVnTodayDateString()
@@ -1003,7 +1007,7 @@ export function QuickCheckinTab({
                         {item.isExtraSession && (
                           <span
                             title={item.extraSessionReason || 'Check-in ngoài gói / Buổi dư'}
-                            className="inline-flex items-center rounded-full border border-amber-600/70 bg-amber-950/70 px-2 py-0.5 text-[11px] font-bold text-amber-300"
+                            className="inline-flex items-center rounded-full border border-amber-200 bg-amber-50 px-2 py-0.5 text-[11px] font-bold text-amber-800"
                           >
                             Buổi dư
                           </span>
@@ -1038,6 +1042,32 @@ export function QuickCheckinTab({
                     </div>
 
                     <div className="flex items-center gap-1.5">
+                      {item.kind === 'trial' && onConvertTrial && (
+                        <button
+                          type="button"
+                          disabled={isBusy}
+                          onClick={() =>
+                            onConvertTrial({
+                              id: item.id,
+                              trialCode: item.code,
+                              customerName: item.customerName,
+                              phone: item.phone,
+                              checkinDate: item.checkinDate,
+                              timeSlot: item.timeSlot,
+                              arrivalTime: item.arrivalTime,
+                              coachName: item.coachName,
+                              status: item.status,
+                              notes: item.notes
+                            })
+                          }
+                          title="Chuyển khách Trial sang Gói tập / Thử thách"
+                          className="inline-flex items-center gap-1 rounded-lg border border-amber-300 bg-amber-50 px-2 py-1 text-[12px] font-bold text-amber-800 transition-colors hover:bg-amber-100 disabled:opacity-50 dark:border-amber-700/70 dark:bg-amber-950/50 dark:text-amber-300 dark:hover:bg-amber-900/60"
+                        >
+                          <ArrowRightLeft className="h-3 w-3" />
+                          <span>Lên gói</span>
+                        </button>
+                      )}
+
                       <select
                         disabled={isBusy}
                         value={displayStatus}

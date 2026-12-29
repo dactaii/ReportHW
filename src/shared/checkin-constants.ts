@@ -67,6 +67,22 @@ export function mapTrialDbToDisplayStatus(
 }
 
 /**
+ * Resolves the default member check-in status when converting a Trial check-in
+ * into an official/challenge member check-in on the same day.
+ * Only 'Không tới' / 'Vắng' stays 'Vắng'; all other states ('Chưa tới', 'Đã tới', etc.)
+ * default to 'Đi đúng giờ' because the guest registered on the spot.
+ */
+export function resolveConvertedTrialCheckinStatus(
+  trialStatus?: string | null
+): QuickCheckinStatus {
+  const norm = (trialStatus ?? '').trim()
+  if (norm === 'Không tới' || norm === 'Vắng') {
+    return 'Vắng'
+  }
+  return 'Đi đúng giờ'
+}
+
+/**
  * Extracts the start time (e.g. "17:15") from a fixed time slot (e.g. "17:15 - 18:30").
  */
 export function extractSlotStartTime(timeSlot?: string | null): string {

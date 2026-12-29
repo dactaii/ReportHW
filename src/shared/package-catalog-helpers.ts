@@ -140,6 +140,19 @@ export function toSelectableCatalogOptions(
 }
 
 /**
+ * Returns active paid package options (Challenge + Official), excluding 'trial'
+ * packages for flows like converting a Trial guest into a paying member.
+ * Falls back to all selectable options if no non-trial option remains.
+ */
+export function toPaidPackageCatalogOptions(
+  prices?: ReadonlyArray<PackagePriceRecord> | null
+): SelectablePackageOption[] {
+  const all = toSelectableCatalogOptions(prices)
+  const paid = all.filter((opt) => opt.category !== 'trial')
+  return paid.length > 0 ? paid : all
+}
+
+/**
  * Ensures dropdowns editing an existing member's package or historical order still display archived
  * packages gracefully instead of crashing or showing blank selection.
  */
